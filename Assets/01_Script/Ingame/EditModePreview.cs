@@ -36,10 +36,10 @@ namespace DeepColony.Game
             Clear();
             var game = GetComponent<GameBootstrap>();
             preview = new WorldView(new GameSession(new GameConfig { mapSeed = 7 }), transform, game.Art);
-            preview.Sync(-1, default, null);
+            preview.Sync(default, null);
             preview.MarkPreview();
             var cam = Camera.main;
-            if (cam != null) game.PlaceCamera(cam, -1);
+            if (cam != null) game.PlaceCamera(cam);
         }
 
         void Clear()

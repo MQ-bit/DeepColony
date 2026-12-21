@@ -21,8 +21,10 @@ namespace DeepColony.Core
             for (int x = 0; x < n; x++)
             {
                 int tier = Math.Min(Math.Max(Math.Abs(x - sx), Math.Abs(y - sy)), config.tierRate.Length - 1);
-                State.regions.Add(new Region { x = x, y = y, tier = tier, mine = DepthState.Create(tier) });
+                State.regions.Add(new Region { x = x, y = y, tier = tier });
             }
+            deposits = new Deposit[GridSide * GridSide];
+            PlaceDeposits();
             State.regions[config.startRegion].claimed = true;
             State.crew = config.startCrew;
             State.nextDirs = DirsForWave(1);
@@ -58,14 +60,74 @@ namespace DeepColony.Core
         public int RegionOfCell(int gx, int gy) =>
             gy / Config.cellsPerRegion * Config.regionsPerSide + gx / Config.cellsPerRegion;
 
+        /// <summary>본부가 차지한 시작 칸 가운데 2×2.</summary>
         public bool IsReservedCell(int gx, int gy)
         {
             int c = Config.cellsPerRegion, lx = gx % c, ly = gy % c;
-            return (lx == c / 2 - 1 || lx == c / 2) && (ly == c / 2 - 1 || ly == c / 2);
+            return RegionOfCell(gx, gy) == State.startRegion && (lx == c / 2 - 1 || lx == c / 2) && (ly == c / 2 - 1 || ly == c / 2);
+        }
+
+        // ───── 매장물 ─────
+
+        Deposit[] deposits;
+
+        public Deposit DepositAt(int gx, int gy) => InGrid(gx, gy) ? deposits[gy * GridSide + gx] : Deposit.None;
+
+        public List<(int gx, int gy)> DepositsIn(int region, Deposit kind)
+        {
+            var list = new List<(int, int)>();
+            int c = Config.cellsPerRegion, ox = region % Config.regionsPerSide * c, oy = region / Config.regionsPerSide * c;
+            for (int ly = 0; ly < c; ly++)
+            for (int lx = 0; lx < c; lx++)
+                if (deposits[(oy + ly) * GridSide + ox + lx] == kind) list.Add((ox + lx, oy + ly));
+            return list;
+        }
+
+        // 시드 0(테스트·데모)은 고정 배치, 그 밖에는 칸마다 평지 빈 자리에서 시드로 고른다. 지형처럼 시드에서 다시 만들어 저장하지 않는다
+        static readonly (int lx, int ly)[] FixedVeins = { (1, 6), (6, 6), (6, 2) };
+        static readonly (int lx, int ly) FixedCrystal = (7, 4);
+
+        void PlaceDeposits()
+        {
+            int c = Config.cellsPerRegion;
+            for (int r = 0; r < State.regions.Count; r++)
+            {
+                int ox = r % Config.regionsPerSide * c, oy = r / Config.regionsPerSide * c;
+                bool crystal = State.regions[r].tier >= Config.crystalMinTier;
+                if (Config.mapSeed == 0)
+                {
+                    for (int k = 0; k < Math.Min(Config.veinsPerRegion, FixedVeins.Length); k++)
+                        deposits[(oy + FixedVeins[k].ly) * GridSide + ox + FixedVeins[k].lx] = Deposit.Vein;
+                    if (crystal) deposits[(oy + FixedCrystal.ly) * GridSide + ox + FixedCrystal.lx] = Deposit.Crystal;
+                    continue;
+                }
+                var free = new List<int>();
+                for (int ly = 0; ly < c; ly++)
+                for (int lx = 0; lx < c; lx++)
+                {
+                    int gx = ox + lx, gy = oy + ly;
+                    if (LevelAt(gx, gy) == 0 && !IsReservedCell(gx, gy)) free.Add(gy * GridSide + gx);
+                }
+                uint h = Config.mapSeed * 2654435761u ^ (uint)(r + 1) * 40503u;
+                if (h == 0) h = 1;
+                int want = Config.veinsPerRegion + (crystal ? 1 : 0);
+                for (int k = 0; k < want && free.Count > 0; k++)
+                {
+                    h ^= h << 13; h ^= h >> 17; h ^= h << 5;
+                    int pick = (int)(h % (uint)free.Count);
+                    deposits[free[pick]] = k == Config.veinsPerRegion ? Deposit.Crystal : Deposit.Vein;
+                    free.RemoveAt(pick);
+                }
+            }
         }
 
         public bool CanBuildAt(int gx, int gy) =>
-            InGrid(gx, gy) && State.regions[RegionOfCell(gx, gy)].claimed && !IsReservedCell(gx, gy) && LevelAt(gx, gy) == 0 && BuildingAt(gx, gy) == null;
+            CanPlaceMinerAt(gx, gy) && DepositAt(gx, gy) == Deposit.None;
+
+        /// <summary>개척한 평지의 빈 자리. 매장물 칸도 포함한다.</summary>
+        public bool CanPlaceMinerAt(int gx, int gy) =>
+            InGrid(gx, gy) && State.regions[RegionOfCell(gx, gy)].claimed && !IsReservedCell(gx, gy) && LevelAt(gx, gy) == 0
+            && BuildingAt(gx, gy) == null && MinerAt(gx, gy) == null;
 
         public bool IsClaimable(int region)
         {
@@ -255,64 +317,32 @@ namespace DeepColony.Core
         public bool CanActivateBeacon =>
             (State.phase == Phase.Mining || State.phase == Phase.Maintenance) && State.crystals >= Config.crystalGoal;
 
-        public Miner MinerAt(int region, int x, int y) =>
-            State.miners.Find(m => m.region == region && m.x == x && m.y == y);
+        public Miner MinerAt(int gx, int gy) => State.miners.Find(m => m.gx == gx && m.gy == gy);
 
         public Building BuildingAt(int gx, int gy) => State.buildings.Find(b => b.gx == gx && b.gy == gy);
 
         public int MinerCount(int region) => State.miners.FindAll(m => m.region == region).Count;
 
-        bool ValidMine(int region) => region >= 0 && region < State.regions.Count && State.regions[region].claimed;
-
-        public bool CanDig(int region, int x, int y)
-        {
-            if (!ValidMine(region) || !DepthState.InBounds(x, y)) return false;
-            var d = State.regions[region].mine;
-            if (d.At(x, y).open) return false;
-            return IsOpen(d, x + 1, y) || IsOpen(d, x - 1, y) || IsOpen(d, x, y + 1) || IsOpen(d, x, y - 1);
-        }
-
-        static bool IsOpen(DepthState d, int x, int y) => DepthState.InBounds(x, y) && d.At(x, y).open;
-
-        public int HitsRequired(Tile t) => t.kind == TileKind.Rock ? Config.rockHits : Config.veinHits;
-
         // ───── 명령 ─────
 
-        public string Dig(int region, int x, int y)
+        public string PlaceMiner(int gx, int gy)
         {
             if (Over) return "게임이 끝났습니다";
-            if (!CanDig(region, x, y)) return "열린 칸과 붙은 곳만 뚫을 수 있습니다";
-            var t = State.regions[region].mine.At(x, y);
-            t.hits++;
-            State.envClockStarted = true;
-            if (State.phase == Phase.Mining) State.vibration += Config.digNoise;
-            if (t.hits >= HitsRequired(t))
-            {
-                t.open = true;
-                float reward = t.kind == TileKind.Rock ? Config.rockOre : Config.veinOre;
-                State.ore += reward;
-                State.totalOreMined += reward;
-            }
-            return null;
-        }
-
-        public string PlaceMiner(int region, int x, int y)
-        {
-            if (Over) return "게임이 끝났습니다";
-            if (!ValidMine(region) || !DepthState.InBounds(x, y)) return "개척하지 않은 칸입니다";
-            var t = State.regions[region].mine.At(x, y);
-            if (!t.Minable) return "직접 뚫은 칸에만 설치할 수 있습니다";
-            if (MinerAt(region, x, y) != null) return "이미 채굴기가 있습니다";
-            if (MinerCount(region) >= Config.minersPerDepth) return $"광산마다 채굴기는 {Config.minersPerDepth}대까지입니다";
-            bool crystal = t.kind == TileKind.Crystal;
+            if (!CanPlaceMinerAt(gx, gy)) return "개척한 칸의 평지 빈 자리에만 설치할 수 있습니다";
+            int region = RegionOfCell(gx, gy);
+            if (MinerCount(region) >= Config.minersPerDepth) return $"칸마다 채굴기는 {Config.minersPerDepth}대까지입니다";
+            var deposit = DepositAt(gx, gy);
+            bool crystal = deposit == Deposit.Crystal;
             float cost = crystal ? Config.crystalMinerCost : Config.minerCost;
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
             State.ore -= cost;
             State.miners.Add(new Miner
             {
-                id = State.nextId++, region = region, x = x, y = y, crystal = crystal,
-                onVein = t.kind == TileKind.Vein, build = Config.buildTime, spent = cost,
+                id = State.nextId++, region = region, gx = gx, gy = gy, crystal = crystal,
+                onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost,
             });
+            // 환경 경보 시계는 첫 채굴기를 놓을 때부터 돈다
+            State.envClockStarted = true;
             return null;
         }
 

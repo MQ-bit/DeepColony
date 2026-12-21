@@ -64,13 +64,13 @@ namespace DeepColony.Game
                 DrawPlanetMap(w, h);
                 return;
             }
-            if (Game.ViewMine < 0) DrawDirMarkers();
+            DrawDirMarkers();
             DrawTopBar(w);
-            DrawTabs(w);
+            DrawThreatButton(w);
             DrawSelection(h);
             DrawCombatPanel(w, h);
             DrawToasts(w);
-            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택·굴착  ·  우클릭/Esc 취소  ·  WASD 이동, Space 본부  ·  Tab 지상↔광산", center);
+            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  우클릭/Esc 취소  ·  WASD 이동, Space 본부", center);
             if (S.Over) DrawEnd(w, h);
         }
 
@@ -149,19 +149,12 @@ namespace DeepColony.Game
             GUI.Label(new Rect(0f, y0 + size + 10f, w, 24f), "가장자리에 내리면 넓힐 칸이 한쪽으로 몰립니다.", center);
         }
 
-        void DrawTabs(float w)
+        void DrawThreatButton(float w)
         {
-            bool surface = Game.ViewMine < 0;
-            if (GUI.Toggle(Block(new Rect(w - 180f, 66f, 64f, 28f)), surface, "지상", GUI.skin.button) && !surface) Game.ShowSurface();
-            string mine = $"광산 {RegionName(Game.LastMine)}";
-            if (GUI.Toggle(Block(new Rect(w - 112f, 66f, 100f, 28f)), !surface, mine, GUI.skin.button) && surface) Game.ShowMine(Game.LastMine);
-            bool threat = St.phase == Phase.Alarm || St.phase == Phase.Combat || St.phase == Phase.Final;
-            if (threat && !surface &&
-                GUI.Button(Block(new Rect(w - 260f, 100f, 248f, 30f)), St.phase == Phase.Final ? "⚠ 최종 방어 — 지상으로" : $"⚠ {GameSession.DirText(St.waveDirs)}쪽 위협 — 지상으로"))
-            {
-                if (St.phase == Phase.Final || St.waveDirs.Length == 0) Game.ShowSurface();
-                else Game.FocusDir(St.waveDirs[0]);
-            }
+            bool threat = St.phase == Phase.Alarm || St.phase == Phase.Combat;
+            if (threat && St.waveDirs.Length > 0 &&
+                GUI.Button(Block(new Rect(w - 260f, 66f, 248f, 30f)), $"⚠ {GameSession.DirText(St.waveDirs)}쪽 위협 — 보기"))
+                Game.FocusDir(St.waveDirs[0]);
         }
 
         // 화면 밖 방향은 가장자리에 방위 표시를 붙여 알린다
@@ -188,7 +181,7 @@ namespace DeepColony.Game
         void DrawSelection(float h)
         {
             if (Game.Sel.kind == SelKind.None) return;
-            bool menu = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b) == null;
+            bool menu = Game.Sel.kind == SelKind.Cell && S.CanBuildAt(Game.Sel.a, Game.Sel.b);
             float ph = menu ? 330f : 220f, pw = menu ? 420f : 330f;
             var r = Block(new Rect(12f, h - ph - 30f, pw, ph));
             GUI.Box(r, GUIContent.none);
@@ -197,8 +190,6 @@ namespace DeepColony.Game
             {
                 case SelKind.Cell: CellPanel(Game.Sel.a, Game.Sel.b); break;
                 case SelKind.Region: RegionPanel(Game.Sel.a); break;
-                case SelKind.Shaft: ShaftPanel(Game.Sel.a); break;
-                case SelKind.Tile: TilePanel(Game.Sel.a, Game.Sel.b, Game.Sel.c); break;
                 case SelKind.Hq: HqPanel(); break;
             }
             GUILayout.EndArea();
@@ -252,6 +243,12 @@ namespace DeepColony.Game
         void CellPanel(int gx, int gy)
         {
             var b = S.BuildingAt(gx, gy);
+            var miner = S.MinerAt(gx, gy);
+            if (miner != null)
+            {
+                MinerPanel(miner);
+                return;
+            }
             if (b == null && S.LevelAt(gx, gy) > 0)
             {
                 GUILayout.Label("암반 대지 — 위에는 지을 수 없습니다", label);
@@ -259,7 +256,14 @@ namespace DeepColony.Game
             }
             if (b == null)
             {
-                GUILayout.Label($"빈 자리 — 칸 {RegionName(S.RegionOfCell(gx, gy))} · 남은 전력 {S.PowerSupply - S.PowerUsed}", label);
+                int region = S.RegionOfCell(gx, gy);
+                var deposit = S.DepositAt(gx, gy);
+                string place = deposit == Deposit.Vein ? $"<b>광맥</b> — 채굴기 생산 ×{C.veinBonus}, 다른 시설은 못 지음"
+                    : deposit == Deposit.Crystal ? $"<b>결정맥</b> — 결정 채굴기만 설치 (결정 1개/{C.crystalInterval}초)"
+                    : $"빈 자리 — 칸 {RegionName(region)}";
+                GUILayout.Label($"{place} · 남은 전력 {S.PowerSupply - S.PowerUsed}", label);
+                MinerButton(gx, gy, region, deposit);
+                if (deposit != Deposit.None) return;
                 foreach (var t in BuildOrder)
                 {
                     int p = S.PowerOf(t);
@@ -315,7 +319,7 @@ namespace DeepColony.Game
         void RegionPanel(int region)
         {
             var r = St.regions[region];
-            string rich = r.tier >= 2 ? "결정맥 있음" : $"채굴기 기본 생산 {C.tierRate[r.tier]}/초";
+            string rich = (r.tier >= C.crystalMinTier ? "결정맥 있음 · " : "") + $"채굴기 기본 생산 {C.tierRate[r.tier]}/초";
             GUILayout.Label($"<b>칸 {RegionName(region)}</b> — 등급 {r.tier + 1} · {rich}", label);
             if (!S.IsClaimable(region))
             {
@@ -328,53 +332,30 @@ namespace DeepColony.Game
             {
                 var err = S.ClaimRegion(region);
                 Do(err);
-                if (err == null) Game.Sel = new Selection { kind = SelKind.Shaft, a = region };
+                if (err == null) Game.Sel = default;
             }
         }
 
-        void ShaftPanel(int region)
+        void MinerButton(int gx, int gy, int region, Deposit deposit)
         {
-            var r = St.regions[region];
-            GUILayout.Label($"<b>칸 {RegionName(region)} 광산 입구</b> — 등급 {r.tier + 1}", label);
-            GUILayout.Label($"채굴기 {S.MinerCount(region)}/{C.minersPerDepth}대 · 기본 생산 {C.tierRate[r.tier]}/초 · 진동 {C.tierNoise[r.tier]}/초", label);
-            if (GUILayout.Button("광산으로 내려가기")) Game.ShowMine(region);
+            string count = $"칸 {S.MinerCount(region)}/{C.minersPerDepth}대";
+            GUI.enabled = S.MinerCount(region) < C.minersPerDepth;
+            if (deposit == Deposit.Crystal)
+            {
+                if (GUILayout.Button($"<b>결정 채굴기</b> {C.crystalMinerCost} · ⚡{C.crystalMinerPower} — {count}")) Do(S.PlaceMiner(gx, gy));
+            }
+            else
+            {
+                int tier = St.regions[region].tier;
+                float rate = C.tierRate[tier] * (deposit == Deposit.Vein ? C.veinBonus : 1f);
+                if (GUILayout.Button($"<b>채굴기</b> {C.minerCost} · ⚡{C.minerPower} — 광물 +{rate:0.#}/초, 진동 +{C.tierNoise[tier]}/초, {count}")) Do(S.PlaceMiner(gx, gy));
+            }
+            GUI.enabled = true;
         }
 
-        void TilePanel(int region, int x, int y)
+        void MinerPanel(Miner m)
         {
-            var t = St.regions[region].mine.At(x, y);
-            if (t.kind == TileKind.Elevator)
-            {
-                GUILayout.Label($"<b>칸 {RegionName(region)} 승강기</b>", label);
-                if (GUILayout.Button("지상으로 올라가기 (Tab)")) Game.ShowSurface();
-                return;
-            }
-            var m = S.MinerAt(region, x, y);
-            if (m == null)
-            {
-                if (!t.Minable)
-                {
-                    GUILayout.Label("처음부터 열린 칸입니다. 암석을 직접 뚫은 칸에만 채굴기를 놓을 수 있습니다.", label);
-                    return;
-                }
-                if (t.kind == TileKind.Crystal)
-                {
-                    GUILayout.Label($"<b>결정맥</b> — 결정 1개/{C.crystalInterval}초, 강화 불가", label);
-                    GUILayout.Label(PowerAfter(C.crystalMinerPower), label);
-                    if (GUILayout.Button($"결정 채굴기 설치  (광물 {C.crystalMinerCost}, 전력 {C.crystalMinerPower})")) Do(S.PlaceMiner(region, x, y));
-                }
-                else
-                {
-                    int tier = St.regions[region].tier;
-                    float rate = C.tierRate[tier] * (t.kind == TileKind.Vein ? C.veinBonus : 1f);
-                    GUILayout.Label(t.kind == TileKind.Vein ? $"<b>광맥</b> — 생산 ×{C.veinBonus}" : "<b>뚫린 칸</b>", label);
-                    GUILayout.Label($"광물 +{rate:0.#}/초 · 진동 +{C.tierNoise[tier]}/초 · 광산 {S.MinerCount(region)}/{C.minersPerDepth}대", label);
-                    GUILayout.Label(PowerAfter(C.minerPower), label);
-                    if (GUILayout.Button($"채굴기 설치  (광물 {C.minerCost}, 전력 {C.minerPower})")) Do(S.PlaceMiner(region, x, y));
-                }
-                return;
-            }
-            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}", m.Built, m.build, m.Active);
+            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, m.build, m.Active);
             GUILayout.Label(m.crystal
                 ? $"결정 1개/{C.crystalInterval}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
                 : $"광물 +{S.OreRateOf(m):0.#}/초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);
@@ -401,7 +382,6 @@ namespace DeepColony.Game
             GUI.enabled = S.CanActivateBeacon;
             if (GUILayout.Button($"구조 신호기 가동  (결정 {St.crystals}/{C.crystalGoal}, {C.finalDuration}초 버티기)")) Do(S.ActivateBeacon());
             GUI.enabled = true;
-            if (GUILayout.Button("본부 광산으로 내려가기")) Game.ShowMine(St.startRegion);
         }
 
         void DrawCombatPanel(float w, float h)
@@ -410,7 +390,7 @@ namespace DeepColony.Game
             GUI.Box(r, GUIContent.none);
             string cd = St.emergencyCooldown > 0f ? $" ({Mathf.CeilToInt(St.emergencyCooldown)}초)" : "";
             GUI.Label(new Rect(r.x + 8f, r.y + 4f, r.width, 22f), $"긴급 사격 — 반경 {C.emergencyRadius} 안 {C.emergencyDamage} 피해{cd}", label);
-            GUI.enabled = St.emergencyCooldown <= 0f && Game.ViewMine < 0;
+            GUI.enabled = St.emergencyCooldown <= 0f;
             if (GUI.Button(new Rect(r.x + 8f, r.y + 30f, 204f, 30f), Game.AimingFire ? "목표 지점 클릭…" : "긴급 사격 조준")) Game.AimingFire = !Game.AimingFire;
             GUI.enabled = true;
             if (GUI.Button(new Rect(r.x + 8f, r.y + 68f, 204f, 30f), "방어 우선 (포탑 켜기)")) S.DefensePriority();

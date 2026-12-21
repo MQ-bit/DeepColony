@@ -4,8 +4,8 @@ using UnityEngine.InputSystem;
 
 namespace DeepColony.Game
 {
-    // Cell: a,b = 격자 좌표 / Region, Shaft: a = 칸 번호 / Tile: a = 칸, b,c = 광산 좌표
-    public enum SelKind { None, Cell, Region, Hq, Shaft, Tile }
+    // Cell: a,b = 격자 좌표 / Region: a = 칸 번호
+    public enum SelKind { None, Cell, Region, Hq }
 
     public struct Selection
     {
@@ -13,7 +13,7 @@ namespace DeepColony.Game
         public int a, b, c;
     }
 
-    // 한 판을 돌리는 진입점: 고정 틱, 입력, 카메라, 화면 전환.
+    // 한 판을 돌리는 진입점: 고정 틱, 입력, 카메라.
     public class GameBootstrap : MonoBehaviour
     {
         const float MaxFrameDelta = 0.25f;
@@ -25,7 +25,6 @@ namespace DeepColony.Game
         [SerializeField] float camPitch = 58f;
         [SerializeField] float camFov = 38f;
         [SerializeField] float surfaceDistance = 27f;
-        [SerializeField] float mineDistance = 24f;
         [SerializeField] float panSpeed = 20f;
         [SerializeField] float edgeScrollPixels = 10f;
         // 에디터에서는 마우스가 Game 뷰 가장자리에 머물면 카메라가 계속 밀려 기본으로 끈다
@@ -33,8 +32,6 @@ namespace DeepColony.Game
 
         public GameSession Session { get; private set; }
         public WorldView View { get; private set; }
-        public int ViewMine { get; private set; } = -1;
-        public int LastMine { get; private set; }
         public bool ChoosingSite { get; private set; } = true;
         public bool AimingFire { get; set; }
         public Selection Sel;
@@ -79,8 +76,6 @@ namespace DeepColony.Game
             Session = new GameSession(new GameConfig { startRegion = region, mapSeed = mapSeed });
             View = new WorldView(Session, transform, art);
             Sel = default;
-            ViewMine = -1;
-            LastMine = region;
             AimingFire = false;
             accumulator = 0f;
             pan = panTarget = View.Hq;
@@ -105,7 +100,7 @@ namespace DeepColony.Game
             }
             foreach (var n in Session.Notices) hud.Toast(n);
             Session.Notices.Clear();
-            View.Sync(ViewMine, Sel, ViewMine < 0 && !ChoosingSite ? hover : null);
+            View.Sync(Sel, ChoosingSite ? null : hover);
             UpdateCamera();
         }
 
@@ -114,39 +109,16 @@ namespace DeepColony.Game
         void OnApplicationPause(bool pause) => paused = pause;
 #endif
 
-        public void ShowSurface()
-        {
-            ViewMine = -1;
-            Sel = default;
-        }
-
-        public void ShowMine(int region)
-        {
-            if (!Session.State.regions[region].claimed) return;
-            ViewMine = region;
-            LastMine = region;
-            Sel = default;
-            AimingFire = false;
-        }
-
-        // 지상 화면으로 돌아가 적이 들어올 방향이 보이게 카메라를 옮긴다
+        // 적이 들어올 방향이 보이게 카메라를 옮긴다
         public void FocusDir(int dir)
         {
-            ShowSurface();
             panTarget = ClampPan(View.Hq + new Vector3(Dirs.X[dir], 0f, Dirs.Z[dir]) * Session.Config.spawnDistance * 0.55f);
-        }
-
-        public void ToggleView()
-        {
-            if (ViewMine < 0) ShowMine(LastMine);
-            else ShowSurface();
         }
 
         void HandleInput()
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
-            if (kb != null && kb.tabKey.wasPressedThisFrame) ToggleView();
             if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (mouse != null && mouse.rightButton.wasPressedThisFrame))
             {
                 Sel = default;
@@ -169,12 +141,9 @@ namespace DeepColony.Game
 
             if (AimingFire)
             {
-                if (click.kind != ClickKind.Tile)
-                {
-                    var err = Session.EmergencyFire(info.point.x, info.point.z);
-                    if (err != null) hud.Toast(err);
-                    AimingFire = false;
-                }
+                var err = Session.EmergencyFire(info.point.x, info.point.z);
+                if (err != null) hud.Toast(err);
+                AimingFire = false;
                 return;
             }
 
@@ -182,9 +151,6 @@ namespace DeepColony.Game
             {
                 case ClickKind.Hq:
                     Sel = new Selection { kind = SelKind.Hq };
-                    break;
-                case ClickKind.Tile:
-                    ClickTile(click.a, click.b, click.c);
                     break;
                 case ClickKind.Ground:
                     ClickGround(info.point);
@@ -200,14 +166,13 @@ namespace DeepColony.Game
             if (!r.claimed)
                 Sel = new Selection { kind = SelKind.Region, a = region };
             else if (Session.IsReservedCell(gx, gy))
-                Sel = region == Session.State.startRegion ? new Selection { kind = SelKind.Hq } : new Selection { kind = SelKind.Shaft, a = region };
+                Sel = new Selection { kind = SelKind.Hq };
             else
                 Sel = new Selection { kind = SelKind.Cell, a = gx, b = gy };
         }
 
         void HandlePan(Keyboard kb, Mouse mouse)
         {
-            if (ViewMine >= 0) return;
             var dir = Vector2.zero;
             if (kb != null)
             {
@@ -239,31 +204,17 @@ namespace DeepColony.Game
             return new Vector3(Mathf.Clamp(p.x, -lim, lim), 0f, Mathf.Clamp(p.z, -lim, lim));
         }
 
-        void ClickTile(int region, int x, int y)
-        {
-            var t = Session.State.regions[region].mine.At(x, y);
-            if (!t.open)
-            {
-                var err = Session.Dig(region, x, y);
-                if (err != null) hud.Toast(err);
-                Sel = default;
-                return;
-            }
-            Sel = new Selection { kind = SelKind.Tile, a = region, b = x, c = y };
-        }
-
         void UpdateCamera()
         {
             pan = Vector3.Lerp(pan, panTarget, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
-            PlaceCamera(cam, ViewMine, pan);
+            PlaceCamera(cam, pan);
         }
 
-        public void PlaceCamera(Camera target, int viewMine) => PlaceCamera(target, viewMine, Vector3.zero);
+        public void PlaceCamera(Camera target) => PlaceCamera(target, Vector3.zero);
 
-        void PlaceCamera(Camera target, int viewMine, Vector3 surfaceFocus)
+        void PlaceCamera(Camera target, Vector3 focus)
         {
-            Vector3 focus = viewMine < 0 ? surfaceFocus : WorldView.MineOrigin(viewMine);
-            float dist = viewMine < 0 ? surfaceDistance : mineDistance;
+            float dist = surfaceDistance;
             // 세로로 좁은 화면에서도 같은 가로 폭이 보이게 한다
             dist *= Mathf.Max(1f, (16f / 9f) / target.aspect);
             target.orthographic = false;

@@ -5,7 +5,8 @@ namespace DeepColony.Core
 {
     public enum Phase { Mining, Alarm, Combat, Maintenance, Final, Won, Lost }
 
-    public enum TileKind { Rock, Vein, Crystal, Floor, Elevator }
+    /// <summary>지상 칸의 매장물. 광맥은 채굴기 생산 증가, 결정맥에는 결정 채굴기만 선다.</summary>
+    public enum Deposit { None, Vein, Crystal }
 
     public enum BuildingType { Gun, Generator, Cooler, Radar, RepairBay, Depot, LandingPad }
 
@@ -19,75 +20,18 @@ namespace DeepColony.Core
     }
 
     [Serializable]
-    public class Tile
-    {
-        public TileKind kind;
-        public int hits;
-        public bool open;
-        public bool initialOpen;
-
-        public bool Minable => open && !initialOpen;
-    }
-
-    [Serializable]
-    public class DepthState
-    {
-        public const int Size = 7;
-        public Tile[] tiles = new Tile[Size * Size];
-
-        public Tile At(int x, int y) => tiles[y * Size + x];
-
-        public static bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Size && y < Size;
-
-        // 기획서 7×7 고정 맵. y=0이 위(북)쪽.
-        static readonly string[] Layout =
-        {
-            "###V###",
-            "#######",
-            "##...##",
-            "##.E.VV",
-            "##...##",
-            "#######",
-            "##V####",
-        };
-
-        public static DepthState Create(int tier)
-        {
-            var d = new DepthState();
-            for (int y = 0; y < Size; y++)
-            for (int x = 0; x < Size; x++)
-            {
-                char c = Layout[y][x];
-                var t = new Tile();
-                switch (c)
-                {
-                    case 'V': t.kind = TileKind.Vein; break;
-                    case '.': t.kind = TileKind.Floor; t.open = true; t.initialOpen = true; break;
-                    case 'E': t.kind = TileKind.Elevator; t.open = true; t.initialOpen = true; break;
-                    default: t.kind = TileKind.Rock; break;
-                }
-                d.tiles[y * Size + x] = t;
-            }
-            // 가장 먼 등급 칸만 동쪽 끝 광맥이 결정맥
-            if (tier >= 2) d.At(6, 3).kind = TileKind.Crystal;
-            return d;
-        }
-    }
-
-    [Serializable]
     public class Region
     {
         public int x, y;
         public int tier;
         public bool claimed;
-        public DepthState mine;
     }
 
     [Serializable]
     public class Miner
     {
         public int id;
-        public int region, x, y;
+        public int region, gx, gy;
         public int level = 1;
         public bool crystal;
         public bool onVein;

@@ -8,8 +8,6 @@ namespace DeepColony.Game
     // 클릭 판정은 기본 도형 콜라이더가 맡고, ArtSet 모델은 그 위에 얹는 표시용이다.
     public class WorldView
     {
-        const float TileStep = 2f;
-        const float RockHeight = 1.6f;
         const float RegionGap = 0.3f;
 
         static readonly Color ClaimedColor = new Color(0.78f, 0.42f, 0.26f);
@@ -27,21 +25,9 @@ namespace DeepColony.Game
         static readonly Color GenColor = new Color(1f, 0.8f, 0.2f);
         static readonly Color OffColor = new Color(0.25f, 0.25f, 0.25f);
         static readonly Color ScoutColor = new Color(0.2f, 0.9f, 0.8f);
-        static readonly Color RockColor = new Color(0.12f, 0.14f, 0.3f);
-        static readonly Color RockDiggable = new Color(0.25f, 0.3f, 0.55f);
         static readonly Color VeinColor = new Color(0.2f, 0.85f, 1f);
         static readonly Color CrystalColor = new Color(0.7f, 0.3f, 1f);
-        static readonly Color FloorColor = new Color(0.3f, 0.32f, 0.38f);
-        static readonly Color DugColor = new Color(0.42f, 0.44f, 0.5f);
-        static readonly Color ElevatorColor = new Color(1f, 0.85f, 0.2f);
         static readonly Color MinerColor = new Color(1f, 0.55f, 0.15f);
-
-        class MineView
-        {
-            public Transform root;
-            public GameObject[] tiles;
-            public Transform[] models;
-        }
 
         readonly GameSession s;
         readonly ArtSet art;
@@ -53,18 +39,19 @@ namespace DeepColony.Game
         readonly int[] regionLook;
         readonly GameObject[] regionGrids;
         readonly List<GameObject>[] regionDecor;
-        readonly GameObject[] shafts;
         readonly Renderer[] threatStrips = new Renderer[Dirs.Count];
         readonly Renderer hoverMarker;
         readonly Renderer selectMarker;
         readonly LineRenderer rangeRing;
-        readonly Dictionary<int, MineView> mines = new Dictionary<int, MineView>();
         readonly Dictionary<Building, GameObject> buildingObjs = new Dictionary<Building, GameObject>();
         readonly Dictionary<Building, LineRenderer> beams = new Dictionary<Building, LineRenderer>();
         readonly Dictionary<Building, Transform> gunHeads = new Dictionary<Building, Transform>();
         readonly Dictionary<Building, Transform> landers = new Dictionary<Building, Transform>();
-        readonly List<(int region, Transform t)> trucks = new List<(int, Transform)>();
+        readonly Dictionary<Miner, (Vector3 from, Vector3 to, Transform truck, List<GameObject> parts)> minerHaul =
+            new Dictionary<Miner, (Vector3, Vector3, Transform, List<GameObject>)>();
+        readonly List<(int gx, int gy, GameObject go)> depositObjs = new List<(int, int, GameObject)>();
         readonly List<(int gx, int gy, GameObject go)> cellRocks = new List<(int, int, GameObject)>();
+        readonly List<(int bx, int by, GameObject go)> craters = new List<(int, int, GameObject)>();
         readonly Dictionary<Enemy, GameObject> enemyObjs = new Dictionary<Enemy, GameObject>();
         readonly Dictionary<Miner, GameObject> minerObjs = new Dictionary<Miner, GameObject>();
         static MaterialPropertyBlock mpb;
@@ -85,7 +72,6 @@ namespace DeepColony.Game
             regionLook = new int[n];
             regionGrids = new GameObject[n];
             regionDecor = new List<GameObject>[n];
-            shafts = new GameObject[n];
             BuildSurface();
 
             hoverMarker = Flat(SurfaceRoot, "Hover", 0.06f, HoverOk);
@@ -107,11 +93,6 @@ namespace DeepColony.Game
             root.name = "World (미리보기, 저장 안 됨)";
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.hideFlags = HideFlags.DontSave;
         }
-
-        public static Vector3 MineOrigin(int region) => new Vector3(400f + region * 40f, 0f, 0f);
-
-        public static Vector3 TilePos(int region, int x, int y) =>
-            MineOrigin(region) + new Vector3((x - 3) * TileStep, 0f, (3 - y) * TileStep);
 
         public static Vector3 V(float x, float z) => new Vector3(x, 0f, z);
 
@@ -197,6 +178,7 @@ namespace DeepColony.Game
                 Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * 1.7f);
             }
             BuildTerrace();
+            BuildDeposits();
 
             for (int d = 0; d < Dirs.Count; d++)
             {
@@ -219,6 +201,7 @@ namespace DeepColony.Game
             go.transform.position = new Vector3(pos.x, originY, pos.z);
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             go.transform.localScale = new Vector3(k, k, k);
+            Recolor(go, SoilColor(pos));
             return go;
         }
 
@@ -268,6 +251,7 @@ namespace DeepColony.Game
             if (level == 0)
             {
                 FootRocks(bx, by, pos);
+                Crater(bx, by, pos, h);
                 return Terrain(art.terrainTall, pos, -block / 2f, yaw);
             }
             if (level == 2 || h % 3 != 0) PlateauRocks(pos + Vector3.up * level * s.Config.cellSize, level, h);
@@ -284,6 +268,49 @@ namespace DeepColony.Game
             return Terrain(art.terrainLow, pos, block / 2f, yaw);
         }
 
+        // 짙은 붉은 흙과 밝은 모래 지대가 얼룩지게 섞고, 블록마다 밝기를 살짝 흔든다
+        Color SoilColor(Vector3 p)
+        {
+            float v = TerrainGen.Soil(s.State.mapSeed, p.x * 0.045f, p.z * 0.045f);
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((v - 0.3f) / 0.4f));
+            var c = Color.Lerp(new Color(0.9f, 0.84f, 0.8f), new Color(1.04f, 1.02f, 0.98f), t);
+            float jitter = 1f + (Hash(Mathf.RoundToInt(p.x * 10f), Mathf.RoundToInt(p.z * 10f)) % 5 - 2) * 0.01f;
+            return c * jitter;
+        }
+
+        static readonly Color OreTint = new Color(0.6f, 1.05f, 1.25f);
+        static readonly Color CrystalTint = new Color(1.25f, 0.6f, 1.5f);
+
+        // 광맥은 푸른 광석 덩어리, 결정맥은 보랏빛 뾰족 바위로 칸 위에 드러낸다. 채굴기가 서면 숨긴다
+        void BuildDeposits()
+        {
+            for (int gy = 0; gy < s.GridSide; gy++)
+            for (int gx = 0; gx < s.GridSide; gx++)
+            {
+                var d = s.DepositAt(gx, gy);
+                if (d == Deposit.None) continue;
+                var holder = new GameObject(d.ToString());
+                holder.transform.SetParent(SurfaceRoot, false);
+                var c = Cell(gx, gy);
+                int h = Hash(gx * 5 + 2, gy * 11 + 7);
+                bool crystal = d == Deposit.Crystal;
+                var set = crystal && art.rockSpires.Length > 0 ? art.rockSpires : art.rocksSmall;
+                for (int k = 0; k < (crystal ? 3 : 4); k++)
+                {
+                    float a = (h + k * 97) % 360 * Mathf.Deg2Rad, r = k == 0 ? 0f : 0.55f;
+                    var pos = c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                    float size = crystal ? (k == 0 ? 1.1f : 0.7f) : (k == 0 ? 1.0f : 0.6f);
+                    GameObject go = set.Length > 0
+                        ? Model(set[(h + k) % set.Length], holder.transform, pos, size, (h + k * 61) % 360)
+                        : Prim(PrimitiveType.Cube, holder.transform, pos + Vector3.up * size * 0.3f, Vector3.one * size * 0.6f, Color.white);
+                    if (go == null) continue;
+                    if (go.TryGetComponent<Collider>(out var col)) Kill(col);
+                    Recolor(go, crystal ? CrystalTint : OreTint);
+                }
+                depositObjs.Add((gx, gy, holder));
+            }
+        }
+
         // 숲 팩 돌은 회색이라 화성 흙빛으로 물들인다
         static readonly Color RockTint = new Color(1.35f, 0.82f, 0.6f);
 
@@ -291,7 +318,7 @@ namespace DeepColony.Game
         {
             if (set == null || set.Length == 0) return null;
             var go = Model(set[h % set.Length], SurfaceRoot, pos, footprint, h % 360);
-            if (go != null) Tint(go, RockTint);
+            if (go != null) Recolor(go, RockTint);
             return go;
         }
 
@@ -315,7 +342,7 @@ namespace DeepColony.Game
             for (int k = 0; k < 4; k++)
             {
                 int gx = bx * 2 + k % 2, gy = by * 2 + k / 2, h = Hash(gx * 7 + 1, gy * 13 + 5);
-                if (s.IsReservedCell(gx, gy) || h % (nearCliff ? 3 : 29) != 0) continue;
+                if (s.IsReservedCell(gx, gy) || s.DepositAt(gx, gy) != Deposit.None || h % (nearCliff ? 3 : 29) != 0) continue;
                 var c = Cell(gx, gy) + new Vector3((h % 5 - 2) * 0.25f, 0f, (h / 5 % 5 - 2) * 0.25f);
                 var go = Rock(art.rocksSmall, c, 0.5f + h % 4 * 0.25f, h);
                 if (go != null) cellRocks.Add((gx, gy, go));
@@ -367,63 +394,17 @@ namespace DeepColony.Game
             }
         }
 
-        MineView GetMine(int region)
-        {
-            if (mines.TryGetValue(region, out var mv)) return mv;
-            mv = new MineView { root = new GameObject($"Mine {region}").transform };
-            mv.root.SetParent(root, false);
-            int n = DepthState.Size * DepthState.Size;
-            mv.tiles = new GameObject[n];
-            mv.models = new Transform[n];
-            var bed = Prim(PrimitiveType.Cube, mv.root, MineOrigin(region) + new Vector3(0f, -0.6f, 0f), new Vector3(16f, 1f, 16f), new Color(0.06f, 0.07f, 0.15f));
-            Kill(bed.GetComponent<Collider>());
-            var layout = s.State.regions[region].mine;
-            for (int y = 0; y < DepthState.Size; y++)
-            for (int x = 0; x < DepthState.Size; x++)
-            {
-                int i = y * DepthState.Size + x;
-                var t = Prim(PrimitiveType.Cube, mv.root, TilePos(region, x, y), Vector3.one, RockColor);
-                AddClick(t, ClickKind.Tile, region, x, y);
-                mv.tiles[i] = t;
-                var tile = layout.At(x, y);
-                if (tile.kind == TileKind.Elevator && art.elevator != null)
-                {
-                    var lift = new GameObject("Elevator").transform;
-                    lift.SetParent(mv.root, false);
-                    lift.position = TilePos(region, x, y);
-                    Model(art.elevator, lift, lift.position + Vector3.up * 0.2f, TileStep * 0.95f);
-                    mv.models[i] = lift;
-                    continue;
-                }
-                if (tile.initialOpen) continue;
-                var prefab = tile.kind != TileKind.Rock && art.veinTile != null ? art.veinTile : art.rockTile;
-                if (prefab == null) continue;
-                // 바닥을 기준점으로 둔 받침에 모델을 얹어, 받침 높이만 줄이면 남은 타격 수가 보이게 한다
-                var anchor = new GameObject("TileModel").transform;
-                anchor.SetParent(mv.root, false);
-                anchor.position = TilePos(region, x, y);
-                Model(prefab, anchor, anchor.position, TileStep * 0.98f);
-                mv.models[i] = anchor;
-            }
-            mines[region] = mv;
-            return mv;
-        }
+        bool Occupied(int gx, int gy) => s.BuildingAt(gx, gy) != null || s.MinerAt(gx, gy) != null;
 
-        // viewMine < 0이면 지상. hover는 마우스 아래 격자 칸(없으면 null).
-        public void Sync(int viewMine, Selection sel, Vector2Int? hover)
-        {
-            SurfaceRoot.gameObject.SetActive(viewMine < 0);
-            if (viewMine >= 0) GetMine(viewMine);
-            foreach (var kv in mines) kv.Value.root.gameObject.SetActive(kv.Key == viewMine);
-
-            SyncSurface(sel, hover);
-            if (viewMine >= 0) SyncMine(sel, viewMine);
-        }
-
-        void SyncSurface(Selection sel, Vector2Int? hover)
+        /// <summary>hover는 마우스 아래 격자 칸(없으면 null).</summary>
+        public void Sync(Selection sel, Vector2Int? hover)
         {
             var st = s.State;
-            foreach (var (gx, gy, go) in cellRocks) go.SetActive(s.BuildingAt(gx, gy) == null);
+            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!Occupied(gx, gy));
+            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.MinerAt(gx, gy) == null);
+            foreach (var (bx, by, go) in craters)
+                go.SetActive(!Occupied(bx * 2, by * 2) && !Occupied(bx * 2 + 1, by * 2)
+                    && !Occupied(bx * 2, by * 2 + 1) && !Occupied(bx * 2 + 1, by * 2 + 1));
             for (int i = 0; i < st.regions.Count; i++)
             {
                 var r = st.regions[i];
@@ -436,11 +417,12 @@ namespace DeepColony.Game
                     regionLook[i] = look;
                     SetColor(regionPlates[i], new[] { ClaimedColor, ClaimableColor, LockedColor, RegionPicked }[look]);
                     var tint = new[] { Color.white, new Color(0.82f, 0.78f, 0.78f), new Color(0.62f, 0.56f, 0.56f), new Color(0.7f, 1f, 0.7f) }[look];
-                    foreach (var t in regionTiles[i]) Tint(t, tint);
+                    foreach (var t in regionTiles[i])
+                        if (look == 0) ClearTint(t);
+                        else Tint(t, tint);
                 }
                 regionGrids[i].SetActive(r.claimed && sel.kind == SelKind.Cell);
                 foreach (var d in regionDecor[i]) d.SetActive(!r.claimed);
-                if (r.claimed && i != st.startRegion && shafts[i] == null) shafts[i] = CreateShaft(i);
             }
 
             bool threat = st.phase == Phase.Alarm || st.phase == Phase.Combat;
@@ -452,7 +434,7 @@ namespace DeepColony.Game
             {
                 var h = hover.Value;
                 hoverMarker.transform.position = Cell(h.x, h.y) + Vector3.up * 0.06f;
-                bool ok = s.CanBuildAt(h.x, h.y) || s.BuildingAt(h.x, h.y) != null;
+                bool ok = s.CanPlaceMinerAt(h.x, h.y) || Occupied(h.x, h.y);
                 SetColor(hoverMarker, ok ? HoverOk : HoverBad);
             }
             selectMarker.enabled = sel.kind == SelKind.Cell;
@@ -461,7 +443,7 @@ namespace DeepColony.Game
             {
                 selectMarker.transform.position = Cell(sel.a, sel.b) + Vector3.up * 0.07f;
                 var b = s.BuildingAt(sel.a, sel.b);
-                if (b == null || b.type == BuildingType.Gun) ShowRing(Cell(sel.a, sel.b), s.Config.gunRange);
+                if (b != null ? b.type == BuildingType.Gun : s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.gunRange);
             }
             else if (sel.kind == SelKind.Hq) ShowRing(Hq, s.Config.hqCannonRange);
 
@@ -515,17 +497,29 @@ namespace DeepColony.Game
             foreach (var b in new List<Building>(landers.Keys))
                 if (!buildingObjs.ContainsKey(b)) landers.Remove(b);
 
-            var hqPos = Hq;
-            foreach (var (region, t) in trucks)
+            SyncSet(minerObjs, st.miners, CreateMiner, (m, go) =>
             {
-                var from = RegionCenter(region) + new Vector3(s.Config.cellSize * 1.4f, 0f, 0f);
-                var to = hqPos + new Vector3(s.Config.cellSize * 1.4f, 0f, 0f);
-                float dist = Vector3.Distance(from, to);
-                float k = Mathf.PingPong(Time.time * 3f / Mathf.Max(dist, 1f) + region * 0.37f, 1f);
-                var pos = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, k));
-                var dir = (Mathf.Repeat(Time.time * 3f / Mathf.Max(dist, 1f) + region * 0.37f, 2f) < 1f ? to - from : from - to);
-                t.position = pos;
-                if (dir.sqrMagnitude > 0.01f) t.rotation = Quaternion.LookRotation(dir);
+                float k = m.Built ? 1f : Mathf.Lerp(1f, 0.3f, m.build / s.Config.buildTime);
+                float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
+                go.transform.localScale = new Vector3(k, k + bob, k);
+                var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
+                Tint(go, m.Active ? tint : OffColor);
+            });
+            foreach (var m in new List<Miner>(minerHaul.Keys))
+                if (!minerObjs.ContainsKey(m))
+                {
+                    foreach (var o in minerHaul[m].parts) Kill(o);
+                    minerHaul.Remove(m);
+                }
+            // 가동 중인 채굴기마다 트럭이 본부까지 광물을 실어 나른다
+            foreach (var kv in minerHaul)
+            {
+                var (from, to, truck) = (kv.Value.from, kv.Value.to, kv.Value.truck);
+                if (truck == null || !kv.Key.Active) continue;
+                float dist = Mathf.Max(Vector3.Distance(from, to), 1f), phase = Time.time * 3f / dist + kv.Key.id * 0.37f;
+                truck.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, Mathf.PingPong(phase, 1f)));
+                var dir = Mathf.Repeat(phase, 2f) < 1f ? to - from : from - to;
+                if (dir.sqrMagnitude > 0.01f) truck.rotation = Quaternion.LookRotation(dir);
             }
 
             SyncSet(enemyObjs, st.enemies, e =>
@@ -541,27 +535,6 @@ namespace DeepColony.Game
                 float k = Mathf.Lerp(0.45f, 1f, e.hp / e.maxHp);
                 go.transform.localScale = new Vector3(0.7f, 0.5f * k + 0.15f, 0.7f);
             });
-        }
-
-        GameObject CreateShaft(int region)
-        {
-            var c = RegionCenter(region);
-            var holder = new GameObject("Shaft").transform;
-            holder.SetParent(SurfaceRoot, false);
-            holder.position = c;
-            if (Model(art.pad, holder, c, s.Config.cellSize * 1.9f) == null)
-            {
-                var pad = Prim(PrimitiveType.Cylinder, holder, c + Vector3.up * 0.05f, new Vector3(4.2f, 0.08f, 4.2f), new Color(0.75f, 0.75f, 0.7f));
-                Kill(pad.GetComponent<Collider>());
-            }
-            if (Model(art.shaft, holder, c + Vector3.up * 0.15f, s.Config.cellSize * 1.3f) == null)
-            {
-                var lift = Prim(PrimitiveType.Cube, holder, c + Vector3.up * 0.5f, new Vector3(1f, 1f, 1f), ElevatorColor);
-                Kill(lift.GetComponent<Collider>());
-            }
-            var truck = Model(art.truck, SurfaceRoot, c, s.Config.cellSize * 0.7f);
-            if (truck != null) trucks.Add((region, truck.transform));
-            return holder.gameObject;
         }
 
         GameObject CreateBuilding(Building b)
@@ -637,87 +610,27 @@ namespace DeepColony.Game
             return lr;
         }
 
-        void SyncMine(Selection sel, int region)
-        {
-            var mv = GetMine(region);
-            var d = s.State.regions[region].mine;
-            for (int y = 0; y < DepthState.Size; y++)
-            for (int x = 0; x < DepthState.Size; x++)
-            {
-                int i = y * DepthState.Size + x;
-                var t = d.At(x, y);
-                var go = mv.tiles[i];
-                var model = mv.models[i];
-                bool selected = sel.kind == SelKind.Tile && sel.a == region && sel.b == x && sel.c == y;
-                Color c;
-                float h;
-                if (t.open)
-                {
-                    h = 0.2f;
-                    c = t.kind == TileKind.Elevator ? ElevatorColor
-                        : t.kind == TileKind.Vein ? Color.Lerp(DugColor, VeinColor, 0.5f)
-                        : t.kind == TileKind.Crystal ? Color.Lerp(DugColor, CrystalColor, 0.5f)
-                        : t.initialOpen ? FloorColor : DugColor;
-                }
-                else
-                {
-                    // 남은 타격 수만큼 높이가 줄어 진행도가 보이게 한다
-                    h = Mathf.Lerp(RockHeight, 0.6f, (float)t.hits / s.HitsRequired(t));
-                    bool diggable = s.CanDig(region, x, y);
-                    c = t.kind == TileKind.Vein ? VeinColor
-                        : t.kind == TileKind.Crystal ? CrystalColor
-                        : diggable ? RockDiggable : RockColor;
-                    if (!diggable && t.kind != TileKind.Rock) c *= 0.55f;
-                }
-                if (selected) c = Selected;
-                go.transform.localScale = new Vector3(TileStep * 0.95f, h, TileStep * 0.95f);
-                go.transform.position = TilePos(region, x, y) + Vector3.up * (h / 2f);
-
-                bool lift = t.kind == TileKind.Elevator;
-                bool useModel = model != null && (!t.open || lift);
-                if (model != null)
-                {
-                    model.gameObject.SetActive(useModel);
-                    if (useModel && lift) Tint(model.gameObject, selected ? Selected : Color.white);
-                    else if (useModel)
-                    {
-                        model.localScale = new Vector3(1f, h / RockHeight, 1f);
-                        Tint(model.gameObject, c, flat: true);
-                    }
-                }
-                var r = go.GetComponent<Renderer>();
-                r.enabled = !useModel;
-                SetColor(r, c);
-            }
-
-            SyncSet(minerObjs, s.State.miners.FindAll(m => m.region == region), CreateMiner, (m, go) =>
-            {
-                float k = m.Built ? 1f : Mathf.Lerp(1f, 0.3f, m.build / s.Config.buildTime);
-                float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
-                go.transform.localScale = new Vector3(k, k + bob, k);
-                if (art.drill != null)
-                {
-                    var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                    Tint(go, m.Active ? tint : OffColor);
-                }
-                else
-                {
-                    var c = m.crystal ? CrystalColor : m.level > 1 ? new Color(1f, 0.35f, 0.1f) : MinerColor;
-                    SetColor(go.GetComponentInChildren<MeshRenderer>(), m.Active ? c : OffColor);
-                }
-            });
-        }
-
         GameObject CreateMiner(Miner m)
         {
             var holder = new GameObject("Miner").transform;
-            holder.SetParent(GetMine(m.region).root, false);
-            var basePos = TilePos(m.region, m.x, m.y) + Vector3.up * 0.2f;
+            holder.SetParent(SurfaceRoot, false);
+            var basePos = Cell(m.gx, m.gy) + Vector3.up * 0.05f;
             holder.position = basePos;
-            if (Model(art.drill, holder, basePos, 1.7f) == null)
+            if (Model(art.drill, holder, basePos, s.Config.cellSize * 0.9f) == null)
             {
-                var go = Prim(PrimitiveType.Cylinder, holder, basePos + Vector3.up * 0.7f, new Vector3(1f, 0.7f, 1f), MinerColor);
+                var go = Prim(PrimitiveType.Cylinder, holder, basePos + Vector3.up * 0.7f, new Vector3(1f, 0.7f, 1f), m.crystal ? CrystalColor : MinerColor);
                 Kill(go.GetComponent<Collider>());
+            }
+            if (!m.crystal)
+            {
+                // 채굴기 옆에서 본부 옆까지 트럭 길을 낸다
+                var side = new Vector3(s.Config.cellSize * 0.5f, 0f, -s.Config.cellSize * 0.5f);
+                var from = basePos + side;
+                var to = Hq + new Vector3(s.Config.cellSize * 1.4f, 0f, -s.Config.cellSize * 1.4f);
+                var parts = new List<GameObject>(Tracks(from, to));
+                var truck = Model(art.truck, SurfaceRoot, from, s.Config.cellSize * 0.6f);
+                if (truck != null) parts.Add(truck);
+                minerHaul[m] = (from, to, truck != null ? truck.transform : null, parts);
             }
             return holder.gameObject;
         }
@@ -759,6 +672,130 @@ namespace DeepColony.Game
             }
         }
 
+        // MaterialPropertyBlock은 SRP Batcher 묶음에서 빠져 드로우콜이 늘어난다. 색만 다른 재질을 만들어 공유한다
+        static readonly Dictionary<(Material, int), Material> recolored = new Dictionary<(Material, int), Material>();
+
+        // 색을 1/40 단위로 끊어 재질 수가 무한히 늘지 않게 한다
+        static Material Recolored(Material m, Color c)
+        {
+            int r8 = Mathf.RoundToInt(c.r * 40f), g8 = Mathf.RoundToInt(c.g * 40f), b8 = Mathf.RoundToInt(c.b * 40f);
+            int key = r8 << 16 | g8 << 8 | b8;
+            if (recolored.TryGetValue((m, key), out var v) && v != null) return v;
+            v = new Material(m) { hideFlags = HideFlags.DontSave, name = m.name + "_" + key };
+            v.SetColor("_BaseColor", m.GetColor("_BaseColor") * new Color(r8 / 40f, g8 / 40f, b8 / 40f));
+            recolored[(m, key)] = v;
+            return v;
+        }
+
+        static void Recolor(GameObject go, Color c)
+        {
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null) mats[i] = Recolored(mats[i], c);
+                r.sharedMaterials = mats;
+            }
+        }
+
+        static void ClearTint(GameObject go)
+        {
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.SetPropertyBlock(null);
+        }
+
+        static Material plainMat;
+        static Mesh craterMesh;
+
+        // 기본 도형 재질. 텍스처 없는 단색이라 크레이터와 바퀴 자국에 쓴다
+        static Material PlainMaterial()
+        {
+            if (plainMat != null) return plainMat;
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            plainMat = tmp.GetComponent<Renderer>().sharedMaterial;
+            Kill(tmp);
+            return plainMat;
+        }
+
+        // 로우폴리 크레이터: 0번 서브메시는 움푹한 바닥, 1번은 솟은 테두리. 면마다 꼭짓점을 따로 둬 각진 음영이 나게 한다
+        static Mesh CraterMesh()
+        {
+            if (craterMesh != null) return craterMesh;
+            const int seg = 9;
+            float[] r = { 0f, 0.55f, 0.78f, 0.92f, 1.25f };
+            float[] y = { 0.03f, 0.05f, 0.16f, 0.2f, 0.01f };
+            var verts = new List<Vector3>();
+            var floor = new List<int>();
+            var rim = new List<int>();
+            Vector3 P(int ring, int k) { float a = k * Mathf.PI * 2f / seg; return new Vector3(Mathf.Cos(a) * r[ring], y[ring], Mathf.Sin(a) * r[ring]); }
+            void Tri(List<int> list, Vector3 a, Vector3 b, Vector3 c) { list.Add(verts.Count); verts.Add(a); list.Add(verts.Count); verts.Add(b); list.Add(verts.Count); verts.Add(c); }
+            for (int k = 0; k < seg; k++)
+            {
+                Tri(floor, new Vector3(0f, y[0], 0f), P(1, k + 1), P(1, k));
+                for (int ring = 1; ring < r.Length - 1; ring++)
+                {
+                    var list = ring == 1 ? floor : rim;
+                    Tri(list, P(ring, k), P(ring, k + 1), P(ring + 1, k + 1));
+                    Tri(list, P(ring, k), P(ring + 1, k + 1), P(ring + 1, k));
+                }
+            }
+            craterMesh = new Mesh { name = "Crater", hideFlags = HideFlags.DontSave };
+            craterMesh.SetVertices(verts);
+            craterMesh.subMeshCount = 2;
+            craterMesh.SetTriangles(floor, 0);
+            craterMesh.SetTriangles(rim, 1);
+            craterMesh.RecalculateNormals();
+            craterMesh.RecalculateBounds();
+            return craterMesh;
+        }
+
+        // 칸 가운데(본부·광산 입구 자리)를 피해 평지 블록에 가끔 크레이터를 둔다. 위에 건물이 서면 숨긴다
+        void Crater(int bx, int by, Vector3 blockCenter, int h)
+        {
+            int per = s.Config.cellsPerRegion / 2, lx = bx % per, ly = by % per;
+            if (h % 9 != 4 || (lx >= 1 && lx <= per - 2 && ly >= 1 && ly <= per - 2)) return;
+            for (int k = 0; k < 4; k++)
+                if (s.DepositAt(bx * 2 + k % 2, by * 2 + k / 2) != Deposit.None) return;
+            var go = new GameObject("Crater");
+            go.transform.SetParent(SurfaceRoot, false);
+            var off = new Vector3((h % 3 - 1) * 0.6f, 0f, (h / 3 % 3 - 1) * 0.6f);
+            go.transform.position = blockCenter + off;
+            go.transform.rotation = Quaternion.Euler(0f, h % 360, 0f);
+            float size = s.Config.cellSize * (0.55f + h % 4 * 0.12f);
+            go.transform.localScale = new Vector3(size, size * 0.8f, size);
+            go.AddComponent<MeshFilter>().sharedMesh = CraterMesh();
+            var soil = SoilColor(blockCenter);
+            go.AddComponent<MeshRenderer>().sharedMaterials = new[]
+            {
+                Recolored(PlainMaterial(), soil * new Color(0.62f, 0.4f, 0.3f)),
+                Recolored(PlainMaterial(), soil * new Color(0.95f, 0.6f, 0.45f)),
+            };
+            craters.Add((bx, by, go));
+        }
+
+        // 광산 입구에서 본부로 가는 트럭 길에 바퀴 자국 두 줄을 남긴다
+        GameObject[] Tracks(Vector3 from, Vector3 to)
+        {
+            var dir = to - from;
+            float len = dir.magnitude;
+            var parts = new GameObject[2];
+            if (len < 0.5f) return new GameObject[0];
+            var side = Vector3.Cross(Vector3.up, dir / len) * 0.4f;
+            for (int k = -1; k <= 1; k += 2)
+            {
+                var strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                strip.name = "Track";
+                Kill(strip.GetComponent<Collider>());
+                strip.transform.SetParent(SurfaceRoot, false);
+                strip.transform.position = (from + to) / 2f + side * k + Vector3.up * 0.004f;
+                strip.transform.rotation = Quaternion.LookRotation(dir);
+                strip.transform.localScale = new Vector3(0.14f, 0.002f, len);
+                strip.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                Recolor(strip, SoilColor((from + to) / 2f) * new Color(0.86f, 0.62f, 0.5f));
+                parts[(k + 1) / 2] = strip;
+            }
+            return parts;
+        }
+
         static GameObject Prim(PrimitiveType type, Transform parent, Vector3 worldPos, Vector3 scale, Color color)
         {
             var go = GameObject.CreatePrimitive(type);
@@ -769,14 +806,7 @@ namespace DeepColony.Game
             return go;
         }
 
-        static void AddClick(GameObject go, ClickKind kind, int a = 0, int b = 0, int c = 0)
-        {
-            var click = go.AddComponent<Clickable>();
-            click.kind = kind;
-            click.a = a;
-            click.b = b;
-            click.c = c;
-        }
+        static void AddClick(GameObject go, ClickKind kind) => go.AddComponent<Clickable>().kind = kind;
 
         // flat이면 텍스처를 흰색으로 덮어 색을 그대로 보이게 한다 (주황 지형 메시를 광산 남색으로 쓰기 위해)
         static void Tint(GameObject go, Color c, bool flat = false)

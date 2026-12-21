@@ -20,58 +20,50 @@ public class GameSessionTests
     static int Gx(int lx) => 16 + lx;
     static int Gy(int ly) => 16 + ly;
 
-    DepthState Mine(int region) => s.State.regions[region].mine;
-
-    void DigOpen(int region, int x, int y)
-    {
-        while (!Mine(region).At(x, y).open) Assert.IsNull(s.Dig(region, x, y));
-    }
+    // 시드 0 고정 매장물((1,6), (6,6), (6,2), 결정 (7,4))과 겹치지 않는 시작 칸 평지
+    string Mine(int lx, int ly) => s.PlaceMiner(Gx(lx), Gy(ly));
 
     [Test]
-    public void FirstThirtySeconds_MatchesPlanExampleMinusBuildTime()
+    public void FirstThirtySeconds_HqIncomeThenMinerOutput()
     {
         Run(5f);
-        DigOpen(Start, 1, 3);
-        Assert.AreEqual(71f, s.State.ore, 0.01f); // 60 + 5 + 6
-        Assert.IsNull(s.PlaceMiner(Start, 1, 3));
-        Assert.AreEqual(41f, s.State.ore, 0.01f);
+        Assert.AreEqual(65f, s.State.ore, 0.01f);
+        Assert.IsNull(Mine(1, 3));
+        Assert.AreEqual(35f, s.State.ore, 0.01f);
         Run(25f); // 건설 2초 동안은 본부 수입만, 완료 틱부터 생산
-        Assert.AreEqual(41f + 25f + 23f * 2f, s.State.ore, 0.3f);
+        Assert.AreEqual(35f + 25f + 23f * 2f, s.State.ore, 0.3f);
     }
 
     [Test]
-    public void Dig_RequiresOrthogonalNeighbourAndPlanHitCounts()
+    public void Miner_OnlyOnClaimedFlatFreeCells_AndCappedPerRegion()
     {
-        Assert.IsNotNull(s.Dig(Start, 0, 0));
-        Assert.IsNull(s.Dig(Start, 5, 3));
-        Assert.IsNull(s.Dig(Start, 5, 3));
-        Assert.IsNull(s.Dig(Start, 5, 3));
-        Assert.IsFalse(Mine(Start).At(5, 3).open, "광맥은 4회");
-        Assert.IsNull(s.Dig(Start, 5, 3));
-        Assert.IsTrue(Mine(Start).At(5, 3).open);
-        Assert.AreEqual(60f + 12f, s.State.ore, 0.01f);
-        Assert.AreEqual(4f, s.State.vibration, 0.01f);
-    }
-
-    [Test]
-    public void Miner_NotAllowedOnInitialOpenTiles_AndCappedPerDepth()
-    {
-        Assert.IsNotNull(s.PlaceMiner(Start, 2, 2));
         s.State.ore = 1000f;
-        DigOpen(Start, 1, 3);
-        DigOpen(Start, 1, 2);
-        DigOpen(Start, 1, 4);
-        Assert.IsNull(s.PlaceMiner(Start, 1, 3));
-        Assert.IsNull(s.PlaceMiner(Start, 1, 2));
-        Assert.IsNotNull(s.PlaceMiner(Start, 1, 4));
+        Assert.IsNotNull(s.PlaceMiner(24, 16), "개척 전 칸");
+        Assert.IsNotNull(Mine(3, 3), "본부 자리");
+        s.Build(Gx(0), Gy(0), BuildingType.Gun);
+        Assert.IsNotNull(Mine(0, 0), "건물이 있는 자리");
+        Assert.IsNull(Mine(1, 3));
+        Assert.IsNotNull(Mine(1, 3), "이미 채굴기");
+        Assert.IsNull(Mine(1, 2));
+        Assert.IsNotNull(Mine(1, 4), "칸마다 2대");
+    }
+
+    [Test]
+    public void Deposit_ReservedForMiners()
+    {
+        s.State.ore = 1000f;
+        var (gx, gy) = s.DepositsIn(Start, Deposit.Vein)[0];
+        Assert.IsNotNull(s.Build(gx, gy, BuildingType.Gun), "광맥 위에는 시설을 못 지음");
+        Assert.IsNull(s.PlaceMiner(gx, gy));
+        Assert.IsTrue(s.MinerAt(gx, gy).onVein);
     }
 
     [Test]
     public void VeinMiner_ProducesOneAndHalfTimes()
     {
         s.State.ore = 1000f;
-        DigOpen(Start, 5, 3);
-        s.PlaceMiner(Start, 5, 3);
+        var (gx, gy) = s.DepositsIn(Start, Deposit.Vein)[0];
+        s.PlaceMiner(gx, gy);
         Run(2f);
         Assert.AreEqual(1f + 3f, s.OreIncome, 0.001f);
     }
@@ -126,12 +118,16 @@ public class GameSessionTests
     }
 
     [Test]
-    public void EnvironmentAlarm_After120sFromFirstDig()
+    public void EnvironmentAlarm_After120sFromFirstMiner()
     {
         Run(50f);
-        Assert.AreEqual(Phase.Mining, s.State.phase, "첫 굴착 전에는 시간을 세지 않음");
-        s.Dig(Start, 1, 3);
-        Run(119.5f);
+        Assert.AreEqual(Phase.Mining, s.State.phase, "첫 채굴기 전에는 시간을 세지 않음");
+        Mine(1, 3);
+        Run(2.1f);
+        // 진동 경보가 먼저 울리지 않게 채굴기를 세워 환경 시계만 본다
+        s.State.vibration = 0f;
+        Assert.IsNull(s.SetMinerEnabled(s.MinerAt(Gx(1), Gy(3)), false));
+        Run(117.4f);
         Assert.AreEqual(Phase.Mining, s.State.phase);
         Run(1f);
         Assert.AreEqual(Phase.Alarm, s.State.phase);
@@ -141,8 +137,7 @@ public class GameSessionTests
     public void ExtraScouts_ForMinersRunningThroughAlarm()
     {
         s.State.ore = 1000f;
-        DigOpen(Start, 1, 3);
-        s.PlaceMiner(Start, 1, 3);
+        Mine(1, 3);
         Run(2f);
         s.State.vibration = 100f;
         Run(15.1f);
@@ -166,14 +161,14 @@ public class GameSessionTests
         s.State.ore = 5000f;
         s.State.defenses = 3;
         const int north = 17, farNorth = 22;
-        Assert.AreNotEqual(TileKind.Crystal, Mine(north).At(6, 3).kind);
+        Assert.IsEmpty(s.DepositsIn(north, Deposit.Crystal));
         Assert.IsNull(s.ClaimRegion(north));
         Assert.IsNull(s.ClaimRegion(farNorth));
-        Assert.AreEqual(TileKind.Crystal, Mine(farNorth).At(6, 3).kind);
-        DigOpen(farNorth, 5, 3);
-        DigOpen(farNorth, 6, 3);
-        Assert.IsNull(s.PlaceMiner(farNorth, 6, 3));
-        Assert.IsTrue(s.MinerAt(farNorth, 6, 3).crystal);
+        var crystals = s.DepositsIn(farNorth, Deposit.Crystal);
+        Assert.AreEqual(1, crystals.Count);
+        var (gx, gy) = crystals[0];
+        Assert.IsNull(s.PlaceMiner(gx, gy));
+        Assert.IsTrue(s.MinerAt(gx, gy).crystal);
         Run(2f + 10f);
         Assert.AreEqual(2, s.State.crystals);
     }
@@ -263,10 +258,8 @@ public class GameSessionTests
     public void DefensePriority_StopsMinersToPowerGuns()
     {
         s.State.ore = 1000f;
-        DigOpen(Start, 1, 3);
-        DigOpen(Start, 1, 2);
-        s.PlaceMiner(Start, 1, 3);
-        s.PlaceMiner(Start, 1, 2);
+        Mine(1, 3);
+        Mine(1, 2);
         s.Build(Gx(0), Gy(0), BuildingType.Gun);
         s.Build(Gx(1), Gy(0), BuildingType.Gun);
         Run(2.1f);
@@ -281,8 +274,7 @@ public class GameSessionTests
     public void GroundTremor_DoublesMinerNoise_AfterSecondDefense()
     {
         s.State.ore = 1000f;
-        DigOpen(Start, 1, 3);
-        s.PlaceMiner(Start, 1, 3);
+        Mine(1, 3);
         Run(2f);
         s.State.defenses = 2;
         s.State.envClockStarted = true;
@@ -350,10 +342,8 @@ public class GameSessionTests
         s.State.ore = 5000f;
         s.State.defenses = 1;
         Assert.IsNull(s.ClaimRegion(13));
-        DigOpen(Start, 1, 3); DigOpen(Start, 1, 2);
-        DigOpen(13, 1, 3); DigOpen(13, 1, 2);
-        s.PlaceMiner(Start, 1, 3); s.PlaceMiner(Start, 1, 2);
-        s.PlaceMiner(13, 1, 3); s.PlaceMiner(13, 1, 2);
+        Mine(1, 3); Mine(1, 2);
+        Assert.IsNull(s.PlaceMiner(25, 19)); Assert.IsNull(s.PlaceMiner(25, 18));
         BuildAndFinish(0, 0, BuildingType.Generator);
         Assert.AreEqual(3, s.CrewUsed, "인원 3명이라 채굴기 4대 중 3대만 가동");
         var idle = s.State.miners.Find(m => !m.enabled);
@@ -414,6 +404,28 @@ public class GameSessionTests
         }
         Assert.GreaterOrEqual(maps.Count, 195, "시드마다 다른 지도");
         CollectionAssert.AreEqual(new int[n * n], TerrainGen.Generate(0, n, per), "시드 0은 평지");
+    }
+
+    [Test]
+    public void Deposits_SeedSweep_OnFlatFreeCells()
+    {
+        for (uint seed = 1; seed <= 60; seed++)
+        {
+            var a = new GameSession(new GameConfig { mapSeed = seed });
+            var b = new GameSession(new GameConfig { mapSeed = seed });
+            for (int r = 0; r < 25; r++)
+            {
+                var veins = a.DepositsIn(r, Deposit.Vein);
+                CollectionAssert.AreEqual(veins, b.DepositsIn(r, Deposit.Vein), $"시드 {seed} 재현");
+                Assert.AreEqual(a.Config.veinsPerRegion, veins.Count, $"시드 {seed} 칸 {r} 광맥 수");
+                Assert.AreEqual(a.State.regions[r].tier >= a.Config.crystalMinTier ? 1 : 0, a.DepositsIn(r, Deposit.Crystal).Count, $"시드 {seed} 칸 {r} 결정맥");
+                foreach (var (gx, gy) in veins)
+                {
+                    Assert.AreEqual(0, a.LevelAt(gx, gy), "평지");
+                    Assert.IsFalse(a.IsReservedCell(gx, gy), "본부 자리 아님");
+                }
+            }
+        }
     }
 
     [Test]

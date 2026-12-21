@@ -15,13 +15,10 @@ namespace DeepColony.Core
         public int startPower = 6;
         public float hqIncome = 1f;
 
-        public int rockHits = 3;
-        public int veinHits = 4;
-        public float rockOre = 6f;
-        public float veinOre = 12f;
-        public float digNoise = 1f;
-
         public int minersPerDepth = 2;
+        public int veinsPerRegion = 3;
+        /// <summary>이 등급 이상인 칸에만 결정맥이 생긴다.</summary>
+        public int crystalMinTier = 2;
         public float minerCost = 30f;
         public int minerPower = 2;
         public float minerUpgradeCost = 60f;

@@ -37,12 +37,17 @@ namespace DeepColony.Game
         void Rebuild()
         {
             Clear();
-            session = new GameSession(new GameConfig { startRegion = Start });
+            // 결정맥은 원래 먼 칸에만 생기지만, 한 화면에 보이도록 시작 칸에도 두게 한다
+            session = new GameSession(new GameConfig { startRegion = Start, crystalMinTier = 0 });
             var st = session.State;
             st.ore = 99999f;
             st.defenses = 9;
             session.ClaimRegion(Start + 1);
             foreach (var (type, _, lx, ly) in Layout) session.Build(Ox + lx, Oy + ly, type);
+            // 시드 0 고정 매장물: 광맥 (1,6) (6,6) (6,2), 결정맥 (7,4)
+            session.PlaceMiner(Ox + 6, Oy + 2);
+            session.PlaceMiner(Ox + 7, Oy + 4);
+            session.PlaceMiner(Ox + 9, Oy + 3);
             Advance(2.1f);
             foreach (var (_, level, lx, ly) in Layout)
                 if (level > 1) session.UpgradeBuilding(session.BuildingAt(Ox + lx, Oy + ly));
@@ -59,7 +64,10 @@ namespace DeepColony.Game
                 labels.Add(($"{GameHud.NameOf(type)}{(leveled ? $" Lv{level}" : "")}", view.Cell(Ox + lx, Oy + ly)));
             }
             labels.Add(("본부", view.Hq));
-            labels.Add(("광산 입구 · 광물 트럭", view.RegionCenter(Start + 1)));
+            labels.Add(("채굴기 (광맥)", view.Cell(Ox + 6, Oy + 2)));
+            labels.Add(("결정 채굴기", view.Cell(Ox + 7, Oy + 4)));
+            labels.Add(("채굴기 · 트럭", view.Cell(Ox + 9, Oy + 3)));
+            labels.Add(("광맥", view.Cell(Ox + 1, Oy + 6)));
 
             var cam = Camera.main;
             if (cam != null)
@@ -81,7 +89,7 @@ namespace DeepColony.Game
         {
             // 착륙선이 내려오는 도중 모습을 보이게 도착 2초 전에 고정한다
             session.State.crewProgress = session.Config.crewInterval - 2f;
-            view.Sync(-1, default, null);
+            view.Sync(default, null);
         }
 
         void Update()

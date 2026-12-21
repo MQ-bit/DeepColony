@@ -57,6 +57,10 @@ namespace DeepColony.Core
             return level;
         }
 
+        /// <summary>흙 색 얼룩용 0~1 노이즈. 높이 노이즈와 무늬가 겹치지 않게 시드를 섞는다.</summary>
+        public static float Soil(uint seed, float x, float y) =>
+            0.7f * Noise(seed ^ 0x5BD1E995u, x, y) + 0.3f * Noise(seed ^ 0x27D4EB2Fu, x * 2.7f, y * 2.7f);
+
         static uint Hash(uint seed, int x, int y)
         {
             uint h = seed ^ (uint)x * 374761393u ^ (uint)y * 668265263u;
