@@ -1,0 +1,158 @@
+using UnityEngine;
+
+namespace DeepColony.Game
+{
+    public sealed class MechRig : MonoBehaviour
+    {
+        public enum Role { Rifle, Shield, Flame }
+        public enum Motion { Idle, Move, Attack, Hit, Death }
+        public Role role;
+        public Transform turret, cabin, port, starboard;
+        public Transform[] legs, effects, links;
+        Vector3 bodyRest, headRest, leftRest, rightRest;
+        Quaternion leftAngle, rightAngle;
+        Vector3[] feet;
+        float cycle, elapsed;
+        public Motion Current { get; private set; }
+        public bool Acting => Current != Motion.Idle;
+
+        void Awake()
+        {
+            bodyRest = turret.localPosition;
+            headRest = cabin.localPosition;
+            leftRest = port.localPosition;
+            rightRest = starboard.localPosition;
+            leftAngle = port.localRotation;
+            rightAngle = starboard.localRotation;
+            feet = new Vector3[legs.Length];
+            for (int i = 0; i < feet.Length; i++) feet[i] = legs[i].localPosition;
+        }
+
+        public void Demonstrate() => Play(Motion.Attack);
+
+        public void Play(Motion motion)
+        {
+            Current = motion;
+            elapsed = 0;
+            if (links != null) Roll(links, 0);
+            Pose();
+        }
+
+        public static float Duration(Motion motion) => motion switch
+        {
+            Motion.Move => 2.6f,
+            Motion.Attack => 2,
+            Motion.Hit => 0.86f,
+            Motion.Death => 2.25f,
+            _ => 0
+        };
+
+        // 시연용 왕복 거리. 실제 이동은 루트의 소유자가 처리한다.
+        public static float Travel(float seconds) =>
+            0.45f * (1 - Mathf.Cos(Mathf.Clamp01(seconds / Duration(Motion.Move)) * 2 * Mathf.PI));
+
+        void Update()
+        {
+            cycle += Time.deltaTime;
+            elapsed += Time.deltaTime;
+            if (Acting && Current != Motion.Death && elapsed >= Duration(Current)) { Play(Motion.Idle); return; }
+            Pose();
+        }
+
+        // 직선 두 구간과 반원 두 개를 같은 선속도로 순환한다.
+        public static void Roll(Transform[] track, float distance)
+        {
+            const float radius = 0.306f, straight = 1.42f, arc = Mathf.PI * radius;
+            const float length = 2 * (straight + arc);
+            for (int i = 0; i < track.Length; i++)
+            {
+                float d = Mathf.Repeat(distance + length * i / track.Length, length);
+                bool bottom = d >= straight + arc;
+                if (bottom) d -= straight + arc;
+                float bend = Mathf.Max(0, d - straight) / radius;
+                float z = Mathf.Min(d, straight) - straight / 2 + radius * Mathf.Sin(bend);
+                float sign = bottom ? -1 : 1;
+                track[i].SetLocalPositionAndRotation(
+                    new Vector3(0, 0.375f + sign * radius * Mathf.Cos(bend), sign * z),
+                    Quaternion.Euler(bend * Mathf.Rad2Deg + (bottom ? 180 : 0), 0, 0));
+            }
+        }
+
+        void Pose()
+        {
+            float t = elapsed;
+            bool moving = Current == Motion.Move;
+            float travel = moving ? Travel(t) / transform.localScale.x : 0;
+            float speed = moving ? Mathf.Sin(2 * Mathf.PI * t / Duration(Motion.Move)) : 0;
+            float step = travel * Mathf.PI / 0.42f;
+            float sway = Mathf.Sin(step) * Mathf.Abs(speed);
+            float idle = Mathf.Sin(cycle * 1.85f);
+            float active = Current == Motion.Attack ? Mathf.SmoothStep(0, 1, Mathf.Min(t * 4, (2 - t) * 3)) : 0;
+            float hit = Current == Motion.Hit ? Mathf.Sin(t * 22) * Mathf.Exp(-6 * t) : 0;
+            float bob = role == Role.Shield ? 0.017f * Mathf.Sin(travel * 32) : 0.07f * Mathf.Abs(sway);
+            float sweep = role == Role.Flame ? 16 * Mathf.Sin(t * 4.7f) * active : 0;
+            turret.SetLocalPositionAndRotation(bodyRest + new Vector3(0.045f * sway,
+                idle * 0.022f - active * 0.055f + bob - 0.09f * hit, -0.26f * hit),
+                Quaternion.Euler(7 * speed - 21 * hit, sweep + 4 * sway, 12 * hit - 4 * sway));
+            cabin.SetLocalPositionAndRotation(headRest, Quaternion.Euler(2 * idle - 14 * hit,
+                Mathf.Sin(cycle * 1.15f) * 8 * (1 - active), 0));
+            if (links != null && links.Length > 0 && moving) Roll(links, travel);
+            for (int i = 0; i < feet.Length; i++)
+            {
+                var foot = feet[i];
+                foot.x += Mathf.Sign(foot.x) * 0.11f * active;
+                // 4족은 대각선 두 다리를 한 쌍으로 묶는다.
+                int pair = (i ^ (i >> 1)) & 1;
+                float phase = Mathf.Repeat(travel / 0.84f + pair * 0.5f + 0.25f, 1);
+                float lift = Mathf.Max(0, Mathf.Sin((phase - 0.5f) * 2 * Mathf.PI));
+                foot.z += (Mathf.Abs(phase - 0.5f) - 0.25f) * 0.84f;
+                foot.y += moving ? 0.165f * lift : 0;
+                legs[i].localPosition = Vector3.Lerp(feet[i], foot, moving ? Mathf.Clamp01(Mathf.Abs(speed) * 4) : 1);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                var arm = i == 0 ? port : starboard;
+                var rest = i == 0 ? leftRest : rightRest;
+                var angle = i == 0 ? leftAngle : rightAngle;
+                float phase = Mathf.Repeat(t * 3.8f + i * 0.5f, 1);
+                if (role == Role.Shield)
+                {
+                    arm.localPosition = rest + new Vector3((i == 0 ? 1 : -1) * 0.053f, -0.205f, 0.22f) * active;
+                    arm.localRotation = Quaternion.Slerp(angle, Quaternion.identity, active);
+                    continue;
+                }
+                float kick = role == Role.Rifle ? active * Mathf.Pow(1 - phase, 4) : 0;
+                arm.localPosition = rest - Vector3.forward * (kick * 0.19f);
+                arm.localRotation = angle * Quaternion.Euler(3 * idle * (1 - active) - kick * 6
+                    + (i == 0 ? 1 : -1) * 10 * sway, 0, 0);
+                bool lit = active > 0.15f && (role == Role.Flame || phase < 0.25f);
+                var effect = effects[i];
+                if (effect.gameObject.activeSelf != lit) effect.gameObject.SetActive(lit);
+                if (lit) effect.localScale = new Vector3(1, 1, active * (1 + 0.22f * Mathf.Sin(cycle * 47 + i)));
+            }
+            if (Current == Motion.Death) BreakApart(t);
+        }
+
+        void BreakApart(float t)
+        {
+            float drop = Mathf.Clamp01(t / 0.49f);
+            turret.SetLocalPositionAndRotation(bodyRest + new Vector3(0, -0.29f, -0.21f) * (drop * drop),
+                Quaternion.Euler(-19 * drop, 0, 15 * drop));
+            Toss(cabin, headRest, new Vector3(-0.55f, 0.36f, -1.23f), 1.02f, 95, t);
+            float reach = role == Role.Shield ? 1.24f : 1.42f;
+            float floor = role == Role.Shield ? 0.66f : 0.43f;
+            Toss(port, leftRest, new Vector3(-reach, floor, 0.22f), 0.73f, 90, t);
+            Toss(starboard, rightRest, new Vector3(reach, floor, -0.18f), 0.87f, -90, t);
+        }
+
+        void Toss(Transform part, Vector3 rest, Vector3 end, float duration, float roll, float t)
+        {
+            float u = Mathf.Clamp01(t / duration);
+            float bounce = Mathf.Clamp01((t - duration) / 0.29f);
+            Vector3 p = Vector3.Lerp(bodyRest + rest, end, u);
+            p.y += 3.1f * u * (1 - u) + 0.47f * bounce * (1 - bounce);
+            part.SetPositionAndRotation(transform.TransformPoint(p),
+                transform.rotation * Quaternion.Euler(0, -0.18f * roll * u, roll * u));
+        }
+    }
+}
