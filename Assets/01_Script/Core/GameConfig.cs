@@ -81,6 +81,23 @@ namespace DeepColony.Core
         public int gunUpgradePower = 1;
         public float gunUpgradeDps = 11f;
 
+        // 메카. 인덱스 = MechType (Kestrel, Bastion, Cinder)
+        public float[] mechOre = { 70f, 110f, 130f };
+        public int[] mechCrew = { 1, 2, 2 };
+        public int[] mechPower = { 1, 2, 2 };
+        public float[] mechBuildTime = { 8f, 12f, 12f };
+        public float[] mechHp = { 40f, 120f, 60f };
+        public float[] mechDps = { 7f, 3f, 5f };
+        public float[] mechRange = { 10f, 3f, 5f };
+        public float[] mechSpeed = { 3f, 2f, 2.4f };
+        public float cinderSplash = 2.5f;
+        public int mechQueueMax = 3;
+        public float enemyMechDps = 2f;
+        public float enemyContact = 1.2f;
+        public float bastionBlock = 1.6f;
+        public float mechRepairHps = 4f;
+        public float mechRepairRange = 6f;
+
         public float hqCannonDps = 3f;
         public float hqCannonRange = 8.5f;
         public float gunRange = 12f;

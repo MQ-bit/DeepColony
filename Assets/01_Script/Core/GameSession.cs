@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace DeepColony.Core
 {
     // 한 판의 상태와 규칙. 명령은 실패 사유 문자열을 돌려주고 성공이면 null.
-    public class GameSession
+    public partial class GameSession
     {
         public readonly GameConfig Config;
         public readonly GameState State;
@@ -378,6 +378,7 @@ namespace DeepColony.Core
                 int u = 0;
                 foreach (var m in State.miners) if (m.Active) u += PowerOf(m);
                 foreach (var b in State.buildings) if (b.Active) u += PowerOf(b);
+                foreach (var m in State.mechs) if (m.Active) u += PowerOf(m);
                 return u;
             }
         }
@@ -669,6 +670,7 @@ namespace DeepColony.Core
 
         public void DemolishBuilding(Building b)
         {
+            while (b.queue.Count > 0) CancelMech(b, b.queue.Count - 1);
             State.ore += (float)Math.Floor(b.spent / 2f);
             State.buildings.Remove(b);
             BuildRoutes();
@@ -775,7 +777,9 @@ namespace DeepColony.Core
             StepProduction(dt);
             StepPhase(dt);
             StepAttack(dt);
+            StepMechMovement(dt);
             StepMovement(dt);
+            StepMechLosses();
             StepOutcome();
         }
 
@@ -813,6 +817,9 @@ namespace DeepColony.Core
             {
                 var m = LowestTierActiveMiner();
                 if (m != null) { m.enabled = false; m.starved = true; continue; }
+                Mech lastMech = null;
+                foreach (var x in State.mechs) if (x.Active) lastMech = x;
+                if (lastMech != null) { lastMech.enabled = false; lastMech.starved = true; continue; }
                 Building last = null;
                 foreach (var b in State.buildings) if (b.Active && PowerOf(b) > 0) last = b;
                 if (last == null) break;
@@ -826,6 +833,12 @@ namespace DeepColony.Core
                 {
                     b.enabled = true;
                     b.starved = false;
+                }
+            foreach (var x in State.mechs)
+                if (x.starved && !x.enabled && x.hp > 0f && PowerUsed + PowerOf(x) <= supply)
+                {
+                    x.enabled = true;
+                    x.starved = false;
                 }
             foreach (var m in State.miners)
                 if (m.starved && m.Built && !m.enabled && PowerUsed + PowerOf(m) <= supply && CrewUsed < State.crew)
@@ -882,6 +895,7 @@ namespace DeepColony.Core
                 s.totalOreMined += take;
                 dig -= take;
             }
+            StepMechProduction(dt);
             // 남는 발전량은 저장소에 모으고 모자라는 만큼 꺼내 쓴다
             s.stored = Math.Max(0f, Math.Min(BatteryCapacity, s.stored + (GeneratedPower - PowerUsed) * dt));
             if ((s.phase == Phase.Mining || s.phase == Phase.Maintenance) && s.hp < Config.hqMaxHp)
@@ -1025,6 +1039,7 @@ namespace DeepColony.Core
             }
             var hqTarget = HqTarget();
             if (hqTarget != null) hqTarget.hp -= Config.hqCannonDps * dt;
+            StepMechAttack(dt);
             s.enemies.RemoveAll(e => e.hp <= 0f);
         }
 
@@ -1067,6 +1082,9 @@ namespace DeepColony.Core
             for (int i = s.enemies.Count - 1; i >= 0; i--)
             {
                 var e = s.enemies[i];
+                var contact = ContactOf(e, out bool blocked);
+                if (contact != null) contact.hp -= Config.enemyMechDps * dt;
+                if (blocked) continue;
                 var hq = HqPos;
                 float d = Dist(e.x, e.z, hq.x, hq.z);
                 if (d > Config.hqRadius)

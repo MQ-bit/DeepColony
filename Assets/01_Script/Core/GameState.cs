@@ -59,9 +59,31 @@ namespace DeepColony.Core
         public float spent;
         /// <summary>전력 부족으로 꺼졌다. 여유가 생기면 저절로 다시 켜진다.</summary>
         public bool starved;
+        /// <summary>생산 대기열. 맨 앞을 produce초째 만드는 중이다.</summary>
+        public List<MechType> queue = new List<MechType>();
+        public float produce;
 
         public bool Built => build <= 1e-3f;
         public bool Active => Built && enabled;
+    }
+
+    public enum MechType { Kestrel, Bastion, Cinder }
+
+    [Serializable]
+    public class Mech
+    {
+        public int id;
+        public MechType type;
+        public float x, z;
+        public float hp, maxHp;
+        public bool enabled = true;
+        public bool starved;
+        /// <summary>이동 명령의 블록 경로(마지막은 목적지 블록)와 최종 지점.</summary>
+        public List<int> path = new List<int>();
+        public float tx, tz;
+        public bool moving;
+
+        public bool Active => enabled && hp > 0f;
     }
 
     [Serializable]
@@ -100,6 +122,7 @@ namespace DeepColony.Core
         public List<Miner> miners = new List<Miner>();
         public List<Building> buildings = new List<Building>();
         public List<Enemy> enemies = new List<Enemy>();
+        public List<Mech> mechs = new List<Mech>();
         public List<PendingSpawn> spawnQueue = new List<PendingSpawn>();
         public int nextId = 1;
 

@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+
+namespace DeepColony.Core
+{
+    // 메카 생산·전력·이동·전투. 인원은 생산을 걸 때 메카로 넘어가며, 파괴되면 돌아오지 않는다.
+    public partial class GameSession
+    {
+        public static BuildingType ProducerOf(MechType t) => BuildingType.RepairBay;
+
+        public int PowerOf(Mech m) => Config.mechPower[(int)m.type];
+
+        public (float x, float z) BuildingCenter(Building b)
+        {
+            var size = SizeOf(b.type);
+            var c = CellCenter(b.gx, b.gy);
+            return (c.x + (size.w - 1) * Config.cellSize * 0.5f, c.z + (size.h - 1) * Config.cellSize * 0.5f);
+        }
+
+        // 시설 남쪽 바로 앞에서 나온다
+        (float x, float z) RallyOf(Building b)
+        {
+            var c = BuildingCenter(b);
+            return (c.x, c.z - (SizeOf(b.type).h + 1) * Config.cellSize * 0.5f);
+        }
+
+        public string QueueMech(Building b, MechType t)
+        {
+            if (Over) return "게임이 끝났습니다";
+            if (b.type != ProducerOf(t)) return "이 시설에서는 만들 수 없습니다";
+            if (!b.Built) return "건설 중입니다";
+            if (b.queue.Count >= Config.mechQueueMax) return $"대기열은 {Config.mechQueueMax}기까지입니다";
+            int i = (int)t;
+            if (State.ore < Config.mechOre[i]) return $"광물 {Math.Ceiling(Config.mechOre[i] - State.ore)} 부족";
+            if (IdleCrew < Config.mechCrew[i]) return $"작업 로봇 {Config.mechCrew[i] - IdleCrew}기 부족";
+            State.ore -= Config.mechOre[i];
+            State.crew -= Config.mechCrew[i];
+            b.queue.Add(t);
+            return null;
+        }
+
+        public void CancelMech(Building b, int index)
+        {
+            if (index < 0 || index >= b.queue.Count) return;
+            int i = (int)b.queue[index];
+            State.ore += Config.mechOre[i];
+            State.crew += Config.mechCrew[i];
+            b.queue.RemoveAt(index);
+            if (index == 0) b.produce = 0f;
+        }
+
+        void StepMechProduction(float dt)
+        {
+            foreach (var b in State.buildings)
+            {
+                if (b.queue.Count == 0 || !b.Active) continue;
+                b.produce += dt;
+                var t = b.queue[0];
+                if (b.produce < Config.mechBuildTime[(int)t] - 1e-3f) continue;
+                b.produce = 0f;
+                b.queue.RemoveAt(0);
+                var at = RallyOf(b);
+                float hp = Config.mechHp[(int)t];
+                var m = new Mech { id = State.nextId++, type = t, x = at.x, z = at.z, hp = hp, maxHp = hp };
+                State.mechs.Add(m);
+                m.enabled = PowerUsed <= PowerSupply;
+                m.starved = !m.enabled;
+                Notices.Add(m.enabled ? $"{t} 출격" : $"{t} 출격 — 전력 부족으로 대기");
+            }
+            foreach (var m in State.mechs)
+            {
+                if (m.hp >= m.maxHp) continue;
+                foreach (var b in State.buildings)
+                {
+                    if (b.type != BuildingType.RepairBay || !b.Active) continue;
+                    var c = BuildingCenter(b);
+                    if (Dist(m.x, m.z, c.x, c.z) > Config.mechRepairRange) continue;
+                    m.hp = Math.Min(m.maxHp, m.hp + Config.mechRepairHps * dt);
+                    break;
+                }
+            }
+        }
+
+        (float x, float z) BlockCenterOf(int block) =>
+            ((block % BlocksPerSide * 2 + 1) * Config.cellSize - HalfWorld,
+             (block / BlocksPerSide * 2 + 1) * Config.cellSize - HalfWorld);
+
+        /// <summary>그 지점으로 보낸다. 언덕은 경사로로만 오르고, 닿을 수 없거나 크게 돌아가야 하면 가장 가까이 닿는 블록까지만 간다.</summary>
+        public void OrderMove(Mech m, float x, float z)
+        {
+            int n = BlocksPerSide, from = EntryBlock(m.x, m.z), goal = EntryBlock(x, z);
+            int Gap(int i) => Math.Abs(i % n - goal % n) + Math.Abs(i / n - goal / n);
+            // 긴 능선 위를 찍으면 맵을 한 바퀴 돌 수 있어서 직선 거리의 몇 배까지만 찾는다
+            int limit = Gap(from) * 3 + 8;
+            var prev = new int[n * n];
+            var depth = new int[n * n];
+            Array.Fill(prev, -1);
+            prev[from] = from;
+            var queue = new Queue<int>();
+            queue.Enqueue(from);
+            int best = from;
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                if (Gap(i) < Gap(best)) best = i;
+                if (i == goal) break;
+                for (int d = 0; d < 4; d++)
+                {
+                    int j = TerrainGen.Neighbor(i, d, n);
+                    if (j < 0 || prev[j] >= 0 || depth[i] >= limit || !TerrainGen.CanStep(Terrain, RampDirs, n, i, d)) continue;
+                    prev[j] = i;
+                    depth[j] = depth[i] + 1;
+                    queue.Enqueue(j);
+                }
+            }
+            m.path.Clear();
+            for (int i = best; i != from; i = prev[i]) m.path.Insert(0, i);
+            (m.tx, m.tz) = best == goal ? (x, z) : BlockCenterOf(best);
+            m.moving = true;
+        }
+
+        public Enemy TargetOf(Mech m)
+        {
+            if (!m.Active) return null;
+            float range = Config.mechRange[(int)m.type];
+            Enemy best = null;
+            float bestD = 0f;
+            foreach (var e in State.enemies)
+            {
+                if (e.hp <= 0f) continue;
+                float d = Dist(e.x, e.z, m.x, m.z);
+                if (d > range) continue;
+                if (best == null || d < bestD - 1e-4f || (Math.Abs(d - bestD) <= 1e-4f && e.id < best.id))
+                {
+                    best = e;
+                    bestD = d;
+                }
+            }
+            return best;
+        }
+
+        void StepMechAttack(float dt)
+        {
+            foreach (var m in State.mechs)
+            {
+                var target = TargetOf(m);
+                if (target == null) continue;
+                float damage = Config.mechDps[(int)m.type] * dt;
+                if (m.type != MechType.Cinder)
+                {
+                    target.hp -= damage;
+                    continue;
+                }
+                foreach (var e in State.enemies)
+                    if (Dist(e.x, e.z, target.x, target.z) <= Config.cinderSplash) e.hp -= damage;
+            }
+        }
+
+        // 블록 중심을 하나씩 지나 마지막에 명령 지점으로 간다
+        void StepMechMovement(float dt)
+        {
+            foreach (var m in State.mechs)
+            {
+                if (!m.Active || !m.moving) continue;
+                float step = Config.mechSpeed[(int)m.type] * dt;
+                while (step > 0f)
+                {
+                    bool waypoint = m.path.Count > 0;
+                    var (tx, tz) = waypoint ? BlockCenterOf(m.path[0]) : (m.tx, m.tz);
+                    float remaining = Dist(m.x, m.z, tx, tz);
+                    if (remaining > step)
+                    {
+                        m.x += (tx - m.x) / remaining * step;
+                        m.z += (tz - m.z) / remaining * step;
+                        break;
+                    }
+                    m.x = tx;
+                    m.z = tz;
+                    step -= remaining;
+                    if (waypoint) m.path.RemoveAt(0);
+                    else
+                    {
+                        m.moving = false;
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>적이 닿아 공격하는 메카. Bastion이면 적은 그 자리에 멈춘다.</summary>
+        public Mech ContactOf(Enemy e, out bool blocked)
+        {
+            blocked = false;
+            Mech touch = null;
+            foreach (var m in State.mechs)
+            {
+                if (m.hp <= 0f) continue;
+                float d = Dist(e.x, e.z, m.x, m.z);
+                if (m.type == MechType.Bastion && d <= Config.bastionBlock)
+                {
+                    blocked = true;
+                    return m;
+                }
+                if (touch == null && d <= Config.enemyContact) touch = m;
+            }
+            return touch;
+        }
+
+        void StepMechLosses()
+        {
+            for (int i = State.mechs.Count - 1; i >= 0; i--)
+            {
+                var m = State.mechs[i];
+                if (m.hp > 0f) continue;
+                State.mechs.RemoveAt(i);
+                Notices.Add($"{m.type} 파괴 — 작업 로봇 {Config.mechCrew[(int)m.type]}기 손실");
+            }
+        }
+    }
+}

@@ -520,6 +520,139 @@ public class GameSessionTests
         Assert.Less(s.State.ore - before, total);
     }
 
+    // ───── 메카 ─────
+
+    Building Bay()
+    {
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Solar);
+        BuildAndFinish(2, 0, BuildingType.RepairBay);
+        return s.BuildingAt(Gx(2), Gy(0));
+    }
+
+    Mech Spawn(MechType t, float x, float z)
+    {
+        var m = new Mech { id = s.State.nextId++, type = t, x = x, z = z, hp = s.Config.mechHp[(int)t], maxHp = s.Config.mechHp[(int)t] };
+        s.State.mechs.Add(m);
+        return m;
+    }
+
+    Enemy Scout(float x, float z, float hp, float speed = 0f)
+    {
+        var e = new Enemy { id = s.State.nextId++, x = x, z = z, hp = hp, maxHp = hp, speed = speed, damage = 5 };
+        s.State.enemies.Add(e);
+        return e;
+    }
+
+    [Test]
+    public void Mech_QueueSpendsOreAndCrew_ProducesAtBayFront_CancelRefunds()
+    {
+        var bay = Bay();
+        Assert.AreEqual("이 시설에서는 만들 수 없습니다", s.QueueMech(s.BuildingAt(Gx(0), Gy(0)), MechType.Kestrel));
+        float ore = s.State.ore;
+        Assert.IsNull(s.QueueMech(bay, MechType.Kestrel));
+        Assert.IsNull(s.QueueMech(bay, MechType.Bastion));
+        Assert.AreEqual(ore - 180f, s.State.ore);
+        Assert.AreEqual(0, s.State.crew, "인원은 생산을 걸 때 메카로 넘어간다");
+        Assert.AreEqual("작업 로봇 2기 부족", s.QueueMech(bay, MechType.Cinder));
+        s.CancelMech(bay, 1);
+        Assert.AreEqual(ore - 70f, s.State.ore);
+        Assert.AreEqual(2, s.State.crew);
+        Run(s.Config.mechBuildTime[0] + 0.1f);
+        Assert.AreEqual(1, s.State.mechs.Count);
+        var m = s.State.mechs[0];
+        Assert.AreEqual(MechType.Kestrel, m.type);
+        Assert.Less(m.z, s.BuildingCenter(bay).z, "시설 남쪽 앞에서 나온다");
+        Assert.Contains("Kestrel 출격", s.Notices);
+        Assert.AreEqual(2 + 1, s.PowerUsed, "정비소 2 + Kestrel 1");
+    }
+
+    [Test]
+    public void Mech_PowerShortageParksIt_ThenRestartsAtDawn()
+    {
+        var bay = Bay();
+        var m = Spawn(MechType.Bastion, 12f, 0f);
+        BuildAndFinish(1, 0, BuildingType.Gun);
+        BuildAndFinish(0, 2, BuildingType.Gun);
+        BuildAndFinish(1, 2, BuildingType.Gun);
+        Assert.AreEqual(2 + 2 + 6, s.PowerUsed);
+        Run(s.SecondsToSwitch + 0.5f);
+        Assert.IsTrue(s.IsNight);
+        // 밤 공급 7: 메카(2)와 마지막 포탑(2)을 끄면 6, 다시 켤 여유가 없다
+        Assert.AreEqual(6, s.PowerUsed);
+        Assert.IsFalse(m.enabled);
+        Assert.IsTrue(m.starved);
+        Scout(12f, 2f, 100f);
+        Assert.IsNull(s.TargetOf(m), "멈춘 메카는 쏘지 않는다");
+        Run(s.SecondsToSwitch + 0.5f);
+        Assert.IsTrue(m.enabled, "해가 뜨면 다시 움직인다");
+        Assert.IsNotNull(s.TargetOf(m));
+    }
+
+    [Test]
+    public void Mech_KestrelShootsOne_CinderBurnsCluster()
+    {
+        var kestrel = Spawn(MechType.Kestrel, 12f, 0f);
+        Spawn(MechType.Cinder, -12f, 0f);
+        var far = Scout(12f, 8f, 14f);
+        var a = Scout(-12f, 4f, 10f);
+        var b = Scout(-11f, 5.5f, 10f);
+        var c = Scout(-13f, 4.5f, 10f);
+        var outside = Scout(-12f, 9.5f, 10f);
+        Assert.AreSame(far, s.TargetOf(kestrel));
+        Run(2.1f);
+        foreach (var e in new[] { far, a, b, c }) Assert.IsFalse(s.State.enemies.Contains(e));
+        Assert.IsTrue(s.State.enemies.Contains(outside), "사거리와 화염 범위 밖");
+    }
+
+    [Test]
+    public void Mech_BastionHoldsScouts_AndLosesCrewWhenDestroyed()
+    {
+        var bastion = Spawn(MechType.Bastion, 0f, -12f);
+        var e = Scout(0f, -13f, 999f, 2f);
+        Run(3f);
+        Assert.AreEqual(-13f, e.z, 0.001f, "막힌 정찰병은 제자리");
+        Assert.AreEqual(120f - 3f * s.Config.enemyMechDps, bastion.hp, 0.01f);
+        int crew = s.State.crew;
+        bastion.hp = 1f;
+        Run(1f);
+        Assert.IsFalse(s.State.mechs.Contains(bastion));
+        Assert.AreEqual(crew, s.State.crew, "파괴된 메카의 인원은 돌아오지 않는다");
+        Assert.Contains("Bastion 파괴 — 작업 로봇 2기 손실", s.Notices);
+        Run(1f);
+        Assert.Greater(e.z, -13f, "막던 메카가 사라지면 다시 움직인다");
+    }
+
+    [Test]
+    public void Mech_OrderMove_FollowsWalkableBlocksToTheTarget()
+    {
+        for (uint seed = 1; seed <= 30; seed++)
+        {
+            var game = new GameSession(new GameConfig { mapSeed = seed });
+            var m = new Mech { id = 1, type = MechType.Kestrel, x = 0f, z = -7.5f, hp = 40f, maxHp = 40f };
+            game.State.mechs.Add(m);
+            float tx = (seed % 7) * 9f - 30f, tz = (seed % 5) * 9f - 20f;
+            game.OrderMove(m, tx, tz);
+            int n = game.BlocksPerSide;
+            int prev = (int)((m.z + game.HalfWorld) / 5f) * n + (int)((m.x + game.HalfWorld) / 5f);
+            int goal = (int)((tz + game.HalfWorld) / 5f) * n + (int)((tx + game.HalfWorld) / 5f);
+            int gap = System.Math.Abs(prev % n - goal % n) + System.Math.Abs(prev / n - goal / n);
+            Assert.LessOrEqual(m.path.Count, gap * 3 + 8, $"시드 {seed}: 크게 돌아가지 않는다");
+            foreach (int block in m.path)
+            {
+                int dir = -1;
+                for (int d = 0; d < 4; d++) if (TerrainGen.Neighbor(prev, d, n) == block) dir = d;
+                Assert.GreaterOrEqual(dir, 0, $"시드 {seed}: 이웃 블록으로만 간다");
+                Assert.IsTrue(TerrainGen.CanStep(game.Terrain, game.RampDirs, n, prev, dir), $"시드 {seed}: 절벽을 넘지 않는다");
+                prev = block;
+            }
+            for (int i = 0; i < 1000 && m.moving; i++) game.Tick(0.1f);
+            Assert.IsFalse(m.moving, $"시드 {seed}: 도착");
+            Assert.AreEqual(m.tx, m.x, 0.01f);
+            Assert.AreEqual(m.tz, m.z, 0.01f);
+        }
+    }
+
     // ───── 절차적 지형 ─────
 
     [Test]
