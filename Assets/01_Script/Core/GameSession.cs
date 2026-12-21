@@ -442,8 +442,20 @@ namespace DeepColony.Core
             }
         }
 
-        /// <summary>채굴기에 묶이지 않아 돌을 캐는 작업 로봇 수.</summary>
-        public int IdleCrew => Math.Max(0, State.crew - CrewUsed);
+        /// <summary>건설 현장에 가 있거나 가는 중인 작업 로봇 수.</summary>
+        public int Builders
+        {
+            get
+            {
+                int n = 0;
+                foreach (var m in State.miners) if (!m.Built && m.builder) n++;
+                foreach (var b in State.buildings) if (!b.Built && b.builder) n++;
+                return n;
+            }
+        }
+
+        /// <summary>채굴기에도 건설에도 묶이지 않아 돌을 캐는 작업 로봇 수.</summary>
+        public int IdleCrew => Math.Max(0, State.crew - CrewUsed - Builders);
 
         public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate : 0f;
 
@@ -783,21 +795,48 @@ namespace DeepColony.Core
             StepOutcome();
         }
 
+        // 놀고 있는 로봇은 캐던 돌(없으면 본부 가장자리)에서 출발한다
+        // shortcut: 맨해튼 거리에 30%를 더해 길이 꺾이는 것을 어림한다. 화면 로봇이 늦게 닿으면 실제 경로 길이로 바꾼다
+        public float WalkTime(int gx, int gy)
+        {
+            var c = CellCenter(gx, gy);
+            int rock = HarvestCell;
+            var from = rock >= 0 ? CellCenter(rock % GridSide, rock / GridSide) : HqPos;
+            float d = Math.Abs(c.x - from.x) + Math.Abs(c.z - from.z) - (rock >= 0 ? 0f : HqSize * Config.cellSize * 0.5f);
+            return Math.Max(0f, d) * 1.3f / Config.workerSpeed;
+        }
+
+        // 놀고 있는 로봇이 있어야 현장으로 출발하고, 도착한 뒤에야 건설이 진행된다
+        bool StepSite(ref bool builder, ref float walk, ref float build, int gx, int gy, float dt)
+        {
+            if (!builder)
+            {
+                if (IdleCrew <= 0) return false;
+                builder = true;
+                walk = WalkTime(gx, gy);
+            }
+            if (walk > 0f)
+            {
+                walk -= dt;
+                return false;
+            }
+            build -= dt;
+            if (build > 1e-3f) return false;
+            builder = false;
+            return true;
+        }
+
         void StepConstruction(float dt)
         {
             foreach (var m in State.miners)
             {
-                if (m.Built) continue;
-                m.build -= dt;
-                if (!m.Built) continue;
+                if (m.Built || !StepSite(ref m.builder, ref m.walk, ref m.build, m.gx, m.gy, dt)) continue;
                 m.enabled = PowerUsed + PowerOf(m) <= PowerSupply && CrewUsed < State.crew;
                 m.starved = !m.enabled;
             }
             foreach (var b in State.buildings)
             {
-                if (b.Built) continue;
-                b.build -= dt;
-                if (!b.Built) continue;
+                if (b.Built || !StepSite(ref b.builder, ref b.walk, ref b.build, b.gx, b.gy, dt)) continue;
                 b.enabled = IsPassive(b.type) || PowerUsed + PowerOf(b) <= PowerSupply;
                 b.starved = !b.enabled;
             }

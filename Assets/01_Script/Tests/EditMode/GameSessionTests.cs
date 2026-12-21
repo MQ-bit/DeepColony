@@ -30,8 +30,11 @@ public class GameSessionTests
         Assert.AreEqual(60f + 5f * 3f * 0.6f, s.State.ore, 0.01f);
         Assert.IsNull(Mine(1, 3));
         Assert.AreEqual(39f, s.State.ore, 0.01f);
-        Run(25f); // 건설 2초 동안은 3기가 캐고, 완료 틱부터 1기가 채굴기로 간다
-        Assert.AreEqual(39f + 2f * 1.8f + 23f * (1.2f + 2f), s.State.ore, 0.4f);
+        // 1기가 걸어가 짓는 동안 2기가 캐고, 완료 뒤에는 그 1기가 채굴기를 돌린다
+        float site = s.WalkTime(Gx(1), Gy(3)) + s.Config.buildTime;
+        Assert.Greater(site, 4.5f, "본부에서 걸어가는 시간이 든다");
+        Run(25f);
+        Assert.AreEqual(39f + site * 1.2f + (25f - site) * (1.2f + 2f), s.State.ore, 0.4f);
     }
 
     [Test]
@@ -116,7 +119,7 @@ public class GameSessionTests
         s.State.ore = 1000f;
         var (gx, gy) = s.DepositsIn(Start, Deposit.Vein)[0];
         s.PlaceMiner(gx, gy);
-        Run(2f);
+        FinishSites();
         Assert.AreEqual(3f, s.OreIncome - s.RockIncome, 0.001f);
     }
 
@@ -157,13 +160,13 @@ public class GameSessionTests
     {
         s.State.ore = 1000f;
         for (int i = 0; i < 4; i++) s.Build(Gx(i), Gy(0), BuildingType.Gun);
-        Run(2.1f);
+        FinishSites();
         Assert.AreEqual(6, s.PowerUsed);
         var last = s.BuildingAt(Gx(3), Gy(0));
         Assert.IsFalse(last.enabled);
         Assert.AreEqual("전력 2 부족", s.SetBuildingEnabled(last, true));
         s.Build(Gx(0), Gy(1), BuildingType.Solar);
-        Run(2.1f);
+        FinishSites();
         Assert.IsNull(s.SetBuildingEnabled(last, true));
         s.DemolishBuilding(s.BuildingAt(Gx(0), Gy(1)));
         Assert.LessOrEqual(s.PowerUsed, s.PowerSupply);
@@ -174,12 +177,13 @@ public class GameSessionTests
     {
         Run(50f);
         Assert.AreEqual(Phase.Mining, s.State.phase, "첫 채굴기 전에는 시간을 세지 않음");
+        float placed = s.State.time;
         Mine(1, 3);
-        Run(2.1f);
+        FinishSites();
         // 진동 경보가 먼저 울리지 않게 채굴기를 세워 환경 시계만 본다
         s.State.vibration = 0f;
         Assert.IsNull(s.SetMinerEnabled(s.MinerAt(Gx(1), Gy(3)), false));
-        Run(117.4f);
+        Run(119.5f - (s.State.time - placed));
         Assert.AreEqual(Phase.Mining, s.State.phase);
         Run(1f);
         Assert.AreEqual(Phase.Alarm, s.State.phase);
@@ -190,7 +194,7 @@ public class GameSessionTests
     {
         s.State.ore = 1000f;
         Mine(1, 3);
-        Run(2f);
+        FinishSites();
         s.State.vibration = 100f;
         Run(15.1f);
         Assert.AreEqual(Phase.Combat, s.State.phase);
@@ -221,7 +225,8 @@ public class GameSessionTests
         var (gx, gy) = crystals[0];
         Assert.IsNull(s.PlaceMiner(gx, gy));
         Assert.IsTrue(s.MinerAt(gx, gy).crystal);
-        Run(2f + 10f);
+        FinishSites();
+        Run(10f);
         Assert.AreEqual(2, s.State.crystals);
     }
 
@@ -338,7 +343,7 @@ public class GameSessionTests
         Mine(1, 2);
         s.Build(Gx(0), Gy(0), BuildingType.Gun);
         s.Build(Gx(1), Gy(0), BuildingType.Gun);
-        Run(2.1f);
+        FinishSites();
         Assert.AreEqual(6, s.PowerUsed);
         int stopped = s.State.buildings.FindAll(b => !b.enabled).Count + s.State.miners.FindAll(m => !m.enabled).Count;
         Assert.AreEqual(1, stopped);
@@ -351,7 +356,7 @@ public class GameSessionTests
     {
         s.State.ore = 1000f;
         Mine(1, 3);
-        Run(2f);
+        FinishSites();
         s.State.defenses = 2;
         s.State.envClockStarted = true;
         s.State.vibration = 0f;
@@ -360,10 +365,25 @@ public class GameSessionTests
         Assert.AreEqual(2f, s.NoiseRate, 0.001f);
     }
 
+    // 로봇이 걸어가 짓는 동안 돌린다. 놀고 있는 로봇이 없어 멈춘 현장은 그대로 둔다
+    void FinishSites()
+    {
+        for (int i = 0; i < 1200; i++)
+        {
+            bool busy = s.State.buildings.Exists(b => !b.Built && b.builder) || s.State.miners.Exists(m => !m.Built && m.builder);
+            bool waiting = s.State.buildings.Exists(b => !b.Built && !b.builder) || s.State.miners.Exists(m => !m.Built && !m.builder);
+            if (!busy && (!waiting || s.IdleCrew == 0)) return;
+            s.Tick(s.Config.tick);
+        }
+        Assert.Fail("건설이 끝나지 않음");
+    }
+
     void BuildAndFinish(int lx, int ly, BuildingType t)
     {
         Assert.IsNull(s.Build(Gx(lx), Gy(ly), t));
-        Run(2.1f);
+        var b = s.BuildingAt(Gx(lx), Gy(ly));
+        for (int i = 0; i < 600 && !b.Built; i++) s.Tick(s.Config.tick);
+        Assert.IsTrue(b.Built);
     }
 
     [Test]
@@ -418,17 +438,26 @@ public class GameSessionTests
         s.State.ore = 5000f;
         s.State.defenses = 1;
         Assert.IsNull(s.ClaimRegion(13));
+        BuildAndFinish(0, 0, BuildingType.Solar);
         Mine(1, 3); Mine(1, 2);
         Assert.IsNull(s.PlaceMiner(50, 38)); Assert.IsNull(s.PlaceMiner(50, 36));
-        BuildAndFinish(0, 0, BuildingType.Solar);
+        FinishSites();
         Assert.AreEqual(3, s.CrewUsed, "인원 3명이라 채굴기 4대 중 3대만 가동");
-        var idle = s.State.miners.Find(m => !m.enabled);
-        Assert.AreEqual("인원 부족 — 착륙장을 지으세요", s.SetMinerEnabled(idle, true));
+        var waiting = s.State.miners.Find(m => !m.Built);
+        Assert.IsFalse(waiting.builder, "놀고 있는 로봇이 없으면 4대째는 짓지 못한다");
+        Assert.AreEqual(0, s.IdleCrew);
+        // 채굴기 하나를 세우면 빠진 로봇이 기다리던 채굴기를 짓고 그대로 들어간다
+        var pulled = s.State.miners.Find(m => m.Active);
+        Assert.IsNull(s.SetMinerEnabled(pulled, false));
+        FinishSites();
+        Assert.IsTrue(waiting.Active);
+        Assert.AreEqual("인원 부족 — 착륙장을 지으세요", s.SetMinerEnabled(pulled, true));
+        Assert.IsNull(s.SetMinerEnabled(waiting, false));
         BuildAndFinish(1, 0, BuildingType.LandingPad);
         Assert.AreEqual(7, s.CrewCap);
         Run(40f);
         Assert.AreEqual(4, s.State.crew);
-        Assert.IsNull(s.SetMinerEnabled(idle, true));
+        Assert.IsNull(s.SetMinerEnabled(pulled, true));
     }
 
     [Test]
@@ -439,7 +468,7 @@ public class GameSessionTests
         Assert.AreEqual(10, s.PowerSupply);
         Assert.IsNull(s.UpgradeBuilding(s.BuildingAt(Gx(0), Gy(0))));
         Assert.AreEqual(6, s.PowerSupply, "강화 공사 중에는 공급 없음");
-        Run(2.1f);
+        FinishSites();
         Assert.AreEqual(14, s.PowerSupply);
     }
 

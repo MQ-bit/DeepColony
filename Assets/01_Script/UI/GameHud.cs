@@ -86,7 +86,7 @@ namespace DeepColony.Game
             GUI.Label(new Rect(12f, 6f, w, 24f),
                 $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp}</b></color>     " +
                 $"광물 <b>{Mathf.FloorToInt(St.ore)}</b> (+{S.OreIncome:0.#}/초)     " +
-                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}{stored}     {day}     인원 {S.CrewUsed}/{St.crew} (돌 캐는 로봇 {S.IdleCrew}, 상한 {S.CrewCap})     방어 {St.defenses}회", label);
+                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}{stored}     {day}     인원 {S.CrewUsed + S.Builders}/{St.crew} (건설 {S.Builders}, 돌 캐는 로봇 {S.IdleCrew}, 상한 {S.CrewCap})     방어 {St.defenses}회", label);
 
             float vib = Mathf.Clamp01(St.vibration / C.alarmThreshold);
             var barRect = new Rect(12f, 32f, 220f, 18f);
@@ -262,7 +262,7 @@ namespace DeepColony.Game
                 return;
             }
             bool running = b.Active || (b.Built && S.IsPassive(b.type));
-            FacilityHeader($"{NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Solar ? $" Lv{b.level}" : "")}", b.Built, b.build, running);
+            FacilityHeader($"{NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Solar ? $" Lv{b.level}" : "")}", b.Built, SiteState(b.builder, b.walk, b.build), running);
             switch (b.type)
             {
                 case BuildingType.Gun:
@@ -304,9 +304,14 @@ namespace DeepColony.Game
             }
         }
 
-        void FacilityHeader(string name, bool built, float build, bool running)
+        static string SiteState(bool builder, float walk, float build) =>
+            !builder ? "<color=#ffb040>작업 로봇 대기 — 채굴기를 세우면 로봇이 빠집니다</color>"
+            : walk > 0f ? $"<color=#ffd040>로봇 이동 중 {Mathf.CeilToInt(walk)}초 + 건설 {build:0}초</color>"
+            : $"<color=#ffd040>건설 중 {build:0.0}초</color>";
+
+        void FacilityHeader(string name, bool built, string site, bool running)
         {
-            string state = !built ? $"<color=#ffd040>건설 중 {build:0.0}초</color>" : running ? "<color=#80ff90>가동</color>" : "<color=#aaaaaa>정지</color>";
+            string state = !built ? site : running ? "<color=#80ff90>가동</color>" : "<color=#aaaaaa>정지</color>";
             GUILayout.Label($"<b>{name}</b>  {state}", label);
         }
 
@@ -367,7 +372,7 @@ namespace DeepColony.Game
 
         void MinerPanel(Miner m)
         {
-            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, m.build, m.Active);
+            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active);
             GUILayout.Label(m.crystal
                 ? $"결정 1개/{C.crystalInterval}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
                 : $"광물 +{S.OreRateOf(m):0.#}/초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);

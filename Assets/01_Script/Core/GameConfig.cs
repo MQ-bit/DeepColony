@@ -116,7 +116,9 @@ namespace DeepColony.Core
         public float emergencyCooldown = 20f;
         public float emergencyRadius = 4f;
 
-        public float buildTime = 2f;
+        public float buildTime = 4f;
+        // 작업 로봇이 본부에서 현장까지 걷는 속도(칸 단위 맨해튼 거리 기준)
+        public float workerSpeed = 2.6f;
 
         // 인덱스 = 칸 등급(시작 칸에서 떨어진 거리, 마지막 값에서 멈춤)
         public float[] tierRate = { 2f, 4f, 8f };

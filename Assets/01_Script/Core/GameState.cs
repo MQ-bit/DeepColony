@@ -42,6 +42,9 @@ namespace DeepColony.Core
         public float alarmActive;
         /// <summary>전력·인원 부족으로 꺼졌다. 여유가 생기면 저절로 다시 켜진다.</summary>
         public bool starved;
+        /// <summary>건설을 맡은 작업 로봇이 있다. walk는 현장까지 남은 이동 시간.</summary>
+        public bool builder;
+        public float walk;
 
         public bool Built => build <= 1e-3f;
         public bool Active => Built && enabled;
@@ -62,6 +65,8 @@ namespace DeepColony.Core
         /// <summary>생산 대기열. 맨 앞을 produce초째 만드는 중이다.</summary>
         public List<MechType> queue = new List<MechType>();
         public float produce;
+        public bool builder;
+        public float walk;
 
         public bool Built => build <= 1e-3f;
         public bool Active => Built && enabled;

@@ -6,20 +6,40 @@ namespace DeepColony.Game
 {
     public partial class WorldView
     {
-        // 작업 로봇은 현장의 가동 상태를 보여준다. 실제 생산과 건설 시간은 GameSession이 관리한다.
-        Transform worker, auger;
-        Animator workerAnimator;
-        readonly Queue<Vector2Int> route = new Queue<Vector2Int>();
-        Vector2Int workerCell, workerHome, workSite;
-        float nextCheck;
-        bool walking, servicing;
+        // 작업 로봇은 인원 수만큼 보이며 GameSession이 정한 일(건설·채굴기·돌 캐기)을 맡아 움직인다.
+        // 실제 건설·채굴 시간은 GameSession이 관리하고, 여기서는 걸어가서 드릴을 돌리는 모습만 맞춘다.
+        sealed class Bot
+        {
+            public Transform t, auger;
+            public Animator animator;
+            public readonly Queue<Vector2Int> route = new Queue<Vector2Int>();
+            public Vector2Int cell, site, end;
+            public (int w, int h) siteSize = (1, 1);
+            public object job;
+            public float nextCheck;
+            public bool walking, servicing, planned;
+        }
+
+        const int MaxBots = 16;
         static readonly int WalkState = Animator.StringToHash("Base Layer.Walking");
         static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
+        static readonly string[] RockJobs = BuildRockJobs();
+
+        readonly List<Bot> bots = new List<Bot>();
+        GameObject botPrefab;
+        Vector2Int workerHome;
+
+        static string[] BuildRockJobs()
+        {
+            var jobs = new string[MaxBots];
+            for (int i = 0; i < MaxBots; i++) jobs[i] = "rock" + i;
+            return jobs;
+        }
 
         void CreateWorker()
         {
-            var prefab = Resources.Load<GameObject>("ColonyWorker");
-            if (!prefab) return;
+            botPrefab = Resources.Load<GameObject>("ColonyWorker");
+            if (!botPrefab) return;
             PointToCell(Hq, out int x, out int y);
             var dock = new Vector2Int(x, y - GameSession.HqSize / 2 - 1);
             workerHome = dock;
@@ -33,77 +53,129 @@ namespace DeepColony.Game
                 best = distance;
                 workerHome = p;
             }
-            workerCell = workerHome;
-            worker = Object.Instantiate(prefab, SurfaceRoot).transform;
-            worker.name = "ColonyWorker";
-            workerAnimator = worker.GetComponent<Animator>();
-            foreach (var part in worker.GetComponentsInChildren<Transform>())
-                if (part.name == "Auger") auger = part;
+            // 편집 모드 미리보기에는 한 기만 세워 둔다
+            if (!Application.isPlaying) AddBot();
+        }
+
+        Bot AddBot()
+        {
+            var bot = new Bot { cell = workerHome, site = workerHome };
+            bot.t = Object.Instantiate(botPrefab, SurfaceRoot).transform;
+            bot.t.name = "ColonyWorker";
+            bot.animator = bot.t.GetComponent<Animator>();
+            foreach (var part in bot.t.GetComponentsInChildren<Transform>())
+                if (part.name == "Auger") bot.auger = part;
             if (!Application.isPlaying)
-                foreach (var clip in workerAnimator.runtimeAnimatorController.animationClips)
-                    if (clip.name.EndsWith("_Idle")) clip.SampleAnimation(worker.gameObject, 0f);
-            worker.position = Cell(workerHome.x, workerHome.y);
-            worker.rotation = Quaternion.Euler(0f, 164f, 0f);
+                foreach (var clip in bot.animator.runtimeAnimatorController.animationClips)
+                    if (clip.name.EndsWith("_Idle")) clip.SampleAnimation(bot.t.gameObject, 0f);
+            bot.t.position = Cell(workerHome.x, workerHome.y);
+            bot.t.rotation = Quaternion.Euler(0f, 164f, 0f);
+            bots.Add(bot);
+            return bot;
         }
 
         bool Standable(Vector2Int p) => s.InGrid(p.x, p.y) && s.LevelAt(p.x, p.y) == 0
             && !s.IsReservedCell(p.x, p.y) && !Occupied(p.x, p.y) &&
             s.DepositAt(p.x, p.y) == Deposit.None && s.State.regions[s.RegionOfCell(p.x, p.y)].claimed;
 
-        Vector2Int? WorkTarget()
+        // 일의 키는 현장 객체(건설·채굴기) 또는 "rockN"이다. 키가 같으면 같은 로봇이 계속 맡는다.
+        List<(object key, Vector2Int site, (int w, int h) size)> Jobs()
         {
+            var jobs = new List<(object, Vector2Int, (int, int))>();
             foreach (var b in s.State.buildings)
-                if (!b.Built) return new Vector2Int(b.gx, b.gy);
+                if (!b.Built && b.builder) jobs.Add((b, new Vector2Int(b.gx, b.gy), GameSession.SizeOf(b.type)));
+            var minerSize = (GameSession.MinerSize, GameSession.MinerSize);
             foreach (var m in s.State.miners)
-                if (!m.Built) return new Vector2Int(m.gx, m.gy);
+                if ((!m.Built && m.builder) || m.Active) jobs.Add((m, new Vector2Int(m.gx, m.gy), minerSize));
             int rock = s.HarvestCell;
-            if (rock >= 0 && s.IdleCrew > 0) return new Vector2Int(rock % s.GridSide, rock / s.GridSide);
-            foreach (var m in s.State.miners)
-                if (m.Active) return new Vector2Int(m.gx, m.gy);
-            return null;
+            if (rock >= 0)
+                for (int i = 0; i < Mathf.Min(s.IdleCrew, MaxBots); i++)
+                    jobs.Add((RockJobs[i], new Vector2Int(rock % s.GridSide, rock / s.GridSide), (1, 1)));
+            return jobs;
         }
 
-        (int w, int h) SiteSize()
+        void AssignJobs()
         {
-            var b = s.BuildingAt(workSite.x, workSite.y);
-            if (b != null) return GameSession.SizeOf(b.type);
-            return s.MinerAt(workSite.x, workSite.y) != null ? (GameSession.MinerSize, GameSession.MinerSize) : (1, 1);
+            int want = Mathf.Min(s.State.crew, MaxBots);
+            while (bots.Count < want) AddBot();
+            var jobs = Jobs();
+            var taken = new HashSet<object>();
+            foreach (var bot in bots)
+                if (bot.job != null && jobs.Exists(j => Equals(j.key, bot.job))) taken.Add(bot.job);
+                else bot.job = null;
+            // 메카에 탄 로봇은 사라진다. 일이 없는 로봇부터 뺀다
+            for (int i = bots.Count - 1; i >= 0 && bots.Count > want; i--)
+                if (bots[i].job == null) RemoveBot(i);
+            while (bots.Count > want) RemoveBot(bots.Count - 1);
+            foreach (var (key, site, size) in jobs)
+            {
+                if (taken.Contains(key)) continue;
+                Bot best = null;
+                int bestD = int.MaxValue;
+                foreach (var bot in bots)
+                {
+                    if (bot.job != null) continue;
+                    int d = (bot.cell - site).sqrMagnitude;
+                    if (d < bestD) { bestD = d; best = bot; }
+                }
+                if (best == null) break;
+                best.job = key;
+                taken.Add(key);
+            }
+            foreach (var bot in bots)
+            {
+                var (site, size) = (workerHome, (1, 1));
+                foreach (var j in jobs)
+                    if (bot.job != null && Equals(j.key, bot.job)) (site, size) = (j.site, j.size);
+                if (site == bot.site && bot.planned) continue;
+                bot.site = site;
+                bot.siteSize = size;
+                bot.planned = false;
+                bot.route.Clear();
+            }
+        }
+
+        void RemoveBot(int i)
+        {
+            Kill(bots[i].t.gameObject);
+            bots.RemoveAt(i);
         }
 
         // 평지의 빈 칸만 지나며, 현장 바로 옆 또는 본부 앞 가장 가까운 빈 칸에서 멈춘다.
-        bool BesideSite(Vector2Int p)
+        bool BesideSite(Bot bot, Vector2Int p)
         {
-            var (w, h) = SiteSize();
-            int dx = p.x - Mathf.Clamp(p.x, workSite.x, workSite.x + w - 1);
-            int dy = p.y - Mathf.Clamp(p.y, workSite.y, workSite.y + h - 1);
+            var (w, h) = bot.siteSize;
+            int dx = p.x - Mathf.Clamp(p.x, bot.site.x, bot.site.x + w - 1);
+            int dy = p.y - Mathf.Clamp(p.y, bot.site.y, bot.site.y + h - 1);
             return Mathf.Abs(dx) + Mathf.Abs(dy) == 1;
         }
 
-        void PlanWorkerRoute(Vector2Int? job)
+        void PlanRoute(Bot bot)
         {
-            route.Clear();
-            servicing = false;
-            workSite = job ?? workerHome;
+            bot.route.Clear();
+            bot.servicing = false;
+            bot.planned = true;
+            bool job = bot.job != null;
             var frontier = new Queue<Vector2Int>();
             var previous = new Dictionary<Vector2Int, Vector2Int>();
-            frontier.Enqueue(workerCell);
-            previous[workerCell] = workerCell;
-            var end = workerCell;
+            frontier.Enqueue(bot.cell);
+            previous[bot.cell] = bot.cell;
+            var end = bot.cell;
             int best = int.MaxValue;
             while (frontier.Count > 0)
             {
                 var p = frontier.Dequeue();
                 if (Standable(p))
                 {
-                    if (job.HasValue && BesideSite(p))
+                    if (job && BesideSite(bot, p) && !bots.Exists(o => o != bot && o.servicing && o.end == p))
                     {
-                        servicing = true;
+                        bot.servicing = true;
                         end = p;
                         break;
                     }
                     int distance = (p - workerHome).sqrMagnitude;
                     if (distance < best) { best = distance; end = p; }
-                    if (!job.HasValue && distance == 0) break;
+                    if (!job && distance == 0) break;
                 }
                 for (int d = 0; d < 4; d++)
                 {
@@ -113,56 +185,60 @@ namespace DeepColony.Game
                     frontier.Enqueue(q);
                 }
             }
+            bot.end = end;
             var steps = new Stack<Vector2Int>();
-            for (var p = end; p != workerCell; p = previous[p]) steps.Push(p);
-            foreach (var p in steps) route.Enqueue(p);
+            for (var p = end; p != bot.cell; p = previous[p]) steps.Push(p);
+            foreach (var p in steps) bot.route.Enqueue(p);
         }
 
         void UpdateWorker()
         {
-            if (!worker || !Application.isPlaying || s.Over) return;
-            var job = WorkTarget();
-            if (route.Count > 0 && !Standable(route.Peek()))
-            {
-                route.Clear();
-                nextCheck = 0;
-            }
-            bool retry = job.HasValue ? !servicing : workerCell != workerHome;
-            if (route.Count == 0 && (workSite != (job ?? workerHome) ||
-                ((retry || Occupied(workerCell.x, workerCell.y)) && s.State.time >= nextCheck)))
-            {
-                PlanWorkerRoute(job);
-                nextCheck = s.State.time + 0.5f;
-            }
-            bool moving = route.Count > 0;
-            if (moving != walking)
-            {
-                walking = moving;
-                workerAnimator.speed = moving ? 1.4f : 1f;
-                workerAnimator.CrossFadeInFixedTime(moving ? WalkState : IdleState, 0.13f);
-            }
+            if (!botPrefab || !Application.isPlaying || s.Over) return;
+            AssignJobs();
             float dt = Time.deltaTime;
+            foreach (var bot in bots) StepBot(bot, dt);
+        }
+
+        void StepBot(Bot bot, float dt)
+        {
+            if (bot.route.Count > 0 && !Standable(bot.route.Peek()))
+            {
+                bot.route.Clear();
+                bot.planned = false;
+            }
+            bool retry = bot.job != null ? !bot.servicing : bot.cell != workerHome;
+            if (bot.route.Count == 0 && (!bot.planned ||
+                ((retry || Occupied(bot.cell.x, bot.cell.y)) && s.State.time >= bot.nextCheck)))
+            {
+                PlanRoute(bot);
+                bot.nextCheck = s.State.time + 0.5f;
+            }
+            bool moving = bot.route.Count > 0;
+            if (moving != bot.walking)
+            {
+                bot.walking = moving;
+                bot.animator.speed = moving ? 1.4f : 1f;
+                bot.animator.CrossFadeInFixedTime(moving ? WalkState : IdleState, 0.13f);
+            }
             var facing = Quaternion.Euler(0, 164, 0);
             if (moving)
             {
-                var step = route.Peek();
+                var step = bot.route.Peek();
                 var target = Cell(step.x, step.y);
-                var delta = target - worker.position;
+                var delta = target - bot.t.position;
                 if (delta.sqrMagnitude > 0.0001f) facing = Quaternion.LookRotation(delta);
-                worker.position = Vector3.MoveTowards(worker.position, target, 2.6f * dt);
-                if (worker.position == target)
-                {
-                    workerCell = route.Dequeue();
-                    if (workSite != (job ?? workerHome)) route.Clear();
-                }
+                bot.t.position = Vector3.MoveTowards(bot.t.position, target, s.Config.workerSpeed * dt);
+                if (bot.t.position == target) bot.cell = bot.route.Dequeue();
             }
-            else if (servicing)
+            else if (bot.servicing)
             {
-                var (w, h) = SiteSize();
-                facing = Quaternion.LookRotation(AreaCenter(workSite.x, workSite.y, w, h) - worker.position);
-                if (auger) auger.Rotate(Vector3.up, dt * 820f, Space.Self);
+                var (w, h) = bot.siteSize;
+                var look = AreaCenter(bot.site.x, bot.site.y, w, h) - bot.t.position;
+                look.y = 0f;
+                if (look.sqrMagnitude > 0.0001f) facing = Quaternion.LookRotation(look);
+                if (bot.auger) bot.auger.Rotate(Vector3.up, dt * 820f, Space.Self);
             }
-            worker.rotation = Quaternion.RotateTowards(worker.rotation, facing, 540f * dt);
+            bot.t.rotation = Quaternion.RotateTowards(bot.t.rotation, facing, 540f * dt);
         }
     }
 }
