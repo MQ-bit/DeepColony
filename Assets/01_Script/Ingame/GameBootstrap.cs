@@ -52,8 +52,6 @@ namespace DeepColony.Game
         void Awake()
         {
             cam = Camera.main;
-            cam.backgroundColor = new Color(0.08f, 0.05f, 0.06f);
-            cam.clearFlags = CameraClearFlags.SolidColor;
             hud = gameObject.AddComponent<GameHud>();
             hud.Game = this;
             hud.font = hudFont;
@@ -194,7 +192,8 @@ namespace DeepColony.Game
 
         Vector3 ClampPan(Vector3 p)
         {
-            float lim = Session.HalfWorld;
+            // 맵 끝 절벽이 화면 가장자리에 걸리도록 가장자리보다 두 칸 안쪽까지만 움직인다
+            float lim = Session.HalfWorld - Session.Config.cellSize * 2f;
             return new Vector3(Mathf.Clamp(p.x, -lim, lim), 0f, Mathf.Clamp(p.z, -lim, lim));
         }
 
@@ -216,6 +215,7 @@ namespace DeepColony.Game
             target.fieldOfView = camFov;
             target.transform.rotation = Quaternion.Euler(camPitch, 0f, 0f);
             target.transform.position = focus - target.transform.forward * dist;
+            WorldView.ApplyHaze(target, dist);
         }
 
         public ArtSet Art => art;

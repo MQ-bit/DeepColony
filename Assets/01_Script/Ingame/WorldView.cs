@@ -177,7 +177,7 @@ namespace DeepColony.Game
                 hq.GetComponent<Renderer>().enabled = false;
                 Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * 1.7f);
             }
-            BuildTerrace();
+            BuildRim();
             BuildDeposits();
 
             for (int d = 0; d < Dirs.Count; d++)
@@ -205,37 +205,83 @@ namespace DeepColony.Game
             return go;
         }
 
-        // 대지 둘레를 한 단 낮은 테라스와 경사로로 두르고, 바깥은 들쭉날쭉하게 끊는다
-        void BuildTerrace()
+        const int RimRings = 6;
+        const float OutsideShade = 0.72f;
+        public static readonly Color HazeColor = new Color(0.74f, 0.47f, 0.34f);
+
+        /// <summary>안개 시작·끝을 카메라 거리에 맞춘다. 확대해도 맵 안은 맑고 가장자리 너머만 흐려진다.</summary>
+        public static void ApplyHaze(Camera cam, float distance)
         {
-            if (art.terrainLow == null) return;
-            float half = s.HalfWorld, block = s.Config.cellSize * 2f;
-            int n = Mathf.RoundToInt(half * 2f / block);
-            for (int side = 0; side < 4; side++)
-            for (int k = -1; k <= n; k++)
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = HazeColor;
+            // 화면 위쪽 끝이 카메라에서 거리의 약 1.35배라, 그 너머부터 짙어지게 비율로 둔다
+            RenderSettings.fogStartDistance = distance * 1.05f;
+            RenderSettings.fogEndDistance = distance * 2.4f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = HazeColor;
+        }
+
+        static readonly Color OutsideSoil = new Color(0.62f, 0.34f, 0.2f);
+
+        // 맵 바깥 땅: 절벽 발치의 어두운 흙에서 시작해 안개색으로 번져, 먼 곳에서 배경과 경계 없이 이어진다
+        static Material OutsideGround(float size, float from, float to)
+        {
+            const int res = 128;
+            var tex = new Texture2D(res, res, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            var px = new Color[res * res];
+            for (int y = 0; y < res; y++)
+            for (int x = 0; x < res; x++)
             {
-                float along = -half + (k + 0.5f) * block;
-                for (int ring = 0; ring < 3; ring++)
+                float wx = ((x + 0.5f) / res - 0.5f) * size, wz = ((y + 0.5f) / res - 0.5f) * size;
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz))));
+                px[y * res + x] = Color.Lerp(OutsideSoil, HazeColor, t);
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            var mat = new Material(PlainMaterial()) { hideFlags = HideFlags.DontSave };
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", Color.white);
+            return mat;
+        }
+
+        // 맵 둘레를 빈틈없는 절벽 두 겹으로 막고, 그 바깥은 어둡게 칠한 땅과 드문 대지가 안개 속으로 이어진다
+        void BuildRim()
+        {
+            if (art.terrainTall == null || art.terrainLow == null) return;
+            float half = s.HalfWorld, block = s.Config.cellSize * 2f;
+            int n = s.BlocksPerSide;
+
+            float size = (half + block * RimRings) * 4f;
+            var ground = Prim(PrimitiveType.Quad, SurfaceRoot, new Vector3(0f, -0.1f, 0f), new Vector3(size, size, 1f), Color.white);
+            ground.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            Kill(ground.GetComponent<Collider>());
+            ground.GetComponent<Renderer>().sharedMaterial = OutsideGround(size, half + block, half + block * RimRings);
+
+            for (int by = -RimRings; by < n + RimRings; by++)
+            for (int bx = -RimRings; bx < n + RimRings; bx++)
+            {
+                int ring = Mathf.Max(Mathf.Max(-bx - 1, bx - n), Mathf.Max(-by - 1, by - n));
+                if (ring < 0) continue;
+                var pos = new Vector3(-half + (bx + 0.5f) * block, 0f, -half + (by + 0.5f) * block);
+                int h = Hash(bx * 7 + 500, by * 13 + 500);
+                float yaw = h % 4 * 90f;
+                GameObject piece;
+                int level;
+                if (ring < 2)
                 {
-                    float out_ = half + (ring + 0.5f) * block;
-                    var pos = side == 0 ? V(along, out_) : side == 1 ? V(out_, -along) : side == 2 ? V(-along, -out_) : V(-out_, along);
-                    int h = Hash(k + side * 100, ring);
-                    bool corner = k < 0 || k >= n;
-                    if (ring == 0)
-                    {
-                        if (!corner && h % 6 == 0 && art.terrainSlope != null)
-                            Terrain(art.terrainSlope, pos, -block / 2f, HighYaw[side]);
-                        else
-                            Terrain(art.terrainLow, pos, -block, (h % 4) * 90f);
-                    }
-                    else if (ring == 1 && h % 3 != 0)
-                        Terrain(art.terrainLow, pos, -block * 1.5f, (h % 4) * 90f);
-                    else if (ring == 2 && h % 4 == 0)
-                        Terrain(art.terrainLow, pos, -block * 2f, (h % 4) * 90f);
-                    // ring 0 윗면은 -block, ring 1은 -1.5block. 홀수 h만 써서 경사로(h%6==0)와 겹치지 않는다
-                    if (ring < 2 && h % 4 == 1 && (ring == 0 || h % 3 != 0))
-                        Rock(h % 8 == 1 ? art.rockSpires : art.rocksLarge, pos + Vector3.down * block * (1f + ring * 0.5f), 2.4f + h % 3 * 0.8f, h);
+                    level = ring == 0 && h % 5 == 0 ? 1 : 2;
+                    piece = level == 2 ? Terrain(art.terrainTall, pos, block / 2f, yaw) : Terrain(art.terrainLow, pos, block / 2f, yaw);
                 }
+                else if (h % (ring + 1) == 0)
+                {
+                    level = h % 2 == 0 ? 2 : 1;
+                    piece = level == 2 ? Terrain(art.terrainTall, pos, block / 2f, yaw) : Terrain(art.terrainLow, pos, block / 2f, yaw);
+                }
+                else continue;
+                float shade = ring < 2 ? 1f : OutsideShade;
+                Recolor(piece, SoilColor(pos) * shade);
+                if (h % 3 != 1) PlateauRocks(pos + Vector3.up * level * s.Config.cellSize, level, h);
             }
         }
 

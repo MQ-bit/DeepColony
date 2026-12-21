@@ -14,12 +14,12 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  m_FogMode: 3
+  m_Fog: 1
+  m_FogColor: {r: 0.74, g: 0.47, b: 0.34, a: 1}
+  m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 0
-  m_LinearFogEnd: 300
+  m_LinearFogStart: 52
+  m_LinearFogEnd: 127
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
@@ -153,10 +153,8 @@ MonoBehaviour:
   art:
     hq: {fileID: 919132149155446097, guid: 818a19759a2a32541b76def6531219b2, type: 3}
     hqRoof: {fileID: 919132149155446097, guid: b1862895a9f1f2041974857cb363583a, type: 3}
-    pad: {fileID: 919132149155446097, guid: da1fb6d788c1dfb4ea89ce6a5bca803d, type: 3}
     gunBase: {fileID: 919132149155446097, guid: 79afbccaa5bf83a4bade7b9e3168871e, type: 3}
     gunBaseUp: {fileID: 919132149155446097, guid: a5c8b6d004671134caf9254911c284b3, type: 3}
-    shaft: {fileID: 919132149155446097, guid: 21c0c7294c39f674c89e6f63440db96b, type: 3}
     generator: {fileID: 919132149155446097, guid: 2bf796a329ed30f44ae1532b10a5e59e, type: 3}
     generatorUp: {fileID: 919132149155446097, guid: 1a848a80d8db7f54b8bf2d3ba1f63916, type: 3}
     cooler: {fileID: 919132149155446097, guid: e6e2c62b3045d2349b8a53e369271532, type: 3}
@@ -168,12 +166,9 @@ MonoBehaviour:
     drill: {fileID: 919132149155446097, guid: 21c0c7294c39f674c89e6f63440db96b, type: 3}
     lander: {fileID: 919132149155446097, guid: b340e03085111c2489e0d3d766225ea8, type: 3}
     truck: {fileID: 919132149155446097, guid: 94f5305f0297473438d46dac3da11dc2, type: 3}
-    elevator: {fileID: 919132149155446097, guid: 8074979a2a635d64ab36c82d0c7ffd99, type: 3}
     terrainTall: {fileID: 919132149155446097, guid: 0eaa33d1659c4514abe0198aac166cbc, type: 3}
     terrainLow: {fileID: 919132149155446097, guid: 580a3236afc4f934ebfe3ae2af631308, type: 3}
     terrainSlope: {fileID: 919132149155446097, guid: 67af062565554a247b732c5a26f7c99d, type: 3}
-    rockTile: {fileID: 919132149155446097, guid: 0eaa33d1659c4514abe0198aac166cbc, type: 3}
-    veinTile: {fileID: 919132149155446097, guid: a1fddfdcaf4c91645bf5848a9e3fac17, type: 3}
     decor:
     - {fileID: 919132149155446097, guid: 9f856f678b3145b47be3918fcd33c23c, type: 3}
     - {fileID: 919132149155446097, guid: 232706af7a8251947bd6c54a14af3bd4, type: 3}
@@ -225,7 +220,9 @@ MonoBehaviour:
   camPitch: 58
   camFov: 38
   surfaceDistance: 27
-  mineDistance: 24
+  minDistance: 12
+  maxDistance: 60
+  zoomStep: 0.12
   panSpeed: 20
   edgeScrollPixels: 10
   edgeScrollInEditor: 0
@@ -292,8 +289,8 @@ Camera:
   m_GameObject: {fileID: 330585543}
   m_Enabled: 1
   serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.74, g: 0.47, b: 0.34, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -343,7 +340,7 @@ Transform:
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
   m_LocalRotation: {x: 0.4848096, y: 0, z: 0, w: 0.8746197}
-  m_LocalPosition: {x: 0, y: 25.921028, z: -16.197256}
+  m_LocalPosition: {x: 0, y: 22.897299, z: -14.30782}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
