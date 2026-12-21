@@ -25,6 +25,10 @@ namespace DeepColony.Game
         [SerializeField] float camPitch = 58f;
         [SerializeField] float camFov = 38f;
         [SerializeField] float surfaceDistance = 27f;
+        [SerializeField] float minDistance = 12f;
+        [SerializeField] float maxDistance = 60f;
+        [Tooltip("휠 한 칸에 바뀌는 거리 비율")]
+        [SerializeField] float zoomStep = 0.12f;
         [SerializeField] float panSpeed = 20f;
         [SerializeField] float edgeScrollPixels = 10f;
         // 에디터에서는 마우스가 Game 뷰 가장자리에 머물면 카메라가 계속 밀려 기본으로 끈다
@@ -32,13 +36,13 @@ namespace DeepColony.Game
 
         public GameSession Session { get; private set; }
         public WorldView View { get; private set; }
-        public bool ChoosingSite { get; private set; } = true;
         public bool AimingFire { get; set; }
         public Selection Sel;
 
         Camera cam;
         GameHud hud;
         float accumulator;
+        float distance, distanceTarget;
         uint mapSeed;
         bool paused;
         Vector3 pan;
@@ -53,27 +57,16 @@ namespace DeepColony.Game
             hud = gameObject.AddComponent<GameHud>();
             hud.Game = this;
             hud.font = hudFont;
-            ChooseSite();
+            distance = distanceTarget = surfaceDistance;
+            NewGame();
         }
 
-        /// <summary>새 지형으로 착륙 지점 고르기 화면을 연다.</summary>
-        public void ChooseSite()
+        /// <summary>새 지형을 만들고 가운데 칸에 기지를 세워 바로 시작한다.</summary>
+        public void NewGame()
         {
             mapSeed = (uint)System.Environment.TickCount | 1u;
-            StartSession(new GameConfig().startRegion);
-            ChoosingSite = true;
-        }
-
-        public void Land(int region)
-        {
-            StartSession(region);
-            ChoosingSite = false;
-        }
-
-        void StartSession(int region)
-        {
             View?.Destroy();
-            Session = new GameSession(new GameConfig { startRegion = region, mapSeed = mapSeed });
+            Session = new GameSession(new GameConfig { mapSeed = mapSeed });
             View = new WorldView(Session, transform, art);
             Sel = default;
             AimingFire = false;
@@ -83,24 +76,21 @@ namespace DeepColony.Game
 
         void Update()
         {
-            if (!ChoosingSite)
+            HandleInput();
+            // 밀린 시간을 한꺼번에 적용하지 않도록 프레임당 시간을 자른다
+            if (!paused)
             {
-                HandleInput();
-                // 밀린 시간을 한꺼번에 적용하지 않도록 프레임당 시간을 자른다
-                if (!paused)
+                accumulator += Mathf.Min(Time.unscaledDeltaTime, MaxFrameDelta);
+                float tick = Session.Config.tick;
+                while (accumulator >= tick)
                 {
-                    accumulator += Mathf.Min(Time.unscaledDeltaTime, MaxFrameDelta);
-                    float tick = Session.Config.tick;
-                    while (accumulator >= tick)
-                    {
-                        Session.Tick(tick);
-                        accumulator -= tick;
-                    }
+                    Session.Tick(tick);
+                    accumulator -= tick;
                 }
             }
             foreach (var n in Session.Notices) hud.Toast(n);
             Session.Notices.Clear();
-            View.Sync(Sel, ChoosingSite ? null : hover);
+            View.Sync(Sel, hover);
             UpdateCamera();
         }
 
@@ -130,6 +120,10 @@ namespace DeepColony.Game
 
             var pos = mouse.position.ReadValue();
             if (hud.IsPointerOver(pos)) return;
+            // 휠 한 칸 값이 플랫폼마다 달라(Windows 120, WebGL 등) 방향만 쓴다
+            float wheel = mouse.scroll.ReadValue().y;
+            if (wheel != 0f)
+                distanceTarget = Mathf.Clamp(distanceTarget * (1f - Mathf.Sign(wheel) * zoomStep), minDistance, maxDistance);
             bool hit = Physics.Raycast(cam.ScreenPointToRay(pos), out var info, 1000f);
             var click = hit ? info.collider.GetComponent<Clickable>() : null;
             if (click != null && click.kind == ClickKind.Ground && View.PointToCell(info.point, out int hx, out int hy) &&
@@ -180,7 +174,7 @@ namespace DeepColony.Game
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir.y -= 1f;
                 if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) dir.x += 1f;
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) dir.x -= 1f;
-                if (kb.spaceKey.wasPressedThisFrame) panTarget = View.Hq;
+                if (kb.spaceKey.wasPressedThisFrame) { panTarget = View.Hq; distanceTarget = surfaceDistance; }
             }
             if (mouse != null && Application.isFocused && (!Application.isEditor || edgeScrollInEditor))
             {
@@ -206,15 +200,16 @@ namespace DeepColony.Game
 
         void UpdateCamera()
         {
-            pan = Vector3.Lerp(pan, panTarget, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
-            PlaceCamera(cam, pan);
+            float k = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
+            pan = Vector3.Lerp(pan, panTarget, k);
+            distance = Mathf.Lerp(distance, distanceTarget, k);
+            PlaceCamera(cam, pan, distance);
         }
 
-        public void PlaceCamera(Camera target) => PlaceCamera(target, Vector3.zero);
+        public void PlaceCamera(Camera target) => PlaceCamera(target, Vector3.zero, surfaceDistance);
 
-        void PlaceCamera(Camera target, Vector3 focus)
+        void PlaceCamera(Camera target, Vector3 focus, float dist)
         {
-            float dist = surfaceDistance;
             // 세로로 좁은 화면에서도 같은 가로 폭이 보이게 한다
             dist *= Mathf.Max(1f, (16f / 9f) / target.aspect);
             target.orthographic = false;

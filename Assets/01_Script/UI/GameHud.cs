@@ -59,18 +59,13 @@ namespace DeepColony.Game
             if (lastHp >= 0f && St.hp < lastHp) hurtUntil = Time.unscaledTime + 1f;
             lastHp = St.hp;
 
-            if (Game.ChoosingSite)
-            {
-                DrawPlanetMap(w, h);
-                return;
-            }
             DrawDirMarkers();
             DrawTopBar(w);
             DrawThreatButton(w);
             DrawSelection(h);
             DrawCombatPanel(w, h);
             DrawToasts(w);
-            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  우클릭/Esc 취소  ·  WASD 이동, Space 본부", center);
+            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부", center);
             if (S.Over) DrawEnd(w, h);
         }
 
@@ -127,26 +122,6 @@ namespace DeepColony.Game
         {
             var r = St.regions[region];
             return $"{(char)('A' + r.x)}{C.regionsPerSide - r.y}";
-        }
-
-        void DrawPlanetMap(float w, float h)
-        {
-            GUI.Box(new Rect(0f, 0f, w, h), GUIContent.none);
-            GUI.Box(new Rect(0f, 0f, w, h), GUIContent.none);
-            GUI.Label(new Rect(0f, 40f, w, 50f), "착륙지 선택", big);
-            GUI.Label(new Rect(0f, 92f, w, 24f), "착륙한 칸에서 시작해 붙은 칸을 광물로 개척합니다. 먼 칸일수록 광맥이 풍부하고, 가장 먼 칸에서만 결정이 나옵니다.", center);
-            int n = C.regionsPerSide;
-            float cell = 86f, size = cell * n;
-            float x0 = w / 2f - size / 2f, y0 = 130f;
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                int region = y * n + x;
-                var r = new Rect(x0 + x * cell + 3f, y0 + (n - 1 - y) * cell + 3f, cell - 6f, cell - 6f);
-                bool rec = region == C.startRegion;
-                if (GUI.Button(r, $"{(char)('A' + x)}{n - y}{(rec ? "\n<size=11>추천</size>" : "")}")) Game.Land(region);
-            }
-            GUI.Label(new Rect(0f, y0 + size + 10f, w, 24f), "가장자리에 내리면 넓힐 칸이 한쪽으로 몰립니다.", center);
         }
 
         void DrawThreatButton(float w)
@@ -425,7 +400,7 @@ namespace DeepColony.Game
             }
             if (GUI.Button(new Rect(w / 2f - 90f, h / 2f + 40f, 180f, 40f), "새 게임"))
             {
-                Game.ChooseSite();
+                Game.NewGame();
                 lastHp = -1f;
                 toasts.Clear();
             }
