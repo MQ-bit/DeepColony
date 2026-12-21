@@ -24,12 +24,12 @@ namespace DeepColony.Game
         [Header("Camera")]
         [SerializeField] float camPitch = 58f;
         [SerializeField] float camFov = 38f;
-        [SerializeField] float surfaceDistance = 27f;
+        [SerializeField] float surfaceDistance = 43f;
         [SerializeField] float minDistance = 12f;
-        [SerializeField] float maxDistance = 60f;
+        [SerializeField] float maxDistance = 108f;
         [Tooltip("휠 한 칸에 바뀌는 거리 비율")]
         [SerializeField] float zoomStep = 0.12f;
-        [SerializeField] float panSpeed = 20f;
+        [SerializeField] float panSpeed = 34f;
         [SerializeField] float edgeScrollPixels = 10f;
         // 에디터에서는 마우스가 Game 뷰 가장자리에 머물면 카메라가 계속 밀려 기본으로 끈다
         [SerializeField] bool edgeScrollInEditor;
@@ -72,6 +72,8 @@ namespace DeepColony.Game
             pan = panTarget = View.Hq;
         }
 
+        void OnDestroy() => View?.Destroy();
+
         void Update()
         {
             HandleInput();
@@ -100,7 +102,7 @@ namespace DeepColony.Game
         // 적이 들어올 방향이 보이게 카메라를 옮긴다
         public void FocusDir(int dir)
         {
-            panTarget = ClampPan(View.Hq + new Vector3(Dirs.X[dir], 0f, Dirs.Z[dir]) * Session.Config.spawnDistance * 0.55f);
+            panTarget = ClampPan(View.SpawnCenter(dir));
         }
 
         void HandleInput()
@@ -153,6 +155,7 @@ namespace DeepColony.Game
         void ClickGround(Vector3 point)
         {
             if (!View.PointToCell(point, out int gx, out int gy)) { Sel = default; return; }
+            (gx, gy) = Session.MinerOrigin(gx, gy);
             int region = Session.RegionOfCell(gx, gy);
             var r = Session.State.regions[region];
             if (!r.claimed)

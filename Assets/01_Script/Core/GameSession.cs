@@ -14,7 +14,8 @@ namespace DeepColony.Core
         {
             Config = config;
             State = new GameState { hp = config.hqMaxHp, ore = config.startOre, startRegion = config.startRegion, mapSeed = config.mapSeed };
-            Terrain = TerrainGen.Generate(config.mapSeed, BlocksPerSide, config.cellsPerRegion / 2);
+            Terrain = TerrainGen.Generate(config.mapSeed, BlocksPerSide, config.cellsPerRegion / 2, config.startRegion, out var ramps);
+            RampDirs = ramps;
             int n = config.regionsPerSide;
             int sx = config.startRegion % n, sy = config.startRegion / n;
             for (int y = 0; y < n; y++)
@@ -24,9 +25,11 @@ namespace DeepColony.Core
                 State.regions.Add(new Region { x = x, y = y, tier = tier });
             }
             deposits = new Deposit[GridSide * GridSide];
+            BuildRoutes();
             PlaceDeposits();
             State.regions[config.startRegion].claimed = true;
             State.crew = config.startCrew;
+            if (config.mapSeed != 0) State.rng = unchecked(config.mapSeed * 2654435761u);
             State.nextDirs = DirsForWave(1);
         }
 
@@ -38,6 +41,68 @@ namespace DeepColony.Core
         public int BlocksPerSide => GridSide / 2;
         /// <summary>블록(2×2칸)마다 높이. 시드에서 다시 만들 수 있어 저장하지 않는다.</summary>
         public int[] Terrain { get; }
+        public int[] RampDirs { get; }
+        int[] nextBlock;
+        public bool Reachable(int block) => nextBlock[block] >= 0;
+        public int NextBlock(int block) => nextBlock[block];
+
+        // 건설·철거 시 본부에서 역탐색한다. 열린 통로를 모두 탐색한 뒤에만
+        // 막힌 블록을 통과시켜, 본부를 완전히 둘러싸도 웨이브가 멈추지 않는다.
+        void BuildRoutes()
+        {
+            int n = BlocksPerSide;
+            nextBlock = new int[n * n];
+            Array.Fill(nextBlock, -1);
+            var queue = new Queue<int>();
+            var blocked = new Queue<int>();
+            var occupied = new bool[n * n];
+            void Mark(int gx, int gy, int w, int h)
+            {
+                for (int by = gy / 2; by <= (gy + h - 1) / 2; by++)
+                for (int bx = gx / 2; bx <= (gx + w - 1) / 2; bx++)
+                    occupied[by * n + bx] = true;
+            }
+            foreach (var b in State.buildings)
+            {
+                var size = SizeOf(b.type);
+                Mark(b.gx, b.gy, size.w, size.h);
+            }
+            foreach (var m in State.miners) Mark(m.gx, m.gy, MinerSize, MinerSize);
+            int x = (int)((HqPos.x + HalfWorld) / (2 * Config.cellSize));
+            int y = (int)((HqPos.z + HalfWorld) / (2 * Config.cellSize));
+            for (int dy = -1; dy <= 0; dy++)
+            for (int dx = -1; dx <= 0; dx++)
+            {
+                int i = (y + dy) * n + x + dx;
+                nextBlock[i] = i;
+                queue.Enqueue(i);
+            }
+            while (queue.Count > 0 || blocked.Count > 0)
+            {
+                if (queue.Count == 0) (queue, blocked) = (blocked, queue);
+                int i = queue.Dequeue();
+                for (int d = 0; d < 4; d++)
+                {
+                    int j = TerrainGen.Neighbor(i, d, n);
+                    if (j < 0 || nextBlock[j] >= 0 || !TerrainGen.CanStep(Terrain, RampDirs, n, i, d)) continue;
+                    nextBlock[j] = i;
+                    if (occupied[j]) blocked.Enqueue(j);
+                    else queue.Enqueue(j);
+                }
+            }
+        }
+
+        public float GroundHeight(float x, float z)
+        {
+            float size = Config.cellSize * 2f;
+            float u = (x + HalfWorld) / size, v = (z + HalfWorld) / size;
+            if (u < 0 || v < 0 || u >= BlocksPerSide || v >= BlocksPerSide) return 0;
+            int i = (int)v * BlocksPerSide + (int)u;
+            int d = RampDirs[i];
+            if (d < 0) return Terrain[i] * Config.cellSize;
+            return Config.cellSize * (0.5f - (u - (int)u - 0.5f) * Dirs.X[d] - (v - (int)v - 0.5f) * Dirs.Z[d]);
+        }
+
         public int BlockLevel(int bx, int by) => Terrain[by * BlocksPerSide + bx];
         public int LevelAt(int gx, int gy) => BlockLevel(gx / 2, gy / 2);
         public float HalfWorld => GridSide * Config.cellSize * 0.5f;
@@ -45,7 +110,7 @@ namespace DeepColony.Core
         public (float x, float z) CellCenter(int gx, int gy) =>
             ((gx + 0.5f) * Config.cellSize - HalfWorld, (gy + 0.5f) * Config.cellSize - HalfWorld);
 
-        // 칸 가운데 2×2 격자는 본부나 광산 입구 자리
+        // 구역의 월드 중심
         public (float x, float z) RegionCenter(int region)
         {
             var r = State.regions[region];
@@ -60,18 +125,24 @@ namespace DeepColony.Core
         public int RegionOfCell(int gx, int gy) =>
             gy / Config.cellsPerRegion * Config.regionsPerSide + gx / Config.cellsPerRegion;
 
-        /// <summary>본부가 차지한 시작 칸 가운데 2×2.</summary>
+        /// <summary>본부가 차지한 시작 칸 가운데 4×4.</summary>
         public bool IsReservedCell(int gx, int gy)
         {
             int c = Config.cellsPerRegion, lx = gx % c, ly = gy % c;
-            return RegionOfCell(gx, gy) == State.startRegion && (lx == c / 2 - 1 || lx == c / 2) && (ly == c / 2 - 1 || ly == c / 2);
+            return InGrid(gx, gy) && RegionOfCell(gx, gy) == State.startRegion &&
+                lx >= (c - HqSize) / 2 && lx < (c + HqSize) / 2 &&
+                ly >= (c - HqSize) / 2 && ly < (c + HqSize) / 2;
         }
 
         // ───── 매장물 ─────
 
         Deposit[] deposits;
 
-        public Deposit DepositAt(int gx, int gy) => InGrid(gx, gy) ? deposits[gy * GridSide + gx] : Deposit.None;
+        public Deposit DepositAt(int gx, int gy) => InGrid(gx, gy)
+            ? deposits[(gy - gy % MinerSize) * GridSide + gx - gx % MinerSize] : Deposit.None;
+
+        public (int x, int y) MinerOrigin(int gx, int gy) => DepositAt(gx, gy) == Deposit.None
+            ? (gx, gy) : (gx - gx % MinerSize, gy - gy % MinerSize);
 
         public List<(int gx, int gy)> DepositsIn(int region, Deposit kind)
         {
@@ -84,8 +155,17 @@ namespace DeepColony.Core
         }
 
         // 시드 0(테스트·데모)은 고정 배치, 그 밖에는 칸마다 평지 빈 자리에서 시드로 고른다. 지형처럼 시드에서 다시 만들어 저장하지 않는다
-        static readonly (int lx, int ly)[] FixedVeins = { (1, 6), (6, 6), (6, 2) };
-        static readonly (int lx, int ly) FixedCrystal = (7, 4);
+        static readonly (int lx, int ly)[] FixedVeins = { (2, 12), (12, 12), (12, 4) };
+        static readonly (int lx, int ly) FixedCrystal = (14, 8);
+
+        public Landscape LandscapeOf(int region) =>
+            TerrainGen.LandscapeAt(State.mapSeed, region, Config.regionsPerSide, State.startRegion);
+
+        public float VeinBonus(int region) => LandscapeOf(region) == Landscape.OreBelt ? Config.oreBeltBonus : Config.veinBonus;
+        public float BaseNoise(int region) => Config.tierNoise[State.regions[region].tier] *
+            (LandscapeOf(region) == Landscape.Ridge ? Config.ridgeNoiseScale : 1f);
+        public float Salvage(int region) => LandscapeOf(region) == Landscape.Wreck
+            ? (float)Math.Floor(Config.claimCost[State.regions[region].tier] * Config.salvageFraction) : 0f;
 
         void PlaceDeposits()
         {
@@ -102,32 +182,81 @@ namespace DeepColony.Core
                     continue;
                 }
                 var free = new List<int>();
-                for (int ly = 0; ly < c; ly++)
-                for (int lx = 0; lx < c; lx++)
+                // 각 2×2 평지 블록의 남서쪽을 매장물 기준점으로 둔다.
+                for (int ly = 0; ly < c; ly += MinerSize)
+                for (int lx = 0; lx < c; lx += MinerSize)
                 {
                     int gx = ox + lx, gy = oy + ly;
+                    if (LandscapeOf(r) == Landscape.Wreck && Math.Abs(2 * lx + 1 - c) <= 3
+                        && Math.Abs(2 * ly + 1 - c) <= 3) continue;
                     if (LevelAt(gx, gy) == 0 && !IsReservedCell(gx, gy)) free.Add(gy * GridSide + gx);
                 }
                 uint h = Config.mapSeed * 2654435761u ^ (uint)(r + 1) * 40503u;
                 if (h == 0) h = 1;
-                int want = Config.veinsPerRegion + (crystal ? 1 : 0);
+                var kind = LandscapeOf(r);
+                int veins = Config.veinsPerRegion;
+                if (veins > 0 && kind == Landscape.Plain) veins = Math.Max(1, veins - 2);
+                if (veins > 0 && kind == Landscape.OreBelt) veins += 2;
+                int want = veins + (crystal ? 1 : 0);
+                int anchor = -1;
                 for (int k = 0; k < want && free.Count > 0; k++)
                 {
                     h ^= h << 13; h ^= h >> 17; h ^= h << 5;
                     int pick = (int)(h % (uint)free.Count);
-                    deposits[free[pick]] = k == Config.veinsPerRegion ? Deposit.Crystal : Deposit.Vein;
+                    if (kind == Landscape.OreBelt && k < veins)
+                    {
+                        if (anchor < 0) anchor = free[pick];
+                        else
+                        {
+                            int Distance(int cell) => Math.Abs(cell % GridSide - anchor % GridSide)
+                                + Math.Abs(cell / GridSide - anchor / GridSide);
+                            for (int j = 0; j < free.Count; j++)
+                                if (Distance(free[j]) < Distance(free[pick])) pick = j;
+                        }
+                    }
+                    deposits[free[pick]] = k == veins ? Deposit.Crystal : Deposit.Vein;
                     free.RemoveAt(pick);
                 }
             }
         }
 
-        public bool CanBuildAt(int gx, int gy) =>
-            CanPlaceMinerAt(gx, gy) && DepositAt(gx, gy) == Deposit.None;
+        public const int HqSize = 4, MinerSize = 2;
 
-        /// <summary>개척한 평지의 빈 자리. 매장물 칸도 포함한다.</summary>
-        public bool CanPlaceMinerAt(int gx, int gy) =>
-            InGrid(gx, gy) && State.regions[RegionOfCell(gx, gy)].claimed && !IsReservedCell(gx, gy) && LevelAt(gx, gy) == 0
-            && BuildingAt(gx, gy) == null && MinerAt(gx, gy) == null;
+        public static (int w, int h) SizeOf(BuildingType type) => type switch
+        {
+            BuildingType.Gun => (1, 1),
+            BuildingType.RepairBay => (3, 2),
+            BuildingType.LandingPad => (3, 3),
+            _ => (2, 2)
+        };
+
+        // 남서쪽 칸이 기준점이다. 시설 하나는 한 구역 안에 있어야 한다.
+        bool AreaFree(int gx, int gy, int w, int h, bool miner)
+        {
+            if (!InGrid(gx, gy) || !InGrid(gx + w - 1, gy + h - 1)) return false;
+            int region = RegionOfCell(gx, gy);
+            if (!State.regions[region].claimed || region != RegionOfCell(gx + w - 1, gy + h - 1)) return false;
+            for (int y = gy; y < gy + h; y++)
+            for (int x = gx; x < gx + w; x++)
+            {
+                if (IsReservedCell(x, y) || LevelAt(x, y) != 0 || BuildingAt(x, y) != null || MinerAt(x, y) != null)
+                    return false;
+                if (DepositAt(x, y) != Deposit.None && (!miner || MinerOrigin(x, y) != (gx, gy))) return false;
+            }
+            return true;
+        }
+
+        public bool CanBuildAt(int gx, int gy, BuildingType type = BuildingType.Gun)
+        {
+            var size = SizeOf(type);
+            return AreaFree(gx, gy, size.w, size.h, false);
+        }
+
+        public bool CanPlaceMinerAt(int gx, int gy)
+        {
+            var origin = MinerOrigin(gx, gy);
+            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true);
+        }
 
         public bool IsClaimable(int region)
         {
@@ -239,7 +368,7 @@ namespace DeepColony.Core
         {
             if (m.crystal) return 0f;
             float r = Config.tierRate[TierOf(m)];
-            if (m.onVein) r *= Config.veinBonus;
+            if (m.onVein) r *= VeinBonus(m.region);
             if (m.level > 1) r *= Config.minerUpgradeOutputMul;
             return r;
         }
@@ -258,7 +387,7 @@ namespace DeepColony.Core
 
         public float NoiseOf(Miner m)
         {
-            float n = Config.tierNoise[TierOf(m)];
+            float n = BaseNoise(m.region);
             if (m.level > 1) n *= Config.minerUpgradeNoiseMul;
             return n;
         }
@@ -317,9 +446,22 @@ namespace DeepColony.Core
         public bool CanActivateBeacon =>
             (State.phase == Phase.Mining || State.phase == Phase.Maintenance) && State.crystals >= Config.crystalGoal;
 
-        public Miner MinerAt(int gx, int gy) => State.miners.Find(m => m.gx == gx && m.gy == gy);
+        public Miner MinerAt(int gx, int gy)
+        {
+            foreach (var m in State.miners)
+                if (gx >= m.gx && gx < m.gx + MinerSize && gy >= m.gy && gy < m.gy + MinerSize) return m;
+            return null;
+        }
 
-        public Building BuildingAt(int gx, int gy) => State.buildings.Find(b => b.gx == gx && b.gy == gy);
+        public Building BuildingAt(int gx, int gy)
+        {
+            foreach (var b in State.buildings)
+            {
+                var size = SizeOf(b.type);
+                if (gx >= b.gx && gx < b.gx + size.w && gy >= b.gy && gy < b.gy + size.h) return b;
+            }
+            return null;
+        }
 
         public int MinerCount(int region) => State.miners.FindAll(m => m.region == region).Count;
 
@@ -328,7 +470,8 @@ namespace DeepColony.Core
         public string PlaceMiner(int gx, int gy)
         {
             if (Over) return "게임이 끝났습니다";
-            if (!CanPlaceMinerAt(gx, gy)) return "개척한 칸의 평지 빈 자리에만 설치할 수 있습니다";
+            (gx, gy) = MinerOrigin(gx, gy);
+            if (!CanPlaceMinerAt(gx, gy)) return "같은 구역 안에 2×2 평지가 필요합니다";
             int region = RegionOfCell(gx, gy);
             if (MinerCount(region) >= Config.minersPerDepth) return $"칸마다 채굴기는 {Config.minersPerDepth}대까지입니다";
             var deposit = DepositAt(gx, gy);
@@ -342,6 +485,7 @@ namespace DeepColony.Core
                 onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost,
             });
             // 환경 경보 시계는 첫 채굴기를 놓을 때부터 돈다
+            BuildRoutes();
             State.envClockStarted = true;
             return null;
         }
@@ -349,7 +493,7 @@ namespace DeepColony.Core
         public string Build(int gx, int gy, BuildingType type)
         {
             if (Over) return "게임이 끝났습니다";
-            if (!CanBuildAt(gx, gy)) return "개척한 칸의 빈 자리에만 지을 수 있습니다";
+            if (!CanBuildAt(gx, gy, type)) return "같은 구역 안에 건물 크기만큼 빈 평지가 필요합니다";
             if (CountOf(type, false) >= MaxOf(type)) return $"이 시설은 {MaxOf(type)}기까지입니다";
             float cost = CostOf(type);
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
@@ -358,6 +502,7 @@ namespace DeepColony.Core
             {
                 id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.buildTime, spent = cost,
             });
+            BuildRoutes();
             return null;
         }
 
@@ -422,12 +567,14 @@ namespace DeepColony.Core
         {
             State.ore += (float)Math.Floor(m.spent / 2f);
             State.miners.Remove(m);
+            BuildRoutes();
         }
 
         public void DemolishBuilding(Building b)
         {
             State.ore += (float)Math.Floor(b.spent / 2f);
             State.buildings.Remove(b);
+            BuildRoutes();
             State.crew = Math.Min(State.crew, CrewCap);
             EnforcePower();
         }
@@ -445,6 +592,12 @@ namespace DeepColony.Core
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
             State.ore -= cost;
             r.claimed = true;
+            float salvage = Salvage(region);
+            if (salvage > 0)
+            {
+                State.ore += salvage;
+                Notices.Add($"추락선 잔해 회수! 광물 +{salvage}");
+            }
             return null;
         }
 
@@ -578,14 +731,17 @@ namespace DeepColony.Core
 
         float RandomOffset() => (NextRandom() * 2f - 1f) * Config.spawnSpread;
 
-        public (float x, float z) SpawnPoint(int dir, float offset)
+        public float SpawnDistance => HalfWorld + Config.spawnMargin;
+
+        public (float x, float z) SpawnPoint(int dir, float offset) =>
+            (Dirs.X[dir] * SpawnDistance - Dirs.Z[dir] * offset,
+             Dirs.Z[dir] * SpawnDistance + Dirs.X[dir] * offset);
+
+        int EntryBlock(float x, float z)
         {
-            var hq = HqPos;
-            float px = -Dirs.Z[dir], pz = Dirs.X[dir];
-            // 가장자리에 착륙해도 적이 맵 밖 허공에서 나오지 않게 한다
-            float lim = HalfWorld - Config.cellSize;
-            return (Math.Max(-lim, Math.Min(lim, hq.x + Dirs.X[dir] * Config.spawnDistance + px * offset)),
-                    Math.Max(-lim, Math.Min(lim, hq.z + Dirs.Z[dir] * Config.spawnDistance + pz * offset)));
+            int n = BlocksPerSide;
+            int Axis(float coord) => Math.Max(0, Math.Min(n - 1, (int)((coord + HalfWorld) / (Config.cellSize * 2))));
+            return Axis(z) * n + Axis(x);
         }
 
         void StepProduction(float dt)
@@ -655,7 +811,7 @@ namespace DeepColony.Core
                         var at = SpawnPoint(p.dir, p.offset);
                         s.enemies.Add(new Enemy
                         {
-                            id = s.nextId++, dir = p.dir, x = at.x, z = at.z, hp = p.hp, maxHp = p.hp,
+                            id = s.nextId++, dir = p.dir, x = at.x, z = at.z, targetBlock = EntryBlock(at.x, at.z), hp = p.hp, maxHp = p.hp,
                             speed = Config.enemySpeed, damage = Config.scoutDamage,
                         });
                     }
@@ -776,12 +932,35 @@ namespace DeepColony.Core
                 var e = s.enemies[i];
                 var hq = HqPos;
                 float d = Dist(e.x, e.z, hq.x, hq.z);
-                float step = e.speed * dt;
-                if (d - step > Config.hqRadius)
+                if (d > Config.hqRadius)
                 {
-                    e.x += (hq.x - e.x) / d * step;
-                    e.z += (hq.z - e.z) / d * step;
-                    continue;
+                    // 블록 중심에 도착하고 남은 거리는 같은 틱의 다음 구간으로 넘긴다.
+                    float step = (d > 14f ? Config.approachSpeed : e.speed) * dt;
+                    while (step > 0 && Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius)
+                    {
+                        float tx = hq.x, tz = hq.z;
+                        int target = e.targetBlock;
+                        if (target >= 0 && nextBlock[target] != target)
+                        {
+                            tx = (target % BlocksPerSide * 2 + 1) * Config.cellSize - HalfWorld;
+                            tz = (target / BlocksPerSide * 2 + 1) * Config.cellSize - HalfWorld;
+                        }
+                        float remaining = Dist(e.x, e.z, tx, tz);
+                        if (remaining <= step)
+                        {
+                            e.x = tx;
+                            e.z = tz;
+                            step -= remaining;
+                            if (target >= 0) e.targetBlock = nextBlock[target];
+                        }
+                        else
+                        {
+                            e.x += (tx - e.x) / remaining * step;
+                            e.z += (tz - e.z) / remaining * step;
+                            break;
+                        }
+                    }
+                    if (Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius) continue;
                 }
                 s.hp -= e.damage;
                 s.lastDamageCause = $"{Dirs.Names[e.dir]}쪽에서 들어온 정찰병";

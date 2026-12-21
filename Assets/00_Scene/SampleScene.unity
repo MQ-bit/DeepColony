@@ -217,11 +217,11 @@ MonoBehaviour:
     depositMaterial: {fileID: 2100000, guid: 18ec5123ab1b37446998bf1b1228a0c0, type: 2}
   camPitch: 58
   camFov: 38
-  surfaceDistance: 27
+  surfaceDistance: 43
   minDistance: 12
-  maxDistance: 60
+  maxDistance: 108
   zoomStep: 0.12
-  panSpeed: 20
+  panSpeed: 34
   edgeScrollPixels: 10
   edgeScrollInEditor: 0
 --- !u!4 &76259078

@@ -17,10 +17,10 @@ public class GameSessionTests
     const int Start = 12;
 
     // 시작 칸 안의 지역 격자 좌표 → 전체 격자 좌표
-    static int Gx(int lx) => 16 + lx;
-    static int Gy(int ly) => 16 + ly;
+    static int Gx(int lx) => 32 + lx * 2;
+    static int Gy(int ly) => 32 + ly * 2;
 
-    // 시드 0 고정 매장물((1,6), (6,6), (6,2), 결정 (7,4))과 겹치지 않는 시작 칸 평지
+    // 시드 0 고정 매장물((2,12), (12,12), (12,4), 결정 (14,8))과 겹치지 않는 시작 칸 평지
     string Mine(int lx, int ly) => s.PlaceMiner(Gx(lx), Gy(ly));
 
     [Test]
@@ -38,7 +38,7 @@ public class GameSessionTests
     public void Miner_OnlyOnClaimedFlatFreeCells_AndCappedPerRegion()
     {
         s.State.ore = 1000f;
-        Assert.IsNotNull(s.PlaceMiner(24, 16), "개척 전 칸");
+        Assert.IsNotNull(s.PlaceMiner(48, 32), "개척 전 칸");
         Assert.IsNotNull(Mine(3, 3), "본부 자리");
         s.Build(Gx(0), Gy(0), BuildingType.Gun);
         Assert.IsNotNull(Mine(0, 0), "건물이 있는 자리");
@@ -46,6 +46,58 @@ public class GameSessionTests
         Assert.IsNotNull(Mine(1, 3), "이미 채굴기");
         Assert.IsNull(Mine(1, 2));
         Assert.IsNotNull(Mine(1, 4), "칸마다 2대");
+    }
+
+    [Test]
+    public void Footprints_CoverAllCellsAndReleaseOnDemolition()
+    {
+        Assert.AreEqual(80, s.GridSide);
+        int reserved = 0;
+        for (int y = 0; y < s.GridSide; y++)
+        for (int x = 0; x < s.GridSide; x++)
+            if (s.IsReservedCell(x, y)) reserved++;
+        Assert.AreEqual(16, reserved);
+        s.State.ore = 10000;
+        foreach (BuildingType type in System.Enum.GetValues(typeof(BuildingType)))
+        {
+            var (w, h) = GameSession.SizeOf(type);
+            Assert.IsNull(s.Build(32, 32, type));
+            var b = s.BuildingAt(32, 32);
+            for (int x = 32; x < 32 + w; x++)
+            for (int y = 32; y < 32 + h; y++)
+            {
+                Assert.AreSame(b, s.BuildingAt(x, y));
+                Assert.IsFalse(s.CanBuildAt(x, y));
+                Assert.IsFalse(s.CanPlaceMinerAt(x, y));
+            }
+            Assert.IsNull(s.BuildingAt(32 + w, 32));
+            Assert.IsNull(s.BuildingAt(32, 32 + h));
+            s.DemolishBuilding(b);
+            Assert.IsTrue(s.CanBuildAt(32, 32, type));
+        }
+    }
+
+    [Test]
+    public void Footprints_RejectPartialOverlapsAndProtectMinerSites()
+    {
+        s.State.ore = 1000;
+        s.State.defenses = 1;
+        Assert.IsNull(s.ClaimRegion(13));
+        float ore = s.State.ore;
+        Assert.IsNotNull(s.Build(46, 32, BuildingType.RepairBay), "구역 경계");
+        Assert.IsNotNull(s.Build(36, 36, BuildingType.LandingPad), "본부 모서리");
+        Assert.IsNotNull(s.Build(43, 35, BuildingType.Generator), "광맥 모서리");
+        Assert.IsNotNull(s.Build(45, 37, BuildingType.Gun), "광맥 우측 상단");
+        Assert.AreEqual(ore, s.State.ore);
+        Assert.IsNull(s.PlaceMiner(45, 37));
+        var m = s.MinerAt(44, 36);
+        Assert.IsTrue(m.onVein);
+        Assert.AreSame(m, s.MinerAt(45, 37));
+        s.DemolishMiner(m);
+        Assert.IsTrue(s.CanPlaceMinerAt(44, 36));
+        Assert.IsNull(s.Build(34, 34, BuildingType.Gun));
+        Assert.IsNotNull(s.Build(32, 32, BuildingType.LandingPad));
+        Assert.IsNotNull(s.PlaceMiner(33, 33));
     }
 
     [Test]
@@ -181,15 +233,39 @@ public class GameSessionTests
         Assert.IsNotNull(s.ClaimRegion(east), "방어 0회");
         s.State.defenses = 1;
         Assert.IsNotNull(s.ClaimRegion(14), "붙어 있지 않음");
-        Assert.IsNotNull(s.Build(24, 16, BuildingType.Gun), "개척 전");
+        Assert.IsNotNull(s.Build(48, 32, BuildingType.Gun), "개척 전");
         Assert.IsNull(s.ClaimRegion(east));
         Assert.AreEqual(840f, s.State.ore, 0.01f);
-        Assert.IsNull(s.Build(24, 16, BuildingType.Gun));
+        Assert.IsNull(s.Build(48, 32, BuildingType.Gun));
         Assert.IsNotNull(s.Build(Gx(3), Gy(3), BuildingType.Gun), "본부 자리");
     }
 
     [Test]
-    public void Enemies_SpawnFromWaveDirections_AndWalkStraightToHq()
+    public void EnemyRoutes_AvoidNewStructuresAndReopenAfterDemolition()
+    {
+        s.State.ore = 500;
+        int n = s.BlocksPerSide;
+        int start = (n - 1) * n + n / 2;
+        bool Passes(int target)
+        {
+            for (int i = start; s.NextBlock(i) != i; i = s.NextBlock(i))
+                if (i == target) return true;
+            return false;
+        }
+        int obstacle = 22 * n + 20;
+        Assert.IsTrue(Passes(obstacle));
+        Assert.IsNull(s.Build(40, 44, BuildingType.Generator));
+        Assert.IsFalse(Passes(obstacle));
+        s.DemolishBuilding(s.BuildingAt(41, 45));
+        Assert.IsTrue(Passes(obstacle));
+        Assert.IsNull(s.PlaceMiner(40, 44));
+        Assert.IsFalse(Passes(obstacle));
+        s.DemolishMiner(s.MinerAt(41, 45));
+        Assert.IsTrue(Passes(obstacle));
+    }
+
+    [Test]
+    public void Enemies_EnterFromOutsideAndApproachHq()
     {
         s.State.vibration = 100f;
         Run(15.2f);
@@ -197,9 +273,9 @@ public class GameSessionTests
         var e = s.State.enemies[0];
         CollectionAssert.Contains(s.State.waveDirs, e.dir);
         float start = s.DistToHq(e);
-        Assert.AreEqual(s.Config.spawnDistance, start, s.Config.spawnSpread + 0.5f);
+        Assert.Greater(start, s.HalfWorld);
         Run(1f);
-        Assert.AreEqual(start - s.Config.enemySpeed, s.DistToHq(e), 0.3f);
+        Assert.AreEqual(start - s.Config.approachSpeed, s.DistToHq(e), 0.3f);
     }
 
     [Test]
@@ -343,7 +419,7 @@ public class GameSessionTests
         s.State.defenses = 1;
         Assert.IsNull(s.ClaimRegion(13));
         Mine(1, 3); Mine(1, 2);
-        Assert.IsNull(s.PlaceMiner(25, 19)); Assert.IsNull(s.PlaceMiner(25, 18));
+        Assert.IsNull(s.PlaceMiner(50, 38)); Assert.IsNull(s.PlaceMiner(50, 36));
         BuildAndFinish(0, 0, BuildingType.Generator);
         Assert.AreEqual(3, s.CrewUsed, "인원 3명이라 채굴기 4대 중 3대만 가동");
         var idle = s.State.miners.Find(m => !m.enabled);
@@ -372,7 +448,7 @@ public class GameSessionTests
     [Test]
     public void Terrain_SeedSweep_DeterministicVariedAndBuildable()
     {
-        const int n = 20, per = 4;
+        const int n = 40, per = 8;
         var maps = new System.Collections.Generic.HashSet<string>();
         for (uint seed = 1; seed <= 200; seed++)
         {
@@ -387,23 +463,104 @@ public class GameSessionTests
                 for (int bx = 0; bx < per; bx++)
                 {
                     int x = r % 5 * per + bx, y = r / 5 * per + by, v = a[y * n + x];
-                    bool center = bx >= 1 && bx <= 2 && by >= 1 && by <= 2;
+                    bool center = bx >= 3 && bx <= 4 && by >= 3 && by <= 4;
                     if (center) Assert.AreEqual(0, v, $"시드 {seed} 칸 {r} 가운데는 평지");
                     if (v > 0) raised++;
-                    if (v == 2)
-                        for (int d = 0; d < Dirs.Count; d++)
-                        {
-                            int nx = x + (int)Dirs.X[d], ny = y + (int)Dirs.Z[d];
-                            if (nx >= 0 && ny >= 0 && nx < n && ny < n) Assert.AreNotEqual(0, a[ny * n + nx], $"시드 {seed} 높은 대지는 평지와 바로 닿지 않음");
-                        }
+                    Assert.That(v, Is.InRange(0, 1));
                 }
                 Assert.LessOrEqual(raised, TerrainGen.MaxRaisedPerRegion, $"시드 {seed} 칸 {r}");
                 raisedAll += raised;
             }
-            Assert.That(raisedAll / 400f, Is.InRange(0.02f, 0.5f), $"시드 {seed} 대지 비율");
+            Assert.That(raisedAll / (float)(n * n), Is.InRange(0.02f, 0.5f), $"시드 {seed} 대지 비율");
         }
         Assert.GreaterOrEqual(maps.Count, 195, "시드마다 다른 지도");
         CollectionAssert.AreEqual(new int[n * n], TerrainGen.Generate(0, n, per), "시드 0은 평지");
+    }
+
+    [Test]
+    public void Terrain_AllPlainsAndWideHillsHaveAContinuousRoute()
+    {
+        int climbs = 0;
+        for (uint seed = 1; seed <= 200; seed++)
+        {
+            var game = new GameSession(new GameConfig { mapSeed = seed });
+            int n = game.BlocksPerSide;
+            var level = game.Terrain;
+            var ramps = game.RampDirs;
+            for (int i = 0; i < level.Length; i++)
+            {
+                if (!game.Reachable(i))
+                {
+                    Assert.AreEqual(1, level[i]);
+                    // 고립된 경관용 언덕은 한두 블록뿐이어야 한다.
+                    int neighbors = 0;
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int j = TerrainGen.Neighbor(i, d, n);
+                        if (j < 0 || level[j] == 0) continue;
+                        Assert.IsFalse(game.Reachable(j));
+                        neighbors++;
+                    }
+                    Assert.LessOrEqual(neighbors, 1);
+                    continue;
+                }
+                int next = game.NextBlock(i);
+                if (next != i)
+                {
+                    bool legal = false;
+                    for (int d = 0; d < 4; d++)
+                        if (TerrainGen.Neighbor(i, d, n) == next)
+                            legal = TerrainGen.CanStep(level, ramps, n, i, d) &&
+                                    TerrainGen.CanStep(level, ramps, n, next, (d + 2) % 4);
+                    Assert.IsTrue(legal);
+                }
+                if (ramps[i] < 0) continue;
+                climbs++;
+                int down = ramps[i], up = (down + 2) % 4;
+                Assert.AreEqual(0, level[TerrainGen.Neighbor(i, down, n)]);
+                Assert.AreEqual(1, level[TerrainGen.Neighbor(i, up, n)]);
+                Assert.IsTrue(TerrainGen.CanStep(level, ramps, n, i, down));
+                Assert.IsTrue(TerrainGen.CanStep(level, ramps, n, i, up));
+                float size = game.Config.cellSize;
+                float x = (i % n * 2 + 1) * size - game.HalfWorld;
+                float z = (i / n * 2 + 1) * size - game.HalfWorld;
+                Assert.AreEqual(size / 2, game.GroundHeight(x, z), 0.001f);
+                Assert.AreEqual(0, game.GroundHeight(x + Dirs.X[down] * size, z + Dirs.Z[down] * size), 0.001f);
+                Assert.AreEqual(size, game.GroundHeight(x + Dirs.X[up] * size, z + Dirs.Z[up] * size), 0.001f);
+            }
+        }
+        Assert.Greater(climbs, 200);
+    }
+
+    [Test]
+    public void Invasion_AllFourEdgesReachHqWithoutClimbingCliffs()
+    {
+        for (uint seed = 1; seed <= 50; seed++)
+        {
+            var game = new GameSession(new GameConfig { mapSeed = seed, hqCannonDps = 0 });
+            game.State.phase = Phase.Combat;
+            float initial = game.State.hp;
+            for (int d = 0; d < 4; d++)
+                foreach (float offset in new[] { -10f, 0f, 10f })
+                {
+                    var p = game.SpawnPoint(d, offset);
+                    Assert.Greater(p.x * Dirs.X[d] + p.z * Dirs.Z[d], game.HalfWorld);
+                    game.State.spawnQueue.Add(new PendingSpawn { dir = d, offset = offset, hp = 10 });
+                }
+            var heights = new System.Collections.Generic.Dictionary<int, float>();
+            for (int tick = 0; tick < 900 && game.State.phase == Phase.Combat; tick++)
+            {
+                game.Tick(0.1f);
+                foreach (var e in game.State.enemies)
+                {
+                    float y = game.GroundHeight(e.x, e.z);
+                    heights.TryGetValue(e.id, out float previous);
+                    if (System.Math.Abs(y - previous) > game.Config.approachSpeed * 0.05f + 0.001f) Assert.Fail($"절벽 통과 {seed}, {e.id}");
+                    heights[e.id] = y;
+                }
+            }
+            Assert.AreEqual(initial - 12 * game.Config.scoutDamage, game.State.hp);
+        }
     }
 
     [Test]
@@ -417,7 +574,8 @@ public class GameSessionTests
             {
                 var veins = a.DepositsIn(r, Deposit.Vein);
                 CollectionAssert.AreEqual(veins, b.DepositsIn(r, Deposit.Vein), $"시드 {seed} 재현");
-                Assert.AreEqual(a.Config.veinsPerRegion, veins.Count, $"시드 {seed} 칸 {r} 광맥 수");
+                int expected = a.LandscapeOf(r) == Landscape.Plain ? 1 : a.LandscapeOf(r) == Landscape.OreBelt ? 5 : 3;
+                Assert.AreEqual(expected, veins.Count, $"시드 {seed} 칸 {r} 광맥 수");
                 Assert.AreEqual(a.State.regions[r].tier >= a.Config.crystalMinTier ? 1 : 0, a.DepositsIn(r, Deposit.Crystal).Count, $"시드 {seed} 칸 {r} 결정맥");
                 foreach (var (gx, gy) in veins)
                 {
@@ -425,6 +583,33 @@ public class GameSessionTests
                     Assert.IsFalse(a.IsReservedCell(gx, gy), "본부 자리 아님");
                 }
             }
+        }
+    }
+
+    [Test]
+    public void Landscapes_FirstChoicesAndRewards()
+    {
+        for (uint seed = 1; seed <= 200; seed++)
+        {
+            var game = new GameSession(new GameConfig { mapSeed = seed });
+            game.State.defenses = 10;
+            game.State.ore = 1000;
+            var seen = new System.Collections.Generic.HashSet<Landscape>();
+            foreach (int region in new[] { 7, 11, 13, 17 })
+            {
+                var kind = game.LandscapeOf(region);
+                Assert.IsTrue(seen.Add(kind));
+                float before = game.State.ore;
+                Assert.IsNull(game.ClaimRegion(region));
+                float after = before - (kind == Landscape.Wreck ? 120 : 160);
+                Assert.AreEqual(after, game.State.ore);
+                Assert.IsNotNull(game.ClaimRegion(region));
+                Assert.AreEqual(after, game.State.ore);
+                var miner = new Miner { region = region, onVein = true, level = 1 };
+                Assert.AreEqual(kind == Landscape.OreBelt ? 7.2f : 6f, game.OreRateOf(miner), 0.001f);
+                Assert.AreEqual(game.Config.tierNoise[1] * (kind == Landscape.Ridge ? 0.75f : 1f), game.NoiseOf(miner));
+            }
+            Assert.IsFalse(seen.Contains(Landscape.Landing));
         }
     }
 

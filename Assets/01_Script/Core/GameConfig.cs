@@ -26,6 +26,9 @@ namespace DeepColony.Core
         public float minerUpgradeOutputMul = 2f;
         public float minerUpgradeNoiseMul = 1.5f;
         public float veinBonus = 1.5f;
+        public float oreBeltBonus = 1.8f;
+        public float ridgeNoiseScale = 0.75f;
+        public float salvageFraction = 0.25f;
 
         public float crystalMinerCost = 100f;
         public int crystalMinerPower = 3;
@@ -65,13 +68,13 @@ namespace DeepColony.Core
         public float gunUpgradeDps = 11f;
 
         public float hqCannonDps = 3f;
-        public float hqCannonRange = 6f;
-        public float gunRange = 7f;
-        public float hqRadius = 2.5f;
+        public float hqCannonRange = 8.5f;
+        public float gunRange = 12f;
+        public float hqRadius = 5f;
 
         // 행성 지도: 큰 칸 regionsPerSide², 칸 하나는 cellsPerRegion² 격자
         public int regionsPerSide = 5;
-        public int cellsPerRegion = 8;
+        public int cellsPerRegion = 16;
         public float cellSize = 2.5f;
         public int startRegion = 12;
 
@@ -99,7 +102,8 @@ namespace DeepColony.Core
         public float waveReward = 30f;
 
         public float enemySpeed = 2f;
-        public float spawnDistance = 28f;
+        public float spawnMargin = 5f;
+        public float approachSpeed = 8f;
         public float spawnSpread = 10f;
         public int scoutDamage = 5;
         public float spawnInterval = 1.5f;

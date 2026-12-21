@@ -69,6 +69,7 @@ namespace DeepColony.Core
         public float hp;
         public float maxHp;
         public float speed;
+        public int targetBlock = -1;
         public int damage;
     }
 

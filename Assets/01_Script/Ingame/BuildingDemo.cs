@@ -10,17 +10,21 @@ namespace DeepColony.Game
     {
         public ArtSet art = new ArtSet();
 
+        [SerializeField] Transform workerDisplay;
+
         GameSession session;
         WorldView view;
         readonly List<(string label, Vector3 pos)> labels = new List<(string, Vector3)>();
 
-        const int Start = 12, Ox = 16, Oy = 16;
+        const int Start = 12, Ox = 32, Oy = 32;
 
         static readonly (BuildingType type, int level, int lx, int ly)[] Layout =
         {
-            (BuildingType.Gun, 1, 0, 6), (BuildingType.Gun, 2, 2, 6), (BuildingType.Generator, 1, 5, 6), (BuildingType.Generator, 2, 7, 6),
-            (BuildingType.Cooler, 1, 0, 1), (BuildingType.Radar, 1, 2, 1), (BuildingType.RepairBay, 1, 5, 1), (BuildingType.Depot, 1, 7, 1),
-            (BuildingType.LandingPad, 1, 0, 3),
+            (BuildingType.Gun, 1, 0, 13), (BuildingType.Gun, 2, 5, 13),
+            (BuildingType.Generator, 1, 9, 13), (BuildingType.Generator, 2, 14, 13),
+            (BuildingType.Cooler, 1, 0, 1), (BuildingType.Radar, 1, 4, 1),
+            (BuildingType.RepairBay, 1, 9, 1), (BuildingType.Depot, 1, 14, 1),
+            (BuildingType.LandingPad, 1, 0, 6),
         };
 
         void OnEnable() => Rebuild();
@@ -44,10 +48,10 @@ namespace DeepColony.Game
             st.defenses = 9;
             session.ClaimRegion(Start + 1);
             foreach (var (type, _, lx, ly) in Layout) session.Build(Ox + lx, Oy + ly, type);
-            // 시드 0 고정 매장물: 광맥 (1,6) (6,6) (6,2), 결정맥 (7,4)
-            session.PlaceMiner(Ox + 6, Oy + 2);
-            session.PlaceMiner(Ox + 7, Oy + 4);
-            session.PlaceMiner(Ox + 9, Oy + 3);
+            // 시드 0 고정 매장물: 광맥 (2,12) (12,12) (12,4), 결정맥 (14,8)
+            session.PlaceMiner(Ox + 12, Oy + 4);
+            session.PlaceMiner(Ox + 14, Oy + 8);
+            session.PlaceMiner(Ox + 19, Oy + 6);
             Advance(2.1f);
             foreach (var (_, level, lx, ly) in Layout)
                 if (level > 1) session.UpgradeBuilding(session.BuildingAt(Ox + lx, Oy + ly));
@@ -61,19 +65,19 @@ namespace DeepColony.Game
             foreach (var (type, level, lx, ly) in Layout)
             {
                 bool leveled = type == BuildingType.Gun || type == BuildingType.Generator;
-                labels.Add(($"{GameHud.NameOf(type)}{(leveled ? $" Lv{level}" : "")}", view.Cell(Ox + lx, Oy + ly)));
+                labels.Add(($"{GameHud.NameOf(type)}{(leveled ? $" Lv{level}" : "")}", view.AreaCenter(Ox + lx, Oy + ly, GameSession.SizeOf(type).w, GameSession.SizeOf(type).h)));
             }
             labels.Add(("본부", view.Hq));
-            labels.Add(("채굴기 (광맥)", view.Cell(Ox + 6, Oy + 2)));
-            labels.Add(("결정 채굴기", view.Cell(Ox + 7, Oy + 4)));
-            labels.Add(("채굴기 · 트럭", view.Cell(Ox + 9, Oy + 3)));
-            labels.Add(("광맥", view.Cell(Ox + 1, Oy + 6)));
+            labels.Add(("채굴기 (광맥)", view.AreaCenter(Ox + 12, Oy + 4, 2, 2)));
+            labels.Add(("결정 채굴기", view.AreaCenter(Ox + 14, Oy + 8, 2, 2)));
+            labels.Add(("채굴기 · 트럭", view.AreaCenter(Ox + 19, Oy + 6, 2, 2)));
+            labels.Add(("광맥", view.AreaCenter(Ox + 2, Oy + 12, 2, 2)));
 
             var cam = Camera.main;
             if (cam != null)
             {
-                var c = view.RegionCenter(Start) + new Vector3(5f, 0f, 0f);
-                cam.transform.position = c + new Vector3(0f, 30f, -20f);
+                var c = view.RegionCenter(Start) + new Vector3(6f, 0f, 0f);
+                cam.transform.position = c + new Vector3(0f, 51f, -34f);
                 cam.transform.LookAt(c);
                 cam.fieldOfView = 45f;
             }
@@ -102,10 +106,13 @@ namespace DeepColony.Game
             var cam = Camera.main;
             if (cam == null || view == null) return;
             var style = new GUIStyle(GUI.skin.box) { fontSize = 13, alignment = TextAnchor.MiddleCenter };
-            foreach (var (label, pos) in labels)
+            foreach (var (label, pos) in labels) DrawLabel(label, pos, label == "본부" ? 13f : label == "착륙장" ? 12.5f : label == "광맥" ? 4.2f : 8.3f);
+            if (workerDisplay != null) DrawLabel("작업 로봇", workerDisplay.position + Vector3.back * 3.4f, 0f);
+
+            void DrawLabel(string label, Vector3 pos, float height)
             {
-                var p = cam.WorldToScreenPoint(pos + Vector3.up * 3.2f);
-                if (p.z < 0f) continue;
+                var p = cam.WorldToScreenPoint(pos + Vector3.up * height);
+                if (p.z < 0f) return;
                 var size = style.CalcSize(new GUIContent(label));
                 GUI.Box(new Rect(p.x - size.x / 2f, Screen.height - p.y - size.y, size.x + 8f, size.y), label, style);
             }
