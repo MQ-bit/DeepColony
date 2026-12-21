@@ -137,6 +137,7 @@ namespace DeepColony.Game
             {
                 var err = Session.EmergencyFire(info.point.x, info.point.z);
                 if (err != null) hud.Toast(err);
+                else View.Explosion(info.point);
                 AimingFire = false;
                 return;
             }

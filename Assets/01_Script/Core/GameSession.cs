@@ -887,8 +887,7 @@ namespace DeepColony.Core
                 var target = TargetOf(b);
                 if (target != null) target.hp -= (b.level > 1 ? Config.gunUpgradeDps : Config.gunDps) * dt;
             }
-            var hq = HqPos;
-            var hqTarget = PickTarget(e => Dist(e.x, e.z, hq.x, hq.z) <= Config.hqCannonRange);
+            var hqTarget = HqTarget();
             if (hqTarget != null) hqTarget.hp -= Config.hqCannonDps * dt;
             s.enemies.RemoveAll(e => e.hp <= 0f);
         }
@@ -899,6 +898,8 @@ namespace DeepColony.Core
             var c = CellCenter(b.gx, b.gy);
             return PickTarget(e => Dist(e.x, e.z, c.x, c.z) <= Config.gunRange);
         }
+
+        public Enemy HqTarget() => PickTarget(e => DistToHq(e) <= Config.hqCannonRange);
 
         public float DistToHq(Enemy e)
         {

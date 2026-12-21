@@ -40,7 +40,6 @@ namespace DeepColony.Game
         readonly Renderer selectMarker;
         readonly LineRenderer rangeRing;
         readonly Dictionary<Building, GameObject> buildingObjs = new Dictionary<Building, GameObject>();
-        readonly Dictionary<Building, LineRenderer> beams = new Dictionary<Building, LineRenderer>();
         readonly Dictionary<Building, Transform> gunHeads = new Dictionary<Building, Transform>();
         readonly Dictionary<Building, Transform> landers = new Dictionary<Building, Transform>();
         readonly Dictionary<Miner, (Vector3 from, Vector3 to, Transform truck, List<GameObject> parts)> minerHaul =
@@ -197,10 +196,12 @@ namespace DeepColony.Game
             var hq = Prim(PrimitiveType.Cube, SurfaceRoot, Hq + Vector3.up, new Vector3(cfg.cellSize * GameSession.HqSize, 2f, cfg.cellSize * GameSession.HqSize), HqColor);
             AddClick(hq, ClickKind.Hq);
             var hqModel = Model(art.hq, SurfaceRoot, Hq, cfg.cellSize * GameSession.HqSize);
+            hqTop = Hq + Vector3.up * 2f;
             if (hqModel != null)
             {
                 hq.GetComponent<Renderer>().enabled = false;
-                Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f);
+                var roof = Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f);
+                hqTop.y = WorldBounds(roof != null ? roof : hqModel).max.y;
             }
             BuildRim();
             BuildDeposits();
@@ -651,7 +652,6 @@ namespace DeepColony.Game
                 {
                     Kill(kv.Value);
                     buildingObjs.Remove(kv.Key);
-                    beams.Remove(kv.Key);
                     gunHeads.Remove(kv.Key);
                     landers.Remove(kv.Key);
                 }
@@ -675,23 +675,11 @@ namespace DeepColony.Game
                     lander.gameObject.SetActive(show);
                     if (show) lander.localPosition = Vector3.up * Mathf.Lerp(0.2f, 14f, eta / 4f);
                 }
-                if (beams.TryGetValue(b, out var beam))
-                {
-                    var target = s.TargetOf(b);
-                    beam.enabled = target != null;
-                    if (target != null)
-                    {
-                        var to = V(target.x, target.z) + Vector3.up * 0.6f;
-                        var flat = to - head.position;
-                        flat.y = 0f;
-                        if (flat.sqrMagnitude > 0.01f) head.rotation = Quaternion.LookRotation(flat);
-                        beam.SetPosition(0, head.position + head.forward * 0.9f);
-                        beam.SetPosition(1, to);
-                    }
-                }
+                if (head != null) AimGun(b, head, s.TargetOf(b));
             });
-            foreach (var b in new List<Building>(beams.Keys))
-                if (!buildingObjs.ContainsKey(b)) { beams.Remove(b); gunHeads.Remove(b); }
+            foreach (var b in new List<Building>(gunHeads.Keys))
+                if (!buildingObjs.ContainsKey(b)) { gunHeads.Remove(b); gunCooldown.Remove(b); }
+            FireHqCannon();
             foreach (var b in new List<Building>(landers.Keys))
                 if (!buildingObjs.ContainsKey(b)) landers.Remove(b);
 
@@ -720,6 +708,7 @@ namespace DeepColony.Game
                 if (dir.sqrMagnitude > 0.01f) truck.rotation = Quaternion.LookRotation(dir);
             }
 
+            BurstDeadEnemies();
             SyncSet(enemyObjs, st.enemies, e =>
             {
                 var go = Prim(PrimitiveType.Capsule, SurfaceRoot, Vector3.zero, new Vector3(0.7f, 0.5f, 0.7f), ScoutColor);
@@ -731,7 +720,9 @@ namespace DeepColony.Game
                 go.transform.position = new Vector3(e.x, y, e.z);
                 float k = Mathf.Lerp(0.45f, 1f, e.hp / e.maxHp);
                 go.transform.localScale = new Vector3(0.7f, 0.5f * k + 0.15f, 0.7f);
+                FlashOnHit(e, go);
             });
+            UpdateFx();
         }
 
         GameObject CreateBuilding(Building b)
@@ -794,26 +785,11 @@ namespace DeepColony.Game
                 var barrel = Prim(PrimitiveType.Cube, head, head.position + new Vector3(0f, 0.3f, 0.6f), new Vector3(0.3f, 0.3f, 1.2f), GunColor);
                 Kill(barrel.GetComponent<Collider>());
                 gunHeads[b] = head;
-                beams[b] = CreateBeam(head);
             }
             return holder;
         }
 
         static string BuildingName(Building b) => $"{b.type}{b.level}";
-
-        static LineRenderer CreateBeam(Transform parent)
-        {
-            // 기본 도형의 URP Lit 재질을 재사용해야 Web 빌드에서 셰이더가 빠지지 않는다
-            var go = new GameObject("Beam");
-            go.transform.SetParent(parent, false);
-            var lr = go.AddComponent<LineRenderer>();
-            lr.sharedMaterial = parent.GetComponentInChildren<MeshRenderer>().sharedMaterial;
-            lr.startWidth = lr.endWidth = 0.12f;
-            SetColor(lr, new Color(1f, 0.9f, 0.3f));
-            lr.positionCount = 2;
-            lr.enabled = false;
-            return lr;
-        }
 
         GameObject CreateMiner(Miner m)
         {
