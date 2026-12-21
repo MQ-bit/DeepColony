@@ -29,5 +29,11 @@ namespace DeepColony.Game
         public GameObject[] rocksSmall = new GameObject[0];
         public GameObject[] rocksLarge = new GameObject[0];
         public GameObject[] rockSpires = new GameObject[0];
+        [Tooltip("높은 쪽이 -Z, 벽면이 +Z인 직선 절벽 조각 (길이 20, 높이 약 14.4)")]
+        public GameObject[] cliffWalls = new GameObject[0];
+        public Material cliffMaterial;
+        public Material rockMaterial;
+        [Tooltip("광맥·결정맥 바위. 회색 계열이어야 광석 색이 잘 입혀진다")]
+        public Material depositMaterial;
     }
 }

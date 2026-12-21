@@ -50,6 +50,7 @@ namespace DeepColony.Game
         readonly Dictionary<Miner, (Vector3 from, Vector3 to, Transform truck, List<GameObject> parts)> minerHaul =
             new Dictionary<Miner, (Vector3, Vector3, Transform, List<GameObject>)>();
         readonly List<(int gx, int gy, GameObject go)> depositObjs = new List<(int, int, GameObject)>();
+        readonly Dictionary<(int, int), int> rampDirs = new Dictionary<(int, int), int>();
         readonly List<(int gx, int gy, GameObject go)> cellRocks = new List<(int, int, GameObject)>();
         readonly List<(int bx, int by, GameObject go)> craters = new List<(int, int, GameObject)>();
         readonly Dictionary<Enemy, GameObject> enemyObjs = new Dictionary<Enemy, GameObject>();
@@ -261,29 +262,81 @@ namespace DeepColony.Game
             for (int by = -RimRings; by < n + RimRings; by++)
             for (int bx = -RimRings; bx < n + RimRings; bx++)
             {
-                int ring = Mathf.Max(Mathf.Max(-bx - 1, bx - n), Mathf.Max(-by - 1, by - n));
-                if (ring < 0) continue;
-                var pos = new Vector3(-half + (bx + 0.5f) * block, 0f, -half + (by + 0.5f) * block);
+                int ring = RingOf(bx, by), level = LevelOfBlock(bx, by);
+                if (ring < 0 || level == 0) continue;
+                var pos = BlockCenter(bx, by);
                 int h = Hash(bx * 7 + 500, by * 13 + 500);
-                float yaw = h % 4 * 90f;
-                GameObject piece;
-                int level;
-                if (ring < 2)
+                float top = level * s.Config.cellSize;
+                var piece = level == 1 ? Terrain(art.terrainLow, pos, top, h % 4 * 90f) : Terrain(art.terrainTall, pos, top - block / 2f, h % 4 * 90f);
+                Recolor(piece, SoilColor(pos) * (ring < 2 ? 1f : OutsideShade));
+                if (h % 3 != 1) PlateauRocks(pos + Vector3.up * top, Mathf.Min(level, 2), h);
+            }
+            CliffWalls();
+        }
+
+        int RingOf(int bx, int by)
+        {
+            int n = s.BlocksPerSide;
+            return Mathf.Max(Mathf.Max(-bx - 1, bx - n), Mathf.Max(-by - 1, by - n));
+        }
+
+        Vector3 BlockCenter(int bx, int by)
+        {
+            float block = s.Config.cellSize * 2f;
+            return new Vector3(-s.HalfWorld + (bx + 0.5f) * block, 0f, -s.HalfWorld + (by + 0.5f) * block);
+        }
+
+        // 맵 안은 지형 생성 결과, 둘레 두 겹은 3단 절벽, 그 바깥은 드문 대지
+        int LevelOfBlock(int bx, int by)
+        {
+            int ring = RingOf(bx, by);
+            if (ring < 0) return s.BlockLevel(bx, by);
+            if (ring >= RimRings) return 0;
+            int h = Hash(bx * 7 + 500, by * 13 + 500);
+            if (ring < 2) return ring == 0 && h % 5 == 0 ? 2 : 3;
+            return h % (ring + 1) == 0 ? 2 + h % 2 : 0;
+        }
+
+        // 높은 블록에서 낮은 이웃으로 드러난 면마다 바위 절벽을 세워 상자 모양 옆면을 가린다. 경사로는 내려가는 쪽만 비우고 옆면은 낮게 두른다
+        void CliffWalls()
+        {
+            if (art.cliffWalls.Length == 0) return;
+            float block = s.Config.cellSize * 2f, step = s.Config.cellSize;
+            int n = s.BlocksPerSide;
+            for (int by = -RimRings; by < n + RimRings; by++)
+            for (int bx = -RimRings; bx < n + RimRings; bx++)
+            {
+                int level = LevelOfBlock(bx, by);
+                if (level == 0) continue;
+                bool ramp = rampDirs.TryGetValue((bx, by), out int rampDir);
+                int ring = RingOf(bx, by);
+                for (int d = 0; d < Dirs.Count; d++)
                 {
-                    level = ring == 0 && h % 5 == 0 ? 1 : 2;
-                    piece = level == 2 ? Terrain(art.terrainTall, pos, block / 2f, yaw) : Terrain(art.terrainLow, pos, block / 2f, yaw);
+                    int nx = bx + (int)Dirs.X[d], ny = by + (int)Dirs.Z[d];
+                    int below = LevelOfBlock(nx, ny);
+                    if (below >= level || (ramp && d == rampDir)) continue;
+                    float rise = ramp && d != (rampDir + 2) % Dirs.Count ? 0.55f : 1f;
+                    int h = Hash(bx * 17 + d * 5 + 900, by * 23 + 900);
+                    var prefab = art.cliffWalls[h % art.cliffWalls.Length];
+                    if (prefab == null) continue;
+                    var go = Object.Instantiate(prefab, SurfaceRoot);
+                    var rot = Quaternion.Euler(0f, d * 90f, 0f);
+                    // 길이는 이웃 벽과 살짝 겹치게, 깊이는 윗면 가장자리 띠만 덮게 줄인다
+                    var scale = new Vector3((block + 0.8f) / 20f, (level - below) * step * rise / CliffPieceHeight, 0.28f);
+                    // 상자 블록의 모서리 깎임보다 바깥에 벽면이 오도록 조금 밀어낸다
+                    var edge = BlockCenter(bx, by) + new Vector3(Dirs.X[d], 0f, Dirs.Z[d]) * (block / 2f + 0.35f);
+                    go.transform.rotation = rot;
+                    go.transform.localScale = scale;
+                    // 조각 윗면 띠는 대지 윗면 아래로 살짝 묻어 들쭉날쭉한 가장자리만 드러나게 한다
+                    go.transform.position = edge + rot * new Vector3(10f * scale.x, 0f, 0f) + Vector3.up * (below * step - 0.06f);
+                    if (art.cliffMaterial != null)
+                        foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = art.cliffMaterial;
+                    Recolor(go, Color.white * ((ring >= 2 ? OutsideShade : 1f) * (0.94f + h % 4 * 0.04f)));
                 }
-                else if (h % (ring + 1) == 0)
-                {
-                    level = h % 2 == 0 ? 2 : 1;
-                    piece = level == 2 ? Terrain(art.terrainTall, pos, block / 2f, yaw) : Terrain(art.terrainLow, pos, block / 2f, yaw);
-                }
-                else continue;
-                float shade = ring < 2 ? 1f : OutsideShade;
-                Recolor(piece, SoilColor(pos) * shade);
-                if (h % 3 != 1) PlateauRocks(pos + Vector3.up * level * s.Config.cellSize, level, h);
             }
         }
+
+        const float CliffPieceHeight = 14.4f;
 
         // 경사 조각은 -X쪽이 높다. 낮은 이웃 방향(북, 동, 남, 서)마다 높은 쪽이 반대로 가게 돌린다
         static readonly float[] HighYaw = { 270f, 0f, 90f, 180f };
@@ -307,6 +360,7 @@ namespace DeepColony.Game
                 {
                     int x = bx + (int)Dirs.X[d], y = by + (int)Dirs.Z[d];
                     if (x < 0 || y < 0 || x >= s.BlocksPerSide || y >= s.BlocksPerSide || s.BlockLevel(x, y) != 0) continue;
+                    rampDirs[(bx, by)] = d;
                     var ramp = Terrain(art.terrainSlope, pos, block / 4f, HighYaw[d]);
                     ramp.transform.localScale = Vector3.Scale(ramp.transform.localScale, new Vector3(1f, 0.5f, 1f));
                     return ramp;
@@ -314,12 +368,13 @@ namespace DeepColony.Game
             return Terrain(art.terrainLow, pos, block / 2f, yaw);
         }
 
-        // 짙은 붉은 흙과 밝은 모래 지대가 얼룩지게 섞고, 블록마다 밝기를 살짝 흔든다
+        // 짙은 산화철 흙과 밝은 먼지 지대가 얼룩지게 섞고, 블록마다 밝기를 살짝 흔든다
         Color SoilColor(Vector3 p)
         {
             float v = TerrainGen.Soil(s.State.mapSeed, p.x * 0.045f, p.z * 0.045f);
             float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((v - 0.3f) / 0.4f));
-            var c = Color.Lerp(new Color(0.9f, 0.84f, 0.8f), new Color(1.04f, 1.02f, 0.98f), t);
+            // 원본 지형 텍스처의 밝은 주황을 녹슨 붉은 갈색으로 눌러 화성 흙빛을 낸다
+            var c = Color.Lerp(new Color(0.8f, 0.72f, 0.74f), new Color(0.92f, 0.86f, 0.86f), t);
             float jitter = 1f + (Hash(Mathf.RoundToInt(p.x * 10f), Mathf.RoundToInt(p.z * 10f)) % 5 - 2) * 0.01f;
             return c * jitter;
         }
@@ -351,6 +406,8 @@ namespace DeepColony.Game
                         : Prim(PrimitiveType.Cube, holder.transform, pos + Vector3.up * size * 0.3f, Vector3.one * size * 0.6f, Color.white);
                     if (go == null) continue;
                     if (go.TryGetComponent<Collider>(out var col)) Kill(col);
+                    if (art.depositMaterial != null)
+                        foreach (var mr in go.GetComponentsInChildren<MeshRenderer>()) mr.sharedMaterial = art.depositMaterial;
                     Recolor(go, crystal ? CrystalTint : OreTint);
                 }
                 depositObjs.Add((gx, gy, holder));
@@ -364,7 +421,13 @@ namespace DeepColony.Game
         {
             if (set == null || set.Length == 0) return null;
             var go = Model(set[h % set.Length], SurfaceRoot, pos, footprint, h % 360);
-            if (go != null) Recolor(go, RockTint);
+            if (go == null) return null;
+            if (art.rockMaterial != null)
+            {
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = art.rockMaterial;
+                Recolor(go, Color.white * (0.9f + h % 5 * 0.05f));
+            }
+            else Recolor(go, RockTint);
             return go;
         }
 
@@ -385,13 +448,20 @@ namespace DeepColony.Game
                 int x = bx + (int)Dirs.X[d], y = by + (int)Dirs.Z[d];
                 nearCliff = x >= 0 && y >= 0 && x < s.BlocksPerSide && y < s.BlocksPerSide && s.BlockLevel(x, y) > 0;
             }
+            // 일부 블록은 잔돌이 흩어진 돌밭으로 만들어 평지를 덜 단조롭게 한다
+            bool field = Hash(bx * 3 + 11, by * 5 + 7) % 6 == 2;
             for (int k = 0; k < 4; k++)
             {
                 int gx = bx * 2 + k % 2, gy = by * 2 + k / 2, h = Hash(gx * 7 + 1, gy * 13 + 5);
-                if (s.IsReservedCell(gx, gy) || s.DepositAt(gx, gy) != Deposit.None || h % (nearCliff ? 3 : 29) != 0) continue;
-                var c = Cell(gx, gy) + new Vector3((h % 5 - 2) * 0.25f, 0f, (h / 5 % 5 - 2) * 0.25f);
-                var go = Rock(art.rocksSmall, c, 0.5f + h % 4 * 0.25f, h);
-                if (go != null) cellRocks.Add((gx, gy, go));
+                if (s.IsReservedCell(gx, gy) || s.DepositAt(gx, gy) != Deposit.None) continue;
+                int count = field ? 1 + h % 3 : h % (nearCliff ? 3 : 29) == 0 ? 1 : 0;
+                for (int j = 0; j < count; j++)
+                {
+                    int hj = Hash(gx * 7 + j * 31 + 1, gy * 13 + j * 17 + 5);
+                    var c = Cell(gx, gy) + new Vector3((hj % 7 - 3) * 0.3f, 0f, (hj / 7 % 7 - 3) * 0.3f);
+                    var go = Rock(art.rocksSmall, c, (field ? 0.35f : 0.5f) + hj % 4 * 0.2f, hj);
+                    if (go != null) cellRocks.Add((gx, gy, go));
+                }
             }
         }
 
