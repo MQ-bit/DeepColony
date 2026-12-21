@@ -1,0 +1,5 @@
+{
+    "name": "DeepColony.Game",
+    "rootNamespace": "DeepColony.Game",
+    "references": ["DeepColony.Core", "Unity.InputSystem"]
+}

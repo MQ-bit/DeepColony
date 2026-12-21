@@ -1,0 +1,462 @@
+using System.Collections.Generic;
+using DeepColony.Core;
+using UnityEngine;
+
+namespace DeepColony.Game
+{
+    // shortcut: IMGUI로 만든 임시 HUD. Web 빌드에서 한글을 보이려면 font에 한글 TTF를 지정해야 한다.
+    public class GameHud : MonoBehaviour
+    {
+        const float RefHeight = 720f;
+        const float ToastSeconds = 3.5f;
+
+        public GameBootstrap Game;
+        public Font font;
+
+        readonly List<Rect> blockers = new List<Rect>();
+        readonly List<(string text, float until)> toasts = new List<(string, float)>();
+        float scale = 1f;
+        float lastHp = -1f;
+        float hurtUntil;
+        GUIStyle label, big, center, bar;
+
+        GameSession S => Game.Session;
+        GameState St => Game.Session.State;
+        GameConfig C => Game.Session.Config;
+
+        public void Toast(string text) => toasts.Add((text, Time.unscaledTime + ToastSeconds));
+
+        public bool IsPointerOver(Vector2 screenPos)
+        {
+            var p = new Vector2(screenPos.x / scale, (Screen.height - screenPos.y) / scale);
+            foreach (var r in blockers) if (r.Contains(p)) return true;
+            return false;
+        }
+
+        void Styles()
+        {
+            if (label != null) return;
+            if (font != null) GUI.skin.font = font;
+            label = new GUIStyle(GUI.skin.label) { fontSize = 15, richText = true };
+            big = new GUIStyle(label) { fontSize = 34, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            center = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
+            bar = new GUIStyle(GUI.skin.box);
+            GUI.skin.button.fontSize = 14;
+            GUI.skin.button.richText = true;
+            GUI.skin.box.fontSize = 14;
+        }
+
+        void OnGUI()
+        {
+            if (Game == null || S == null) return;
+            Styles();
+            if (Event.current.type == EventType.Layout) blockers.Clear();
+            scale = Screen.height / RefHeight;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale;
+            float h = RefHeight;
+
+            if (lastHp >= 0f && St.hp < lastHp) hurtUntil = Time.unscaledTime + 1f;
+            lastHp = St.hp;
+
+            if (Game.ChoosingSite)
+            {
+                DrawPlanetMap(w, h);
+                return;
+            }
+            if (Game.ViewMine < 0) DrawDirMarkers();
+            DrawTopBar(w);
+            DrawTabs(w);
+            DrawSelection(h);
+            DrawCombatPanel(w, h);
+            DrawToasts(w);
+            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택·굴착  ·  우클릭/Esc 취소  ·  WASD 이동, Space 본부  ·  Tab 지상↔광산", center);
+            if (S.Over) DrawEnd(w, h);
+        }
+
+        Rect Block(Rect r)
+        {
+            blockers.Add(r);
+            return r;
+        }
+
+        void DrawTopBar(float w)
+        {
+            GUI.Box(Block(new Rect(0f, 0f, w, 58f)), GUIContent.none);
+            string hpColor = Time.unscaledTime < hurtUntil ? "#ff5040" : "#ffffff";
+            string power = S.PowerUsed >= S.PowerSupply ? $"<color=#ffb040>{S.PowerUsed}/{S.PowerSupply}</color>" : $"{S.PowerUsed}/{S.PowerSupply}";
+            GUI.Label(new Rect(12f, 6f, w, 24f),
+                $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp}</b></color>     " +
+                $"광물 <b>{Mathf.FloorToInt(St.ore)}</b> (+{S.OreIncome:0.#}/초)     " +
+                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}     인원 {S.CrewUsed}/{St.crew} (상한 {S.CrewCap})     방어 {St.defenses}회", label);
+
+            float vib = Mathf.Clamp01(St.vibration / C.alarmThreshold);
+            var barRect = new Rect(12f, 32f, 220f, 18f);
+            GUI.Box(barRect, GUIContent.none, bar);
+            var old = GUI.color;
+            GUI.color = Color.Lerp(new Color(0.4f, 0.9f, 0.4f), new Color(1f, 0.3f, 0.2f), vib);
+            GUI.DrawTexture(new Rect(barRect.x + 2f, barRect.y + 2f, (barRect.width - 4f) * vib, barRect.height - 4f), Texture2D.whiteTexture);
+            GUI.color = old;
+            GUI.Label(new Rect(240f, 30f, w - 240f, 24f), $"진동 {Mathf.FloorToInt(St.vibration)}/{C.alarmThreshold}   {StatusText()}", label);
+        }
+
+        string StatusText()
+        {
+            switch (St.phase)
+            {
+                case Phase.Mining:
+                    string t = float.IsInfinity(S.SecondsToAlarm) ? "경보 대기" : $"경보까지 {Mathf.CeilToInt(S.SecondsToAlarm)}초";
+                    if (S.HasRadar) t += $"   레이더: 다음 침공 {GameSession.DirText(St.nextDirs)}쪽";
+                    if (S.DisasterActive) t += $"   <color=#ff9040>지반 진동! 채굴기 진동 ×{C.disasterNoiseMul}</color>";
+                    else if (S.DisasterWarning) t += $"   <color=#ffd040>지반 진동 {Mathf.CeilToInt(C.disasterDelay - St.sinceMaintenance)}초 전</color>";
+                    return t;
+                case Phase.Alarm:
+                    return $"<color=#ff6040><b>경보 {Mathf.CeilToInt(S.PhaseRemaining)}초</b> — {GameSession.DirText(St.waveDirs)}쪽 {St.waveSize}마리</color>";
+                case Phase.Combat:
+                    return $"<color=#ff6040><b>침공 중</b> — 남은 적 {St.enemies.Count + St.spawnQueue.Count}</color>";
+                case Phase.Maintenance:
+                    return $"<color=#80ff90>정비 {Mathf.CeilToInt(S.PhaseRemaining)}초</color>" + (S.HasRadar ? $"   레이더: 다음 침공 {GameSession.DirText(St.nextDirs)}쪽" : "");
+                case Phase.Final:
+                    return $"<color=#c080ff><b>최종 방어 {Mathf.CeilToInt(S.PhaseRemaining)}초</b></color>";
+                default:
+                    return "";
+            }
+        }
+
+        string RegionName(int region)
+        {
+            var r = St.regions[region];
+            return $"{(char)('A' + r.x)}{C.regionsPerSide - r.y}";
+        }
+
+        void DrawPlanetMap(float w, float h)
+        {
+            GUI.Box(new Rect(0f, 0f, w, h), GUIContent.none);
+            GUI.Box(new Rect(0f, 0f, w, h), GUIContent.none);
+            GUI.Label(new Rect(0f, 40f, w, 50f), "착륙지 선택", big);
+            GUI.Label(new Rect(0f, 92f, w, 24f), "착륙한 칸에서 시작해 붙은 칸을 광물로 개척합니다. 먼 칸일수록 광맥이 풍부하고, 가장 먼 칸에서만 결정이 나옵니다.", center);
+            int n = C.regionsPerSide;
+            float cell = 86f, size = cell * n;
+            float x0 = w / 2f - size / 2f, y0 = 130f;
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                int region = y * n + x;
+                var r = new Rect(x0 + x * cell + 3f, y0 + (n - 1 - y) * cell + 3f, cell - 6f, cell - 6f);
+                bool rec = region == C.startRegion;
+                if (GUI.Button(r, $"{(char)('A' + x)}{n - y}{(rec ? "\n<size=11>추천</size>" : "")}")) Game.Land(region);
+            }
+            GUI.Label(new Rect(0f, y0 + size + 10f, w, 24f), "가장자리에 내리면 넓힐 칸이 한쪽으로 몰립니다.", center);
+        }
+
+        void DrawTabs(float w)
+        {
+            bool surface = Game.ViewMine < 0;
+            if (GUI.Toggle(Block(new Rect(w - 180f, 66f, 64f, 28f)), surface, "지상", GUI.skin.button) && !surface) Game.ShowSurface();
+            string mine = $"광산 {RegionName(Game.LastMine)}";
+            if (GUI.Toggle(Block(new Rect(w - 112f, 66f, 100f, 28f)), !surface, mine, GUI.skin.button) && surface) Game.ShowMine(Game.LastMine);
+            bool threat = St.phase == Phase.Alarm || St.phase == Phase.Combat || St.phase == Phase.Final;
+            if (threat && !surface &&
+                GUI.Button(Block(new Rect(w - 260f, 100f, 248f, 30f)), St.phase == Phase.Final ? "⚠ 최종 방어 — 지상으로" : $"⚠ {GameSession.DirText(St.waveDirs)}쪽 위협 — 지상으로"))
+            {
+                if (St.phase == Phase.Final || St.waveDirs.Length == 0) Game.ShowSurface();
+                else Game.FocusDir(St.waveDirs[0]);
+            }
+        }
+
+        // 화면 밖 방향은 가장자리에 방위 표시를 붙여 알린다
+        void DrawDirMarkers()
+        {
+            var cam = Camera.main;
+            bool threat = St.phase == Phase.Alarm || St.phase == Phase.Combat;
+            float vw = Screen.width / scale, vh = RefHeight;
+            for (int i = 0; i < Dirs.Count; i++)
+            {
+                bool hot = St.phase == Phase.Final || (threat && System.Array.IndexOf(St.waveDirs, i) >= 0);
+                if (!hot) continue;
+                var sp = cam.WorldToScreenPoint(Game.View.SpawnCenter(i) + Vector3.up);
+                var p = new Vector2(sp.x / scale, (Screen.height - sp.y) / scale);
+                bool off = sp.z < 0f || p.x < 40f || p.x > vw - 40f || p.y < 110f || p.y > vh - 60f;
+                p.x = Mathf.Clamp(p.x, 40f, vw - 40f);
+                p.y = Mathf.Clamp(p.y, 110f, vh - 60f);
+                int count = St.enemies.FindAll(e => e.dir == i).Count;
+                string arrow = off ? new[] { "▲", "▶", "▼", "◀" }[i] + " " : "";
+                GUI.Label(new Rect(p.x - 50f, p.y - 12f, 100f, 24f), $"<color=#ff5040><b>{arrow}{Dirs.Names[i]} {count}</b></color>", center);
+            }
+        }
+
+        void DrawSelection(float h)
+        {
+            if (Game.Sel.kind == SelKind.None) return;
+            bool menu = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b) == null;
+            float ph = menu ? 330f : 220f, pw = menu ? 420f : 330f;
+            var r = Block(new Rect(12f, h - ph - 30f, pw, ph));
+            GUI.Box(r, GUIContent.none);
+            GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
+            switch (Game.Sel.kind)
+            {
+                case SelKind.Cell: CellPanel(Game.Sel.a, Game.Sel.b); break;
+                case SelKind.Region: RegionPanel(Game.Sel.a); break;
+                case SelKind.Shaft: ShaftPanel(Game.Sel.a); break;
+                case SelKind.Tile: TilePanel(Game.Sel.a, Game.Sel.b, Game.Sel.c); break;
+                case SelKind.Hq: HqPanel(); break;
+            }
+            GUILayout.EndArea();
+        }
+
+        void Do(string err)
+        {
+            if (err != null) Toast(err);
+        }
+
+        string PowerAfter(int extra)
+        {
+            int left = S.PowerSupply - S.PowerUsed - extra;
+            return left >= 0 ? $"남은 전력 {left}" : $"<color=#ffb040>⚡ 전력 {-left} 부족 — 정지 상태로 설치</color>";
+        }
+
+        static readonly BuildingType[] BuildOrder =
+        {
+            BuildingType.Gun, BuildingType.Generator, BuildingType.Cooler, BuildingType.Radar,
+            BuildingType.RepairBay, BuildingType.Depot, BuildingType.LandingPad,
+        };
+
+        public static string NameOf(BuildingType t)
+        {
+            switch (t)
+            {
+                case BuildingType.Gun: return "기관포";
+                case BuildingType.Generator: return "발전기";
+                case BuildingType.Cooler: return "냉각 탱크";
+                case BuildingType.Radar: return "레이더 탑";
+                case BuildingType.RepairBay: return "수리소";
+                case BuildingType.Depot: return "보급 창고";
+                default: return "착륙장";
+            }
+        }
+
+        string EffectOf(BuildingType t)
+        {
+            switch (t)
+            {
+                case BuildingType.Gun: return $"초당 {C.gunDps} 피해, 사거리 {C.gunRange}";
+                case BuildingType.Generator: return $"전력 +{C.generatorSupply}";
+                case BuildingType.Cooler: return $"채굴 진동 -{C.coolerNoiseCut * 100f:0}% (최대 {C.coolerMax}기)";
+                case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초, 다음 침공 방향 표시";
+                case BuildingType.RepairBay: return $"본부 +{C.repairBayHps} HP/초 (전투 외)";
+                case BuildingType.Depot: return $"광물 +{C.depotIncome}/초";
+                default: return $"인원 상한 +{C.landingPadCrew}, {C.crewInterval}초마다 1명";
+            }
+        }
+
+        void CellPanel(int gx, int gy)
+        {
+            var b = S.BuildingAt(gx, gy);
+            if (b == null && S.LevelAt(gx, gy) > 0)
+            {
+                GUILayout.Label("암반 대지 — 위에는 지을 수 없습니다", label);
+                return;
+            }
+            if (b == null)
+            {
+                GUILayout.Label($"빈 자리 — 칸 {RegionName(S.RegionOfCell(gx, gy))} · 남은 전력 {S.PowerSupply - S.PowerUsed}", label);
+                foreach (var t in BuildOrder)
+                {
+                    int p = S.PowerOf(t);
+                    string power = p > 0 ? $" · ⚡{p}" : "";
+                    GUI.enabled = S.CountOf(t, false) < S.MaxOf(t);
+                    if (GUILayout.Button($"<b>{NameOf(t)}</b> {S.CostOf(t)}{power} — {EffectOf(t)}")) Do(S.Build(gx, gy, t));
+                }
+                GUI.enabled = true;
+                return;
+            }
+            bool running = b.Active || (b.Built && S.IsPassive(b.type));
+            FacilityHeader($"{NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Generator ? $" Lv{b.level}" : "")}", b.Built, b.build, running);
+            switch (b.type)
+            {
+                case BuildingType.Gun:
+                    GUILayout.Label($"초당 {(b.level > 1 ? C.gunUpgradeDps : C.gunDps)} 피해 · 사거리 {C.gunRange} · 전력 {S.PowerOf(b)}", label);
+                    GUI.enabled = b.Built && b.level == 1;
+                    if (GUILayout.Button($"강화  (광물 {C.gunUpgradeCost}, 전력 +{C.gunUpgradePower}, 초당 {C.gunUpgradeDps})")) Do(S.UpgradeBuilding(b));
+                    break;
+                case BuildingType.Generator:
+                    GUILayout.Label($"전력 +{C.generatorSupply * b.level}", label);
+                    GUI.enabled = b.Built && b.level == 1;
+                    if (GUILayout.Button($"강화  (광물 {C.generatorUpgradeCost}, 전력 +{C.generatorSupply} 더)")) Do(S.UpgradeBuilding(b));
+                    break;
+                case BuildingType.LandingPad:
+                    float eta = S.CrewEta;
+                    GUILayout.Label($"인원 {St.crew}/{S.CrewCap} · " + (float.IsInfinity(eta) ? "상한 도달" : $"다음 착륙 {Mathf.CeilToInt(eta)}초"), label);
+                    break;
+                default:
+                    GUILayout.Label(EffectOf(b.type) + (S.PowerOf(b) > 0 ? $" · 전력 {S.PowerOf(b)}" : ""), label);
+                    break;
+            }
+            GUI.enabled = true;
+            if (!S.IsPassive(b.type))
+            {
+                GUI.enabled = b.Built;
+                if (GUILayout.Button(b.enabled ? "정지" : "가동")) Do(S.SetBuildingEnabled(b, !b.enabled));
+                GUI.enabled = true;
+            }
+            if (GUILayout.Button($"철거  (광물 {Mathf.FloorToInt(b.spent / 2f)} 환급)"))
+            {
+                S.DemolishBuilding(b);
+                Game.Sel = default;
+            }
+        }
+
+        void FacilityHeader(string name, bool built, float build, bool running)
+        {
+            string state = !built ? $"<color=#ffd040>건설 중 {build:0.0}초</color>" : running ? "<color=#80ff90>가동</color>" : "<color=#aaaaaa>정지</color>";
+            GUILayout.Label($"<b>{name}</b>  {state}", label);
+        }
+
+        void RegionPanel(int region)
+        {
+            var r = St.regions[region];
+            string rich = r.tier >= 2 ? "결정맥 있음" : $"채굴기 기본 생산 {C.tierRate[r.tier]}/초";
+            GUILayout.Label($"<b>칸 {RegionName(region)}</b> — 등급 {r.tier + 1} · {rich}", label);
+            if (!S.IsClaimable(region))
+            {
+                GUILayout.Label("개척한 칸과 붙어 있어야 개척할 수 있습니다.", label);
+                return;
+            }
+            GUILayout.Label($"조건: 침공 방어 {C.claimDefenses[r.tier]}회 ({St.defenses}회) · 광물 {C.claimCost[r.tier]}", label);
+            GUILayout.Label($"채굴 진동 {C.tierNoise[r.tier]}/초 — 먼 칸일수록 시끄럽습니다", label);
+            if (GUILayout.Button($"개척  (광물 {C.claimCost[r.tier]})"))
+            {
+                var err = S.ClaimRegion(region);
+                Do(err);
+                if (err == null) Game.Sel = new Selection { kind = SelKind.Shaft, a = region };
+            }
+        }
+
+        void ShaftPanel(int region)
+        {
+            var r = St.regions[region];
+            GUILayout.Label($"<b>칸 {RegionName(region)} 광산 입구</b> — 등급 {r.tier + 1}", label);
+            GUILayout.Label($"채굴기 {S.MinerCount(region)}/{C.minersPerDepth}대 · 기본 생산 {C.tierRate[r.tier]}/초 · 진동 {C.tierNoise[r.tier]}/초", label);
+            if (GUILayout.Button("광산으로 내려가기")) Game.ShowMine(region);
+        }
+
+        void TilePanel(int region, int x, int y)
+        {
+            var t = St.regions[region].mine.At(x, y);
+            if (t.kind == TileKind.Elevator)
+            {
+                GUILayout.Label($"<b>칸 {RegionName(region)} 승강기</b>", label);
+                if (GUILayout.Button("지상으로 올라가기 (Tab)")) Game.ShowSurface();
+                return;
+            }
+            var m = S.MinerAt(region, x, y);
+            if (m == null)
+            {
+                if (!t.Minable)
+                {
+                    GUILayout.Label("처음부터 열린 칸입니다. 암석을 직접 뚫은 칸에만 채굴기를 놓을 수 있습니다.", label);
+                    return;
+                }
+                if (t.kind == TileKind.Crystal)
+                {
+                    GUILayout.Label($"<b>결정맥</b> — 결정 1개/{C.crystalInterval}초, 강화 불가", label);
+                    GUILayout.Label(PowerAfter(C.crystalMinerPower), label);
+                    if (GUILayout.Button($"결정 채굴기 설치  (광물 {C.crystalMinerCost}, 전력 {C.crystalMinerPower})")) Do(S.PlaceMiner(region, x, y));
+                }
+                else
+                {
+                    int tier = St.regions[region].tier;
+                    float rate = C.tierRate[tier] * (t.kind == TileKind.Vein ? C.veinBonus : 1f);
+                    GUILayout.Label(t.kind == TileKind.Vein ? $"<b>광맥</b> — 생산 ×{C.veinBonus}" : "<b>뚫린 칸</b>", label);
+                    GUILayout.Label($"광물 +{rate:0.#}/초 · 진동 +{C.tierNoise[tier]}/초 · 광산 {S.MinerCount(region)}/{C.minersPerDepth}대", label);
+                    GUILayout.Label(PowerAfter(C.minerPower), label);
+                    if (GUILayout.Button($"채굴기 설치  (광물 {C.minerCost}, 전력 {C.minerPower})")) Do(S.PlaceMiner(region, x, y));
+                }
+                return;
+            }
+            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}", m.Built, m.build, m.Active);
+            GUILayout.Label(m.crystal
+                ? $"결정 1개/{C.crystalInterval}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
+                : $"광물 +{S.OreRateOf(m):0.#}/초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);
+            if (!m.crystal)
+            {
+                GUI.enabled = m.Built && m.level == 1;
+                if (GUILayout.Button($"강화  (광물 {C.minerUpgradeCost}, 전력 +{C.minerUpgradePower}, 생산 ×2 · 진동 ×1.5)")) Do(S.UpgradeMiner(m));
+            }
+            GUI.enabled = m.Built;
+            if (GUILayout.Button(m.enabled ? "정지 (진동 멈춤)" : "가동")) Do(S.SetMinerEnabled(m, !m.enabled));
+            GUI.enabled = true;
+            if (GUILayout.Button($"철거  (광물 {Mathf.FloorToInt(m.spent / 2f)} 환급)"))
+            {
+                S.DemolishMiner(m);
+                Game.Sel = default;
+            }
+        }
+
+        void HqPanel()
+        {
+            GUILayout.Label($"<b>본부</b>  HP {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp} · 기본포 초당 {C.hqCannonDps} (사거리 {C.hqCannonRange})", label);
+            string cd = St.repairCooldown > 0f ? $" — {Mathf.CeilToInt(St.repairCooldown)}초" : "";
+            if (GUILayout.Button($"수리 +{C.repairHp}  (광물 {C.repairCost}){cd}")) Do(S.Repair());
+            GUI.enabled = S.CanActivateBeacon;
+            if (GUILayout.Button($"구조 신호기 가동  (결정 {St.crystals}/{C.crystalGoal}, {C.finalDuration}초 버티기)")) Do(S.ActivateBeacon());
+            GUI.enabled = true;
+            if (GUILayout.Button("본부 광산으로 내려가기")) Game.ShowMine(St.startRegion);
+        }
+
+        void DrawCombatPanel(float w, float h)
+        {
+            var r = Block(new Rect(w - 232f, h - 136f, 220f, 106f));
+            GUI.Box(r, GUIContent.none);
+            string cd = St.emergencyCooldown > 0f ? $" ({Mathf.CeilToInt(St.emergencyCooldown)}초)" : "";
+            GUI.Label(new Rect(r.x + 8f, r.y + 4f, r.width, 22f), $"긴급 사격 — 반경 {C.emergencyRadius} 안 {C.emergencyDamage} 피해{cd}", label);
+            GUI.enabled = St.emergencyCooldown <= 0f && Game.ViewMine < 0;
+            if (GUI.Button(new Rect(r.x + 8f, r.y + 30f, 204f, 30f), Game.AimingFire ? "목표 지점 클릭…" : "긴급 사격 조준")) Game.AimingFire = !Game.AimingFire;
+            GUI.enabled = true;
+            if (GUI.Button(new Rect(r.x + 8f, r.y + 68f, 204f, 30f), "방어 우선 (포탑 켜기)")) S.DefensePriority();
+        }
+
+        void DrawToasts(float w)
+        {
+            toasts.RemoveAll(t => t.until < Time.unscaledTime);
+            float y = 140f;
+            for (int i = Mathf.Max(0, toasts.Count - 4); i < toasts.Count; i++, y += 28f)
+            {
+                var r = new Rect(w / 2f - 220f, y, 440f, 26f);
+                GUI.Box(r, GUIContent.none);
+                GUI.Label(r, toasts[i].text, center);
+            }
+        }
+
+        void DrawEnd(float w, float h)
+        {
+            var r = Block(new Rect(0f, 0f, w, h));
+            GUI.Box(r, GUIContent.none);
+            GUI.Box(r, GUIContent.none);
+            bool won = St.phase == Phase.Won;
+            GUI.Label(new Rect(0f, h / 2f - 140f, w, 50f), won ? "구조 성공!" : "본부 파괴", big);
+            int sec = Mathf.FloorToInt(St.time);
+            string stats = $"생존 {sec / 60}:{sec % 60:00}   ·   채굴량 {Mathf.FloorToInt(St.totalOreMined)}   ·   방어 {St.defenses}회";
+            GUI.Label(new Rect(0f, h / 2f - 70f, w, 26f), stats, center);
+            if (!won)
+            {
+                GUI.Label(new Rect(0f, h / 2f - 40f, w, 26f), $"마지막 피해: {St.lastDamageCause}", center);
+                GUI.Label(new Rect(0f, h / 2f - 12f, w, 26f), $"다음 판에는: {DefeatTip()}", center);
+            }
+            if (GUI.Button(new Rect(w / 2f - 90f, h / 2f + 40f, 180f, 40f), "새 게임"))
+            {
+                Game.ChooseSite();
+                lastHp = -1f;
+                toasts.Clear();
+            }
+        }
+
+        string DefeatTip()
+        {
+            if (!St.buildings.Exists(b => b.type == BuildingType.Gun)) return "첫 경보가 울리면 그 방향 본부 앞에 기관포를 지으세요";
+            if (St.buildings.Exists(b => b.type == BuildingType.Gun && b.Built && !b.enabled)) return "전력이 모자라면 '방어 우선'으로 포탑을 켜세요";
+            if (St.buildings.FindAll(b => b.type == BuildingType.Gun).Count < 3) return "적은 사방에서 옵니다. 본부 둘레에 기관포를 고르게 두세요";
+            return "정비 시간에 본부를 수리하고 긴급 사격을 아껴 두세요";
+        }
+    }
+}

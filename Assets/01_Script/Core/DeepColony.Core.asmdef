@@ -1,0 +1,6 @@
+{
+    "name": "DeepColony.Core",
+    "rootNamespace": "DeepColony.Core",
+    "references": [],
+    "noEngineReferences": true
+}

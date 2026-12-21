@@ -1,0 +1,126 @@
+using System;
+
+namespace DeepColony.Core
+{
+    // 기획서 첫 플레이테스트 수치. 나중에 Supabase 기획 버전 JSON으로 교체한다.
+    [Serializable]
+    public class GameConfig
+    {
+        public float tick = 0.1f;
+        /// <summary>지상 지형 시드. 0이면 전부 평지.</summary>
+        public uint mapSeed;
+
+        public int hqMaxHp = 100;
+        public float startOre = 60f;
+        public int startPower = 6;
+        public float hqIncome = 1f;
+
+        public int rockHits = 3;
+        public int veinHits = 4;
+        public float rockOre = 6f;
+        public float veinOre = 12f;
+        public float digNoise = 1f;
+
+        public int minersPerDepth = 2;
+        public float minerCost = 30f;
+        public int minerPower = 2;
+        public float minerUpgradeCost = 60f;
+        public int minerUpgradePower = 1;
+        public float minerUpgradeOutputMul = 2f;
+        public float minerUpgradeNoiseMul = 1.5f;
+        public float veinBonus = 1.5f;
+
+        public float crystalMinerCost = 100f;
+        public int crystalMinerPower = 3;
+        public float crystalInterval = 5f;
+
+        public float generatorCost = 80f;
+        public int generatorSupply = 6;
+        public float generatorUpgradeCost = 90f;
+
+        public float coolerCost = 60f;
+        public int coolerPower = 1;
+        public float coolerNoiseCut = 0.15f;
+        public int coolerMax = 3;
+
+        public float radarCost = 70f;
+        public int radarPower = 1;
+        public float radarAlarmBonus = 5f;
+        public int radarMax = 2;
+
+        public float repairBayCost = 90f;
+        public int repairBayPower = 2;
+        public float repairBayHps = 0.5f;
+
+        public float depotCost = 100f;
+        public float depotIncome = 1f;
+
+        public float landingPadCost = 120f;
+        public int landingPadCrew = 4;
+        public float crewInterval = 40f;
+        public int startCrew = 3;
+
+        public float gunCost = 45f;
+        public int gunPower = 2;
+        public float gunDps = 6f;
+        public float gunUpgradeCost = 75f;
+        public int gunUpgradePower = 1;
+        public float gunUpgradeDps = 11f;
+
+        public float hqCannonDps = 3f;
+        public float hqCannonRange = 6f;
+        public float gunRange = 7f;
+        public float hqRadius = 2.5f;
+
+        // 행성 지도: 큰 칸 regionsPerSide², 칸 하나는 cellsPerRegion² 격자
+        public int regionsPerSide = 5;
+        public int cellsPerRegion = 8;
+        public float cellSize = 2.5f;
+        public int startRegion = 12;
+
+        public float repairCost = 35f;
+        public float repairHp = 15f;
+        public float repairCooldown = 15f;
+        public float emergencyDamage = 12f;
+        public float emergencyCooldown = 20f;
+        public float emergencyRadius = 4f;
+
+        public float buildTime = 2f;
+
+        // 인덱스 = 칸 등급(시작 칸에서 떨어진 거리, 마지막 값에서 멈춤)
+        public float[] tierRate = { 2f, 4f, 8f };
+        public float[] tierNoise = { 1f, 1.5f, 2f };
+        public float[] claimCost = { 0f, 160f, 400f };
+        public int[] claimDefenses = { 0, 1, 3 };
+
+        public float alarmThreshold = 100f;
+        public float envAlarmTime = 120f;
+        public float alarmDuration = 15f;
+        public float maintenanceDuration = 15f;
+        public int maxExtraScouts = 3;
+        public float extraScoutMinActive = 5f;
+        public float waveReward = 30f;
+
+        public float enemySpeed = 2f;
+        public float spawnDistance = 28f;
+        public float spawnSpread = 10f;
+        public int scoutDamage = 5;
+        public float spawnInterval = 1.5f;
+        // 인덱스 = 일반 침공 차수 - 1, 마지막 값은 이후 차수에 반복 적용
+        public float[] waveHp = { 12f, 16f, 20f, 24f };
+        public int[] waveCount = { 5, 8, 8, 10 };
+
+        public int crystalGoal = 30;
+        public float finalDuration = 45f;
+        public float[] finalGroupTimes = { 0f, 15f, 30f };
+        public int finalGroupCount = 7;
+        public float finalHp = 24f;
+        public float finalSpawnInterval = 1f;
+
+        public int disasterFromDefense = 2;
+        public float disasterDelay = 25f;
+        public float disasterDuration = 20f;
+        public float disasterWarn = 10f;
+        public float disasterNoiseMul = 2f;
+    }
+}
