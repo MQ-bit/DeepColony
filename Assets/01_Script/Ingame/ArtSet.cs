@@ -16,6 +16,8 @@ namespace DeepColony.Game
         [Tooltip("강화한 태양광 패널")]
         public GameObject generatorUp;
         public GameObject battery;
+        [Tooltip("MechType 순서: Kestrel, Bastion, Cinder")]
+        public GameObject[] mechs = new GameObject[0];
         public GameObject cooler;
         public GameObject radar;
         public GameObject repairBay;

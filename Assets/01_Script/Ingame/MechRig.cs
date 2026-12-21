@@ -15,6 +15,9 @@ namespace DeepColony.Game
         float cycle, elapsed;
         public Motion Current { get; private set; }
         public bool Acting => Current != Motion.Idle;
+        /// <summary>게임에서 실제로 걸은 거리. walking이면 데모 왕복 대신 이 값으로 다리와 궤도를 움직인다.</summary>
+        public bool walking;
+        public float odometer;
 
         void Awake()
         {
@@ -81,9 +84,9 @@ namespace DeepColony.Game
         void Pose()
         {
             float t = elapsed;
-            bool moving = Current == Motion.Move;
-            float travel = moving ? Travel(t) / transform.localScale.x : 0;
-            float speed = moving ? Mathf.Sin(2 * Mathf.PI * t / Duration(Motion.Move)) : 0;
+            bool moving = walking || Current == Motion.Move;
+            float travel = walking ? odometer / transform.localScale.x : moving ? Travel(t) / transform.localScale.x : 0;
+            float speed = walking ? 1f : moving ? Mathf.Sin(2 * Mathf.PI * t / Duration(Motion.Move)) : 0;
             float step = travel * Mathf.PI / 0.42f;
             float sway = Mathf.Sin(step) * Mathf.Abs(speed);
             float idle = Mathf.Sin(cycle * 1.85f);

@@ -17,11 +17,24 @@ namespace DeepColony.Core
             return (c.x + (size.w - 1) * Config.cellSize * 0.5f, c.z + (size.h - 1) * Config.cellSize * 0.5f);
         }
 
-        // 시설 남쪽 바로 앞에서 나온다
-        (float x, float z) RallyOf(Building b)
+        // 남·북·서·동 순으로 비어 있고 같은 높이인 바로 옆 칸에서 나온다. 여러 기가 겹치지 않게 id로 벽을 따라 벌려 세운다
+        (float x, float z) RallyOf(Building b, int id)
         {
-            var c = BuildingCenter(b);
-            return (c.x, c.z - (SizeOf(b.type).h + 1) * Config.cellSize * 0.5f);
+            var size = SizeOf(b.type);
+            int n = BlocksPerSide, level = Terrain[b.gy / 2 * n + b.gx / 2];
+            int mx = b.gx + size.w / 2, my = b.gy + size.h / 2;
+            var sides = new[] { (mx, b.gy - 1), (mx, b.gy + size.h), (b.gx - 1, my), (b.gx + size.w, my) };
+            int side = 0;
+            for (int i = 0; i < sides.Length; i++)
+            {
+                var (gx, gy) = sides[i];
+                if (!InGrid(gx, gy) || IsReservedCell(gx, gy) || BuildingAt(gx, gy) != null || MinerAt(gx, gy) != null || Terrain[gy / 2 * n + gx / 2] != level) continue;
+                side = i;
+                break;
+            }
+            var c = CellCenter(sides[side].Item1, sides[side].Item2);
+            float offset = (id % 3 - 1) * Config.cellSize * 0.9f;
+            return side < 2 ? (c.x + offset, c.z) : (c.x, c.z + offset);
         }
 
         public string QueueMech(Building b, MechType t)
@@ -59,9 +72,10 @@ namespace DeepColony.Core
                 if (b.produce < Config.mechBuildTime[(int)t] - 1e-3f) continue;
                 b.produce = 0f;
                 b.queue.RemoveAt(0);
-                var at = RallyOf(b);
+                int id = State.nextId++;
+                var at = RallyOf(b, id);
                 float hp = Config.mechHp[(int)t];
-                var m = new Mech { id = State.nextId++, type = t, x = at.x, z = at.z, hp = hp, maxHp = hp };
+                var m = new Mech { id = id, type = t, x = at.x, z = at.z, hp = hp, maxHp = hp };
                 State.mechs.Add(m);
                 m.enabled = PowerUsed <= PowerSupply;
                 m.starved = !m.enabled;

@@ -1,0 +1,162 @@
+using System.Collections.Generic;
+using DeepColony.Core;
+using UnityEngine;
+
+namespace DeepColony.Game
+{
+    public partial class WorldView
+    {
+        // 메카의 위치·피해는 GameSession이 정하고, 여기서는 MechRig 동작과 사격 효과만 맞춘다
+        sealed class MechView
+        {
+            public GameObject go;
+            public MechRig rig;
+            public Transform ring;
+            public Vector3 last;
+            public float lastHp, hitCooldown, fireCooldown;
+            public int side;
+        }
+
+        static readonly float[] MechFootprint = { 1.7f, 2.4f, 2.0f };
+        static readonly Color FlameColor = new Color(1f, 0.6f, 0.2f);
+
+        /// <summary>선택한 메카. GameBootstrap이 바꾸고 여기서는 표시만 한다.</summary>
+        public readonly HashSet<Mech> MechSelection = new HashSet<Mech>();
+        readonly Dictionary<Mech, MechView> mechViews = new Dictionary<Mech, MechView>();
+        readonly List<(GameObject go, float until)> wrecks = new List<(GameObject, float)>();
+
+        public Vector3 MechPos(Mech m) => new Vector3(m.x, TopAt(V(m.x, m.z)), m.z);
+
+        public Mech MechById(int id)
+        {
+            foreach (var m in s.State.mechs) if (m.id == id) return m;
+            return null;
+        }
+
+        public void MoveMarker(Vector3 point)
+        {
+            if (Application.isPlaying) Spawn(FxKind.Flash, point + Vector3.up * 0.15f, 0.3f, 1.3f, Selected);
+        }
+
+        MechView CreateMech(Mech m)
+        {
+            var v = new MechView { lastHp = m.hp, last = MechPos(m) };
+            var prefab = (int)m.type < art.mechs.Length ? art.mechs[(int)m.type] : null;
+            if (prefab != null)
+            {
+                v.go = Object.Instantiate(prefab, SurfaceRoot);
+                v.go.transform.SetPositionAndRotation(v.last, Quaternion.Euler(0f, 180f, 0f));
+                var size = WorldBounds(v.go).size;
+                v.go.transform.localScale *= MechFootprint[(int)m.type] / Mathf.Max(0.1f, Mathf.Max(size.x, size.z));
+                v.rig = v.go.GetComponent<MechRig>();
+            }
+            else v.go = Prim(PrimitiveType.Capsule, SurfaceRoot, v.last + Vector3.up, new Vector3(1.2f, 1f, 1.2f), GunColor);
+            v.go.name = $"{m.type}#{m.id}";
+            foreach (var c in v.go.GetComponentsInChildren<Collider>()) Kill(c);
+            var bounds = WorldBounds(v.go);
+            var box = v.go.AddComponent<BoxCollider>();
+            box.center = v.go.transform.InverseTransformPoint(bounds.center);
+            box.size = v.go.transform.InverseTransformVector(bounds.size);
+            var click = v.go.AddComponent<Clickable>();
+            click.kind = ClickKind.Mech;
+            click.id = m.id;
+            var ring = Prim(PrimitiveType.Cylinder, SurfaceRoot, v.last, new Vector3(MechFootprint[(int)m.type] * 1.1f, 0.02f, MechFootprint[(int)m.type] * 1.1f), Selected);
+            ring.name = "MechRing";
+            Kill(ring.GetComponent<Collider>());
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            v.ring = ring.transform;
+            return v;
+        }
+
+        void SyncMechs()
+        {
+            var st = s.State;
+            foreach (var kv in new List<KeyValuePair<Mech, MechView>>(mechViews))
+            {
+                if (st.mechs.Contains(kv.Key)) continue;
+                mechViews.Remove(kv.Key);
+                MechSelection.Remove(kv.Key);
+                Kill(kv.Value.ring.gameObject);
+                foreach (var c in kv.Value.go.GetComponentsInChildren<Collider>()) Kill(c);
+                if (kv.Value.rig != null && Application.isPlaying)
+                {
+                    kv.Value.rig.walking = false;
+                    kv.Value.rig.Play(MechRig.Motion.Death);
+                    Spawn(FxKind.Flash, kv.Value.go.transform.position + Vector3.up, 0.25f, 2.4f, ShellColor);
+                    Sparks(kv.Value.go.transform.position + Vector3.up, 12, 8f, ShellColor);
+                    wrecks.Add((kv.Value.go, Time.time + 3f));
+                }
+                else Kill(kv.Value.go);
+            }
+            for (int i = wrecks.Count - 1; i >= 0; i--)
+                if (Time.time >= wrecks[i].until)
+                {
+                    Kill(wrecks[i].go);
+                    wrecks.RemoveAt(i);
+                }
+
+            float dt = Time.deltaTime;
+            foreach (var m in st.mechs)
+            {
+                if (!mechViews.TryGetValue(m, out var v)) mechViews[m] = v = CreateMech(m);
+                var pos = MechPos(m);
+                var step = pos - v.last;
+                step.y = 0f;
+                bool walking = step.sqrMagnitude > 1e-6f;
+                v.last = pos;
+                var t = v.go.transform;
+                t.position = pos;
+                var target = s.TargetOf(m);
+                var face = walking ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
+                if (face.sqrMagnitude > 1e-4f)
+                    t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 360f * dt);
+                v.ring.position = pos + Vector3.up * 0.06f;
+                v.ring.gameObject.SetActive(MechSelection.Contains(m));
+                v.hitCooldown -= dt;
+                v.fireCooldown -= dt;
+                if (v.rig != null)
+                {
+                    v.rig.walking = walking;
+                    if (walking) v.rig.odometer += step.magnitude;
+                    if (target != null && v.rig.Current == MechRig.Motion.Idle) v.rig.Play(MechRig.Motion.Attack);
+                    else if (target == null && m.hp < v.lastHp - 0.01f && v.hitCooldown <= 0f && v.rig.Current == MechRig.Motion.Idle)
+                    {
+                        v.rig.Play(MechRig.Motion.Hit);
+                        v.hitCooldown = 1.2f;
+                    }
+                }
+                v.lastHp = m.hp;
+                if (target != null && v.fireCooldown <= 0f && Application.isPlaying) FireMech(m, v, target);
+            }
+        }
+
+        void FireMech(Mech m, MechView v, Enemy target)
+        {
+            var to = EnemyPos(target);
+            var t = v.go.transform;
+            switch (m.type)
+            {
+                case MechType.Kestrel:
+                    // 양팔 기관포를 번갈아 쏜다
+                    v.fireCooldown = 0.18f;
+                    var arm = v.rig != null ? (v.side++ % 2 == 0 ? v.rig.port : v.rig.starboard) : t;
+                    var muzzle = arm.position + t.forward * 0.7f;
+                    Shoot(FxKind.Tracer, muzzle, to, TracerSpeed, target, TracerColor, 1f);
+                    Spawn(FxKind.Flash, muzzle, 0.05f, 0.4f, FlashColor);
+                    break;
+                case MechType.Bastion:
+                    v.fireCooldown = 0.4f;
+                    var gun = (v.rig != null ? v.rig.turret.position : t.position + Vector3.up) + t.forward * 0.9f;
+                    Shoot(FxKind.Tracer, gun, to, TracerSpeed, target, TracerColor, 1f);
+                    Spawn(FxKind.Flash, gun, 0.06f, 0.55f, FlashColor);
+                    break;
+                default:
+                    // 화염은 MechRig가 그리고, 맞는 자리에 불티만 뿌린다
+                    v.fireCooldown = 0.12f;
+                    Sparks(to, 2, 4f, FlameColor);
+                    if (enemyObjs.ContainsKey(target)) enemyFlash[target] = 0.04f;
+                    break;
+            }
+        }
+    }
+}

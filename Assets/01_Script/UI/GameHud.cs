@@ -65,7 +65,7 @@ namespace DeepColony.Game
             DrawSelection(h);
             DrawCombatPanel(w, h);
             DrawToasts(w);
-            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부", center);
+            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  메카 선택 후 우클릭 이동  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부", center);
             if (S.Over) DrawEnd(w, h);
         }
 
@@ -161,7 +161,8 @@ namespace DeepColony.Game
         {
             if (Game.Sel.kind == SelKind.None) return;
             bool menu = Game.Sel.kind == SelKind.Cell && S.CanBuildAt(Game.Sel.a, Game.Sel.b);
-            float ph = menu ? 330f : 220f, pw = menu ? 490f : 370f;
+            bool bay = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b)?.type == BuildingType.RepairBay;
+            float ph = menu ? 330f : bay ? 300f : 220f, pw = menu || bay ? 490f : 370f;
             var r = Block(new Rect(12f, h - ph - 30f, pw, ph));
             GUI.Box(r, GUIContent.none);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
@@ -170,6 +171,7 @@ namespace DeepColony.Game
                 case SelKind.Cell: CellPanel(Game.Sel.a, Game.Sel.b); break;
                 case SelKind.Region: RegionPanel(Game.Sel.a); break;
                 case SelKind.Hq: HqPanel(); break;
+                case SelKind.Mech: MechPanel(); break;
             }
             GUILayout.EndArea();
         }
@@ -200,7 +202,7 @@ namespace DeepColony.Game
                 case BuildingType.Battery: return "전력 저장소";
                 case BuildingType.Cooler: return "냉각 탱크";
                 case BuildingType.Radar: return "레이더 탑";
-                case BuildingType.RepairBay: return "수리소";
+                case BuildingType.RepairBay: return "정비소";
                 case BuildingType.Depot: return "보급 창고";
                 default: return "착륙장";
             }
@@ -275,6 +277,10 @@ namespace DeepColony.Game
                     break;
                 case BuildingType.Battery:
                     GUILayout.Label($"저장 {Mathf.FloorToInt(St.stored)}/{S.BatteryCapacity:0} (저장소 전체) · 부족할 때 +{C.batteryOutput}", label);
+                    break;
+                case BuildingType.RepairBay:
+                    GUILayout.Label(EffectOf(b.type) + $" · 근처 메카 +{C.mechRepairHps} HP/초 · 전력 {S.PowerOf(b)}", label);
+                    ProductionPanel(b);
                     break;
                 case BuildingType.LandingPad:
                     float eta = S.CrewEta;
@@ -377,6 +383,48 @@ namespace DeepColony.Game
             {
                 S.DemolishMiner(m);
                 Game.Sel = default;
+            }
+        }
+
+        static readonly string[] MechInfo = { "원거리 기관포", "근접 방패, 적을 막음", "범위 화염" };
+
+        void ProductionPanel(Building b)
+        {
+            foreach (MechType t in System.Enum.GetValues(typeof(MechType)))
+            {
+                int i = (int)t;
+                GUI.enabled = b.Built && b.queue.Count < C.mechQueueMax;
+                if (GUILayout.Button($"<b>{t}</b>  광물 {C.mechOre[i]} · 로봇 {C.mechCrew[i]} · ⚡{C.mechPower[i]} — {MechInfo[i]}")) Do(S.QueueMech(b, t));
+            }
+            GUI.enabled = true;
+            if (b.queue.Count == 0) return;
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < b.queue.Count; i++)
+            {
+                var t = b.queue[i];
+                string progress = i == 0 ? $" {Mathf.FloorToInt(100f * b.produce / C.mechBuildTime[(int)t])}%" : "";
+                if (GUILayout.Button($"{t}{progress} ✕", GUILayout.Width(140f))) S.CancelMech(b, i);
+            }
+            GUILayout.EndHorizontal();
+            if (!b.Active) GUILayout.Label("<color=#ffb040>정비소가 멈춰 생산도 멈췄습니다</color>", label);
+        }
+
+        void MechPanel()
+        {
+            var sel = Game.View.MechSelection;
+            if (sel.Count == 0) { Game.Sel = default; return; }
+            GUILayout.Label($"<b>메카 {sel.Count}기</b>  — 우클릭 이동 · Shift+클릭 추가", label);
+            int shown = 0;
+            foreach (var m in sel)
+            {
+                if (shown++ == 5)
+                {
+                    GUILayout.Label($"외 {sel.Count - 5}기", label);
+                    break;
+                }
+                int i = (int)m.type;
+                string state = m.Active ? (m.moving ? "이동 중" : S.TargetOf(m) != null ? "<color=#ff9060>교전</color>" : "대기") : "<color=#ffb040>전력 부족 정지</color>";
+                GUILayout.Label($"{m.type}  HP {Mathf.CeilToInt(m.hp)}/{m.maxHp:0} · 사거리 {C.mechRange[i]} · ⚡{C.mechPower[i]} · {state}", label);
             }
         }
 

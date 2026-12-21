@@ -727,6 +727,7 @@ namespace DeepColony.Game
                 go.transform.localScale = new Vector3(0.7f, 0.5f * k + 0.15f, 0.7f);
                 FlashOnHit(e, go);
             });
+            SyncMechs();
             UpdateFx();
         }
 

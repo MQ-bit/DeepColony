@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace DeepColony.Game
 {
     // Cell: a,b = 격자 좌표 / Region: a = 칸 번호
-    public enum SelKind { None, Cell, Region, Hq }
+    public enum SelKind { None, Cell, Region, Hq, Mech }
 
     public struct Selection
     {
@@ -109,11 +109,10 @@ namespace DeepColony.Game
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
-            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (mouse != null && mouse.rightButton.wasPressedThisFrame))
-            {
-                Sel = default;
-                AimingFire = false;
-            }
+            // 메카를 골라 둔 채 우클릭하면 취소 대신 이동 명령이다
+            bool order = mouse != null && mouse.rightButton.wasPressedThisFrame && !AimingFire && View.MechSelection.Count > 0;
+            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (mouse != null && mouse.rightButton.wasPressedThisFrame && !order))
+                ClearSelection();
             HandlePan(kb, mouse);
             hover = null;
             if (mouse == null || Session.Over) return;
@@ -130,8 +129,13 @@ namespace DeepColony.Game
                 Session.State.regions[Session.RegionOfCell(hx, hy)].claimed && !Session.IsReservedCell(hx, hy))
                 hover = new Vector2Int(hx, hy);
 
+            if (order)
+            {
+                if (hit && !hud.IsPointerOver(pos)) OrderMove(info.point);
+                return;
+            }
             if (!mouse.leftButton.wasPressedThisFrame) return;
-            if (click == null) { Sel = default; return; }
+            if (click == null) { ClearSelection(); return; }
 
             if (AimingFire)
             {
@@ -142,6 +146,12 @@ namespace DeepColony.Game
                 return;
             }
 
+            if (click.kind == ClickKind.Mech)
+            {
+                ClickMech(click.id, kb != null && kb.shiftKey.isPressed);
+                return;
+            }
+            View.MechSelection.Clear();
             switch (click.kind)
             {
                 case ClickKind.Hq:
@@ -151,6 +161,35 @@ namespace DeepColony.Game
                     ClickGround(info.point);
                     break;
             }
+        }
+
+        void ClearSelection()
+        {
+            Sel = default;
+            AimingFire = false;
+            View.MechSelection.Clear();
+        }
+
+        void ClickMech(int id, bool add)
+        {
+            var m = View.MechById(id);
+            if (m == null) return;
+            if (!add) View.MechSelection.Clear();
+            if (add && View.MechSelection.Contains(m)) View.MechSelection.Remove(m);
+            else View.MechSelection.Add(m);
+            Sel = View.MechSelection.Count > 0 ? new Selection { kind = SelKind.Mech } : default;
+        }
+
+        // 여러 기를 보내면 목적지 둘레에 나눠 세워 한 점에 겹치지 않게 한다
+        void OrderMove(Vector3 point)
+        {
+            int i = 0, n = View.MechSelection.Count;
+            foreach (var m in View.MechSelection)
+            {
+                float a = i++ * Mathf.PI * 2f / n, r = n > 1 ? 1.6f : 0f;
+                Session.OrderMove(m, point.x + Mathf.Cos(a) * r, point.z + Mathf.Sin(a) * r);
+            }
+            View.MoveMarker(point);
         }
 
         void ClickGround(Vector3 point)

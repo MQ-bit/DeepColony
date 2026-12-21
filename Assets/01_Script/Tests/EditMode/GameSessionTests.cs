@@ -562,7 +562,10 @@ public class GameSessionTests
         Assert.AreEqual(1, s.State.mechs.Count);
         var m = s.State.mechs[0];
         Assert.AreEqual(MechType.Kestrel, m.type);
-        Assert.Less(m.z, s.BuildingCenter(bay).z, "시설 남쪽 앞에서 나온다");
+        int mx = (int)((m.x + s.HalfWorld) / s.Config.cellSize), my = (int)((m.z + s.HalfWorld) / s.Config.cellSize);
+        Assert.IsTrue(s.BuildingAt(mx, my) == null && !s.IsReservedCell(mx, my), "시설·본부 밖 빈 칸에서 나온다");
+        var c = s.BuildingCenter(bay);
+        Assert.Less(GameSession.Dist(m.x, m.z, c.x, c.z), 6f, "정비소 바로 옆");
         Assert.Contains("Kestrel 출격", s.Notices);
         Assert.AreEqual(2 + 1, s.PowerUsed, "정비소 2 + Kestrel 1");
     }
