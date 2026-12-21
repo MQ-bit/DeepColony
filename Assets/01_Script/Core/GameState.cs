@@ -8,7 +8,7 @@ namespace DeepColony.Core
     /// <summary>지상 칸의 매장물. 광맥은 채굴기 생산 증가, 결정맥에는 결정 채굴기만 선다.</summary>
     public enum Deposit { None, Vein, Crystal }
 
-    public enum BuildingType { Gun, Generator, Cooler, Radar, RepairBay, Depot, LandingPad }
+    public enum BuildingType { Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery }
 
     // 0=북 1=동 2=남 3=서. 월드 +z가 북쪽.
     public static class Dirs
@@ -40,6 +40,8 @@ namespace DeepColony.Core
         public float spent;
         public float crystalProgress;
         public float alarmActive;
+        /// <summary>전력·인원 부족으로 꺼졌다. 여유가 생기면 저절로 다시 켜진다.</summary>
+        public bool starved;
 
         public bool Built => build <= 1e-3f;
         public bool Active => Built && enabled;
@@ -55,6 +57,8 @@ namespace DeepColony.Core
         public bool enabled;
         public float build;
         public float spent;
+        /// <summary>전력 부족으로 꺼졌다. 여유가 생기면 저절로 다시 켜진다.</summary>
+        public bool starved;
 
         public bool Built => build <= 1e-3f;
         public bool Active => Built && enabled;
@@ -108,6 +112,9 @@ namespace DeepColony.Core
         public int[] nextDirs = new int[0];
         public int crew;
         public float crewProgress;
+        /// <summary>칸마다 남은 지표 암석 광물. 0이면 돌이 없다.</summary>
+        public float[] rocks = new float[0];
+        public float stored;
         public int waveSize;
 
         public float repairCooldown;

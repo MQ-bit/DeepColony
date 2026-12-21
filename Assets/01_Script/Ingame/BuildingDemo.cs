@@ -21,7 +21,7 @@ namespace DeepColony.Game
         static readonly (BuildingType type, int level, int lx, int ly)[] Layout =
         {
             (BuildingType.Gun, 1, 0, 13), (BuildingType.Gun, 2, 5, 13),
-            (BuildingType.Generator, 1, 9, 13), (BuildingType.Generator, 2, 14, 13),
+            (BuildingType.Solar, 1, 9, 13), (BuildingType.Solar, 2, 14, 13),
             (BuildingType.Cooler, 1, 0, 1), (BuildingType.Radar, 1, 4, 1),
             (BuildingType.RepairBay, 1, 9, 1), (BuildingType.Depot, 1, 14, 1),
             (BuildingType.LandingPad, 1, 0, 6),
@@ -64,7 +64,7 @@ namespace DeepColony.Game
             labels.Clear();
             foreach (var (type, level, lx, ly) in Layout)
             {
-                bool leveled = type == BuildingType.Gun || type == BuildingType.Generator;
+                bool leveled = type == BuildingType.Gun || type == BuildingType.Solar;
                 labels.Add(($"{GameHud.NameOf(type)}{(leveled ? $" Lv{level}" : "")}", view.AreaCenter(Ox + lx, Oy + ly, GameSession.SizeOf(type).w, GameSession.SizeOf(type).h)));
             }
             labels.Add(("본부", view.Hq));

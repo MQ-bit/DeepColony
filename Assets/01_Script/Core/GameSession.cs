@@ -27,6 +27,7 @@ namespace DeepColony.Core
             deposits = new Deposit[GridSide * GridSide];
             BuildRoutes();
             PlaceDeposits();
+            PlaceRocks();
             State.regions[config.startRegion].claimed = true;
             State.crew = config.startCrew;
             if (config.mapSeed != 0) State.rng = unchecked(config.mapSeed * 2654435761u);
@@ -246,6 +247,66 @@ namespace DeepColony.Core
             return true;
         }
 
+        // 매장물이 없는 평지 칸에 구역마다 같은 수를 시드로 뿌린다. 지형처럼 시드에서 다시 만든다
+        int[] rockOrder = new int[0];
+
+        void PlaceRocks()
+        {
+            State.rocks = new float[GridSide * GridSide];
+            int c = Config.cellsPerRegion;
+            var placed = new List<int>();
+            for (int r = 0; r < State.regions.Count; r++)
+            {
+                int ox = r % Config.regionsPerSide * c, oy = r / Config.regionsPerSide * c;
+                var free = new List<int>();
+                for (int ly = 0; ly < c; ly++)
+                for (int lx = 0; lx < c; lx++)
+                {
+                    int gx = ox + lx, gy = oy + ly;
+                    if (LevelAt(gx, gy) == 0 && !IsReservedCell(gx, gy) && DepositAt(gx, gy) == Deposit.None)
+                        free.Add(gy * GridSide + gx);
+                }
+                uint h = (Config.mapSeed + 1u) * 2246822519u ^ (uint)(r + 1) * 3266489917u;
+                if (h == 0) h = 1;
+                for (int k = 0; k < Config.rocksPerRegion && free.Count > 0; k++)
+                {
+                    h ^= h << 13; h ^= h >> 17; h ^= h << 5;
+                    int pick = (int)(h % (uint)free.Count);
+                    State.rocks[free[pick]] = Config.rockOre;
+                    placed.Add(free[pick]);
+                    free.RemoveAt(pick);
+                }
+            }
+            var hq = HqPos;
+            float DistOf(int i)
+            {
+                var p = CellCenter(i % GridSide, i / GridSide);
+                return Dist(p.x, p.z, hq.x, hq.z);
+            }
+            placed.Sort((a, b) => DistOf(a) != DistOf(b) ? DistOf(a).CompareTo(DistOf(b)) : a.CompareTo(b));
+            rockOrder = placed.ToArray();
+        }
+
+        public float RockAt(int gx, int gy) => InGrid(gx, gy) ? State.rocks[gy * GridSide + gx] : 0f;
+
+        /// <summary>지금 캐는 돌의 칸 번호(gy * GridSide + gx). 개척한 칸에 남은 돌이 없으면 -1.</summary>
+        public int HarvestCell
+        {
+            get
+            {
+                foreach (int i in rockOrder)
+                    if (State.rocks[i] > 0f && State.regions[RegionOfCell(i % GridSide, i / GridSide)].claimed) return i;
+                return -1;
+            }
+        }
+
+        void ClearRocks(int gx, int gy, int w, int h)
+        {
+            for (int y = gy; y < gy + h; y++)
+            for (int x = gx; x < gx + w; x++)
+                if (InGrid(x, y)) State.rocks[y * GridSide + x] = 0f;
+        }
+
         public bool CanBuildAt(int gx, int gy, BuildingType type = BuildingType.Gun)
         {
             var size = SizeOf(type);
@@ -276,16 +337,39 @@ namespace DeepColony.Core
 
         // ───── 조회 ─────
 
-        public int PowerSupply
+        public float CycleLength => Config.dayLength + Config.nightLength;
+        public bool IsNight => State.time % CycleLength >= Config.dayLength - 1e-4f;
+
+        /// <summary>다음 낮밤 전환까지 남은 초.</summary>
+        public float SecondsToSwitch
+        {
+            get
+            {
+                float t = State.time % CycleLength;
+                return IsNight ? CycleLength - t : Config.dayLength - t;
+            }
+        }
+
+        public int SolarOf(Building b) => b.type == BuildingType.Solar && b.Built
+            ? (IsNight ? Config.solarNight : Config.solarDay) * b.level : 0;
+
+        /// <summary>본부 기본 전력과 태양광. 저장소 방전은 뺀다.</summary>
+        public int GeneratedPower
         {
             get
             {
                 int s = Config.startPower;
-                foreach (var b in State.buildings)
-                    if (b.type == BuildingType.Generator && b.Built) s += Config.generatorSupply * b.level;
+                foreach (var b in State.buildings) s += SolarOf(b);
                 return s;
             }
         }
+
+        public float BatteryCapacity => Config.batteryCapacity * CountOf(BuildingType.Battery, true);
+
+        /// <summary>저장소에 전력이 남아 있으면 부족분을 이만큼까지 메운다.</summary>
+        public int BatteryOutput => State.stored > 1e-3f ? Config.batteryOutput * CountOf(BuildingType.Battery, true) : 0;
+
+        public int PowerSupply => GeneratedPower + BatteryOutput;
 
         public int PowerUsed
         {
@@ -322,7 +406,8 @@ namespace DeepColony.Core
             switch (t)
             {
                 case BuildingType.Gun: return Config.gunCost;
-                case BuildingType.Generator: return Config.generatorCost;
+                case BuildingType.Solar: return Config.solarCost;
+                case BuildingType.Battery: return Config.batteryCost;
                 case BuildingType.Cooler: return Config.coolerCost;
                 case BuildingType.Radar: return Config.radarCost;
                 case BuildingType.RepairBay: return Config.repairBayCost;
@@ -356,6 +441,11 @@ namespace DeepColony.Core
             }
         }
 
+        /// <summary>채굴기에 묶이지 않아 돌을 캐는 작업 로봇 수.</summary>
+        public int IdleCrew => Math.Max(0, State.crew - CrewUsed);
+
+        public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate : 0f;
+
         public float CrewEta =>
             CountOf(BuildingType.LandingPad, true) == 0 || State.crew >= CrewCap ? float.PositiveInfinity : Config.crewInterval - State.crewProgress;
 
@@ -377,13 +467,13 @@ namespace DeepColony.Core
         {
             get
             {
-                float r = BaseIncome;
+                float r = BaseIncome + RockIncome;
                 foreach (var m in State.miners) if (m.Active) r += OreRateOf(m);
                 return r;
             }
         }
 
-        public float BaseIncome => Config.hqIncome + Config.depotIncome * CountOf(BuildingType.Depot, true);
+        public float BaseIncome => Config.depotIncome * CountOf(BuildingType.Depot, true);
 
         public float NoiseOf(Miner m)
         {
@@ -484,6 +574,7 @@ namespace DeepColony.Core
                 id = State.nextId++, region = region, gx = gx, gy = gy, crystal = crystal,
                 onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost,
             });
+            ClearRocks(gx, gy, MinerSize, MinerSize);
             // 환경 경보 시계는 첫 채굴기를 놓을 때부터 돈다
             BuildRoutes();
             State.envClockStarted = true;
@@ -502,6 +593,8 @@ namespace DeepColony.Core
             {
                 id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.buildTime, spent = cost,
             });
+            var size = SizeOf(type);
+            ClearRocks(gx, gy, size.w, size.h);
             BuildRoutes();
             return null;
         }
@@ -517,6 +610,7 @@ namespace DeepColony.Core
             m.spent += Config.minerUpgradeCost;
             m.level = 2;
             m.enabled = false;
+            m.starved = false;
             m.build = Config.buildTime;
             return null;
         }
@@ -524,15 +618,16 @@ namespace DeepColony.Core
         public string UpgradeBuilding(Building b)
         {
             if (Over) return "게임이 끝났습니다";
-            if (b.type != BuildingType.Gun && b.type != BuildingType.Generator) return "강화할 수 없는 시설입니다";
+            if (b.type != BuildingType.Gun && b.type != BuildingType.Solar) return "강화할 수 없는 시설입니다";
             if (b.level > 1) return "이미 강화했습니다";
             if (!b.Built) return "건설 중입니다";
-            float cost = b.type == BuildingType.Gun ? Config.gunUpgradeCost : Config.generatorUpgradeCost;
+            float cost = b.type == BuildingType.Gun ? Config.gunUpgradeCost : Config.solarUpgradeCost;
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
             State.ore -= cost;
             b.spent += cost;
             b.level = 2;
             b.enabled = false;
+            b.starved = false;
             b.build = Config.buildTime;
             return null;
         }
@@ -547,6 +642,7 @@ namespace DeepColony.Core
                 if (CrewUsed >= State.crew) return "인원 부족 — 착륙장을 지으세요";
             }
             m.enabled = on;
+            m.starved = false;
             return null;
         }
 
@@ -560,6 +656,7 @@ namespace DeepColony.Core
                 if (lack > 0) return $"전력 {lack} 부족";
             }
             b.enabled = on;
+            b.starved = false;
             return null;
         }
 
@@ -664,7 +761,12 @@ namespace DeepColony.Core
         {
             if (Over) return;
             var s = State;
+            bool wasNight = IsNight;
+            float warnAt = Config.dayLength - Config.nightWarn;
+            bool beforeWarn = s.time % CycleLength < warnAt;
             s.time += dt;
+            if (IsNight != wasNight) Notices.Add(IsNight ? "밤이 되었습니다 — 태양광 출력 감소" : "해가 떴습니다 — 태양광 출력 회복");
+            else if (!IsNight && beforeWarn && s.time % CycleLength >= warnAt) Notices.Add($"{Config.nightWarn:0}초 뒤 밤이 됩니다");
             s.repairCooldown = Math.Max(0f, s.repairCooldown - dt);
             s.emergencyCooldown = Math.Max(0f, s.emergencyCooldown - dt);
 
@@ -683,16 +785,21 @@ namespace DeepColony.Core
             {
                 if (m.Built) continue;
                 m.build -= dt;
-                if (m.Built) m.enabled = PowerUsed + PowerOf(m) <= PowerSupply && CrewUsed < State.crew;
+                if (!m.Built) continue;
+                m.enabled = PowerUsed + PowerOf(m) <= PowerSupply && CrewUsed < State.crew;
+                m.starved = !m.enabled;
             }
             foreach (var b in State.buildings)
             {
                 if (b.Built) continue;
                 b.build -= dt;
-                if (b.Built) b.enabled = IsPassive(b.type) || PowerUsed + PowerOf(b) <= PowerSupply;
+                if (!b.Built) continue;
+                b.enabled = IsPassive(b.type) || PowerUsed + PowerOf(b) <= PowerSupply;
+                b.starved = !b.enabled;
             }
         }
 
+        // 모자라면 끄고, 여유가 생기면 부족해서 꺼졌던 것을 시설·채굴기 순서로 다시 켠다
         void EnforcePower()
         {
             while (CrewUsed > State.crew)
@@ -700,16 +807,32 @@ namespace DeepColony.Core
                 Miner last = null;
                 foreach (var m in State.miners) if (m.Active) last = m;
                 last.enabled = false;
+                last.starved = true;
             }
             while (PowerUsed > PowerSupply)
             {
                 var m = LowestTierActiveMiner();
-                if (m != null) { m.enabled = false; continue; }
+                if (m != null) { m.enabled = false; m.starved = true; continue; }
                 Building last = null;
                 foreach (var b in State.buildings) if (b.Active && PowerOf(b) > 0) last = b;
                 if (last == null) break;
                 last.enabled = false;
+                last.starved = true;
             }
+            // 바닥난 저장소가 조금 차자마자 다시 켜면 켜졌다 꺼졌다를 되풀이하므로 4분의 1은 찰 때까지 기다린다
+            int supply = GeneratedPower + (State.stored >= 0.25f * BatteryCapacity ? BatteryOutput : 0);
+            foreach (var b in State.buildings)
+                if (b.starved && b.Built && !b.enabled && PowerUsed + PowerOf(b) <= supply)
+                {
+                    b.enabled = true;
+                    b.starved = false;
+                }
+            foreach (var m in State.miners)
+                if (m.starved && m.Built && !m.enabled && PowerUsed + PowerOf(m) <= supply && CrewUsed < State.crew)
+                {
+                    m.enabled = true;
+                    m.starved = false;
+                }
         }
 
         Miner LowestTierActiveMiner()
@@ -748,6 +871,19 @@ namespace DeepColony.Core
         {
             var s = State;
             s.ore += BaseIncome * dt;
+            float dig = RockIncome * dt;
+            while (dig > 1e-6f)
+            {
+                int i = HarvestCell;
+                if (i < 0) break;
+                float take = Math.Min(dig, s.rocks[i]);
+                s.rocks[i] = s.rocks[i] - take < 1e-4f ? 0f : s.rocks[i] - take;
+                s.ore += take;
+                s.totalOreMined += take;
+                dig -= take;
+            }
+            // 남는 발전량은 저장소에 모으고 모자라는 만큼 꺼내 쓴다
+            s.stored = Math.Max(0f, Math.Min(BatteryCapacity, s.stored + (GeneratedPower - PowerUsed) * dt));
             if ((s.phase == Phase.Mining || s.phase == Phase.Maintenance) && s.hp < Config.hqMaxHp)
                 s.hp = Math.Min(Config.hqMaxHp, s.hp + Config.repairBayHps * CountOf(BuildingType.RepairBay, true) * dt);
             if (float.IsInfinity(CrewEta)) s.crewProgress = 0f;

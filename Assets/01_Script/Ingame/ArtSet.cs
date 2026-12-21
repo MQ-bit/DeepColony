@@ -11,8 +11,11 @@ namespace DeepColony.Game
         public GameObject hqRoof;
         public GameObject gunBase;
         public GameObject gunBaseUp;
+        [Tooltip("태양광 패널")]
         public GameObject generator;
+        [Tooltip("강화한 태양광 패널")]
         public GameObject generatorUp;
+        public GameObject battery;
         public GameObject cooler;
         public GameObject radar;
         public GameObject repairBay;

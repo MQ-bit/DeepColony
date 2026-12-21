@@ -80,10 +80,13 @@ namespace DeepColony.Game
             GUI.Box(Block(new Rect(0f, 0f, w, 58f)), GUIContent.none);
             string hpColor = Time.unscaledTime < hurtUntil ? "#ff5040" : "#ffffff";
             string power = S.PowerUsed >= S.PowerSupply ? $"<color=#ffb040>{S.PowerUsed}/{S.PowerSupply}</color>" : $"{S.PowerUsed}/{S.PowerSupply}";
+            string stored = S.BatteryCapacity > 0f ? $" (저장 {Mathf.FloorToInt(St.stored)}/{S.BatteryCapacity:0})" : "";
+            int left = Mathf.CeilToInt(S.SecondsToSwitch);
+            string day = S.IsNight ? $"<color=#8fb4ff>밤</color> {left / 60}:{left % 60:00}" : $"<color=#ffd76a>낮</color> {left / 60}:{left % 60:00}";
             GUI.Label(new Rect(12f, 6f, w, 24f),
                 $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp}</b></color>     " +
                 $"광물 <b>{Mathf.FloorToInt(St.ore)}</b> (+{S.OreIncome:0.#}/초)     " +
-                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}     인원 {S.CrewUsed}/{St.crew} (상한 {S.CrewCap})     방어 {St.defenses}회", label);
+                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}{stored}     {day}     인원 {S.CrewUsed}/{St.crew} (돌 캐는 로봇 {S.IdleCrew}, 상한 {S.CrewCap})     방어 {St.defenses}회", label);
 
             float vib = Mathf.Clamp01(St.vibration / C.alarmThreshold);
             var barRect = new Rect(12f, 32f, 220f, 18f);
@@ -184,7 +187,7 @@ namespace DeepColony.Game
 
         static readonly BuildingType[] BuildOrder =
         {
-            BuildingType.Gun, BuildingType.Generator, BuildingType.Cooler, BuildingType.Radar,
+            BuildingType.Gun, BuildingType.Solar, BuildingType.Battery, BuildingType.Cooler, BuildingType.Radar,
             BuildingType.RepairBay, BuildingType.Depot, BuildingType.LandingPad,
         };
 
@@ -193,7 +196,8 @@ namespace DeepColony.Game
             switch (t)
             {
                 case BuildingType.Gun: return "기관포";
-                case BuildingType.Generator: return "발전기";
+                case BuildingType.Solar: return "태양광 패널";
+                case BuildingType.Battery: return "전력 저장소";
                 case BuildingType.Cooler: return "냉각 탱크";
                 case BuildingType.Radar: return "레이더 탑";
                 case BuildingType.RepairBay: return "수리소";
@@ -207,7 +211,8 @@ namespace DeepColony.Game
             switch (t)
             {
                 case BuildingType.Gun: return $"초당 {C.gunDps} 피해, 사거리 {C.gunRange}";
-                case BuildingType.Generator: return $"전력 +{C.generatorSupply}";
+                case BuildingType.Solar: return $"전력 낮 +{C.solarDay} · 밤 +{C.solarNight}";
+                case BuildingType.Battery: return $"남는 전력 {C.batteryCapacity:0} 저장, 부족할 때 +{C.batteryOutput}";
                 case BuildingType.Cooler: return $"채굴 진동 -{C.coolerNoiseCut * 100f:0}% (최대 {C.coolerMax}기)";
                 case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초, 다음 침공 방향 표시";
                 case BuildingType.RepairBay: return $"본부 +{C.repairBayHps} HP/초 (전투 외)";
@@ -255,7 +260,7 @@ namespace DeepColony.Game
                 return;
             }
             bool running = b.Active || (b.Built && S.IsPassive(b.type));
-            FacilityHeader($"{NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Generator ? $" Lv{b.level}" : "")}", b.Built, b.build, running);
+            FacilityHeader($"{NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Solar ? $" Lv{b.level}" : "")}", b.Built, b.build, running);
             switch (b.type)
             {
                 case BuildingType.Gun:
@@ -263,10 +268,13 @@ namespace DeepColony.Game
                     GUI.enabled = b.Built && b.level == 1;
                     if (GUILayout.Button($"강화  (광물 {C.gunUpgradeCost}, 전력 +{C.gunUpgradePower}, 초당 {C.gunUpgradeDps})")) Do(S.UpgradeBuilding(b));
                     break;
-                case BuildingType.Generator:
-                    GUILayout.Label($"전력 +{C.generatorSupply * b.level}", label);
+                case BuildingType.Solar:
+                    GUILayout.Label($"지금 전력 +{S.SolarOf(b)} (낮 +{C.solarDay * b.level} · 밤 +{C.solarNight * b.level})", label);
                     GUI.enabled = b.Built && b.level == 1;
-                    if (GUILayout.Button($"강화  (광물 {C.generatorUpgradeCost}, 전력 +{C.generatorSupply} 더)")) Do(S.UpgradeBuilding(b));
+                    if (GUILayout.Button($"강화  (광물 {C.solarUpgradeCost}, 출력 2배)")) Do(S.UpgradeBuilding(b));
+                    break;
+                case BuildingType.Battery:
+                    GUILayout.Label($"저장 {Mathf.FloorToInt(St.stored)}/{S.BatteryCapacity:0} (저장소 전체) · 부족할 때 +{C.batteryOutput}", label);
                     break;
                 case BuildingType.LandingPad:
                     float eta = S.CrewEta;

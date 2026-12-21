@@ -75,6 +75,7 @@ namespace DeepColony.Game
             regionGrids = new GameObject[n];
             regionDecor = new List<GameObject>[n];
             BuildSurface();
+            BuildHarvestRocks();
             if (parent.GetComponent<GameBootstrap>() != null) CreateWorker();
 
             hoverMarker = Flat(SurfaceRoot, "Hover", 0.06f, HoverOk);
@@ -87,6 +88,7 @@ namespace DeepColony.Game
 
         public void Destroy()
         {
+            RestoreDaylight();
             Kill(root.gameObject);
             if (cliffMesh != null) Kill(cliffMesh);
             if (strata != null) Kill(strata);
@@ -266,12 +268,13 @@ namespace DeepColony.Game
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = HazeColor;
+            var haze = Color.Lerp(HazeColor * NightTint * 0.4f, HazeColor, Daylight);
+            RenderSettings.fogColor = haze;
             // 화면 위쪽 끝이 카메라에서 거리의 약 1.35배라, 그 너머부터 짙어지게 비율로 둔다
             RenderSettings.fogStartDistance = distance * 1.05f;
             RenderSettings.fogEndDistance = distance * 2.4f;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = HazeColor;
+            cam.backgroundColor = haze;
         }
 
         float GroundSize => (s.HalfWorld + s.Config.cellSize * 2 * (RimRings + 2)) * 2;
@@ -571,6 +574,8 @@ namespace DeepColony.Game
         {
             var st = s.State;
             UpdateWorker();
+            SyncHarvestRocks();
+            ApplyDaylight();
             foreach (var (gx, gy, go) in cellRocks) go.SetActive(!Occupied(gx, gy));
             foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.MinerAt(gx, gy) == null);
             foreach (var impact in impacts)
@@ -659,7 +664,7 @@ namespace DeepColony.Game
             {
                 float k = b.Built ? 1f : Mathf.Lerp(1f, 0.3f, b.build / s.Config.buildTime);
                 go.transform.localScale = Vector3.one * k;
-                bool running = b.Active || (b.Built && b.type == BuildingType.Generator);
+                bool running = b.Active || (b.Built && s.IsPassive(b.type));
                 if (gunHeads.TryGetValue(b, out var head))
                 {
                     Tint(go, running ? Color.white : OffColor);
@@ -738,7 +743,8 @@ namespace DeepColony.Game
                 GameObject main;
                 switch (b.type)
                 {
-                    case BuildingType.Generator: main = Model(b.level > 1 ? art.generatorUp : art.generator, holder.transform, basePos, cell * 0.95f, 45f); break;
+                    case BuildingType.Solar: main = Model(b.level > 1 ? art.generatorUp : art.generator, holder.transform, basePos, cell * 0.95f, 45f); break;
+                    case BuildingType.Battery: main = Model(art.battery, holder.transform, basePos, cell * 0.85f); break;
                     case BuildingType.Cooler: main = Model(art.cooler, holder.transform, basePos, cell * 0.9f); break;
                     case BuildingType.Radar: main = Model(art.radar, holder.transform, basePos, cell * 0.7f); break;
                     case BuildingType.RepairBay: main = Model(art.repairBay, holder.transform, basePos, cell * 0.95f); break;

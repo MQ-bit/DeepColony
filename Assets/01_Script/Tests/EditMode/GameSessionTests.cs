@@ -24,14 +24,14 @@ public class GameSessionTests
     string Mine(int lx, int ly) => s.PlaceMiner(Gx(lx), Gy(ly));
 
     [Test]
-    public void FirstThirtySeconds_HqIncomeThenMinerOutput()
+    public void FirstThirtySeconds_RockMiningThenMinerOutput()
     {
-        Run(5f);
-        Assert.AreEqual(65f, s.State.ore, 0.01f);
+        Run(5f); // 작업 로봇 3기가 돌을 캔다
+        Assert.AreEqual(60f + 5f * 3f * 0.6f, s.State.ore, 0.01f);
         Assert.IsNull(Mine(1, 3));
-        Assert.AreEqual(35f, s.State.ore, 0.01f);
-        Run(25f); // 건설 2초 동안은 본부 수입만, 완료 틱부터 생산
-        Assert.AreEqual(35f + 25f + 23f * 2f, s.State.ore, 0.3f);
+        Assert.AreEqual(39f, s.State.ore, 0.01f);
+        Run(25f); // 건설 2초 동안은 3기가 캐고, 완료 틱부터 1기가 채굴기로 간다
+        Assert.AreEqual(39f + 2f * 1.8f + 23f * (1.2f + 2f), s.State.ore, 0.4f);
     }
 
     [Test]
@@ -86,7 +86,7 @@ public class GameSessionTests
         float ore = s.State.ore;
         Assert.IsNotNull(s.Build(46, 32, BuildingType.RepairBay), "구역 경계");
         Assert.IsNotNull(s.Build(36, 36, BuildingType.LandingPad), "본부 모서리");
-        Assert.IsNotNull(s.Build(43, 35, BuildingType.Generator), "광맥 모서리");
+        Assert.IsNotNull(s.Build(43, 35, BuildingType.Solar), "광맥 모서리");
         Assert.IsNotNull(s.Build(45, 37, BuildingType.Gun), "광맥 우측 상단");
         Assert.AreEqual(ore, s.State.ore);
         Assert.IsNull(s.PlaceMiner(45, 37));
@@ -117,7 +117,7 @@ public class GameSessionTests
         var (gx, gy) = s.DepositsIn(Start, Deposit.Vein)[0];
         s.PlaceMiner(gx, gy);
         Run(2f);
-        Assert.AreEqual(1f + 3f, s.OreIncome, 0.001f);
+        Assert.AreEqual(3f, s.OreIncome - s.RockIncome, 0.001f);
     }
 
     [Test]
@@ -162,7 +162,7 @@ public class GameSessionTests
         var last = s.BuildingAt(Gx(3), Gy(0));
         Assert.IsFalse(last.enabled);
         Assert.AreEqual("전력 2 부족", s.SetBuildingEnabled(last, true));
-        s.Build(Gx(0), Gy(1), BuildingType.Generator);
+        s.Build(Gx(0), Gy(1), BuildingType.Solar);
         Run(2.1f);
         Assert.IsNull(s.SetBuildingEnabled(last, true));
         s.DemolishBuilding(s.BuildingAt(Gx(0), Gy(1)));
@@ -254,7 +254,7 @@ public class GameSessionTests
         }
         int obstacle = 22 * n + 20;
         Assert.IsTrue(Passes(obstacle));
-        Assert.IsNull(s.Build(40, 44, BuildingType.Generator));
+        Assert.IsNull(s.Build(40, 44, BuildingType.Solar));
         Assert.IsFalse(Passes(obstacle));
         s.DemolishBuilding(s.BuildingAt(41, 45));
         Assert.IsTrue(Passes(obstacle));
@@ -408,7 +408,7 @@ public class GameSessionTests
     {
         s.State.ore = 1000f;
         BuildAndFinish(0, 0, BuildingType.Depot);
-        Assert.AreEqual(2f, s.OreIncome, 0.001f);
+        Assert.AreEqual(1f, s.BaseIncome, 0.001f);
         Assert.IsNotNull(s.SetBuildingEnabled(s.BuildingAt(Gx(0), Gy(0)), false), "끌 수 없음");
     }
 
@@ -420,7 +420,7 @@ public class GameSessionTests
         Assert.IsNull(s.ClaimRegion(13));
         Mine(1, 3); Mine(1, 2);
         Assert.IsNull(s.PlaceMiner(50, 38)); Assert.IsNull(s.PlaceMiner(50, 36));
-        BuildAndFinish(0, 0, BuildingType.Generator);
+        BuildAndFinish(0, 0, BuildingType.Solar);
         Assert.AreEqual(3, s.CrewUsed, "인원 3명이라 채굴기 4대 중 3대만 가동");
         var idle = s.State.miners.Find(m => !m.enabled);
         Assert.AreEqual("인원 부족 — 착륙장을 지으세요", s.SetMinerEnabled(idle, true));
@@ -432,15 +432,92 @@ public class GameSessionTests
     }
 
     [Test]
-    public void Generator_UpgradeAddsSupply()
+    public void Solar_UpgradeDoublesOutput()
     {
         s.State.ore = 1000f;
-        BuildAndFinish(0, 0, BuildingType.Generator);
-        Assert.AreEqual(12, s.PowerSupply);
+        BuildAndFinish(0, 0, BuildingType.Solar);
+        Assert.AreEqual(10, s.PowerSupply);
         Assert.IsNull(s.UpgradeBuilding(s.BuildingAt(Gx(0), Gy(0))));
         Assert.AreEqual(6, s.PowerSupply, "강화 공사 중에는 공급 없음");
         Run(2.1f);
-        Assert.AreEqual(18, s.PowerSupply);
+        Assert.AreEqual(14, s.PowerSupply);
+    }
+
+    [Test]
+    public void Solar_DropsAtNight_WithWarningAndNotices()
+    {
+        s.State.ore = 1000f;
+        BuildAndFinish(0, 0, BuildingType.Solar);
+        Assert.IsFalse(s.IsNight);
+        Run(s.Config.dayLength - s.Config.nightWarn - s.State.time + 0.5f);
+        Assert.Contains("10초 뒤 밤이 됩니다", s.Notices);
+        Run(s.Config.nightWarn);
+        Assert.IsTrue(s.IsNight);
+        Assert.AreEqual(6 + s.Config.solarNight, s.PowerSupply);
+        Assert.Contains("밤이 되었습니다 — 태양광 출력 감소", s.Notices);
+        Run(s.Config.nightLength);
+        Assert.IsFalse(s.IsNight);
+        Assert.AreEqual(6 + s.Config.solarDay, s.PowerSupply);
+    }
+
+    [Test]
+    public void Battery_StoresSurplus_CoversNight_ThenRestartsStarvedAtDawn()
+    {
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Solar);
+        BuildAndFinish(0, 1, BuildingType.Battery);
+        BuildAndFinish(1, 0, BuildingType.Gun);
+        BuildAndFinish(1, 1, BuildingType.Gun);
+        BuildAndFinish(0, 2, BuildingType.Gun);
+        BuildAndFinish(1, 2, BuildingType.Gun);
+        // 낮: 발전 10, 포탑 4기 8 → 남는 2를 모은다
+        Assert.AreEqual(8, s.PowerUsed);
+        Run(60f);
+        Assert.Greater(s.State.stored, 100f);
+        Run(s.Config.dayLength - s.State.time % s.CycleLength + 1f);
+        Assert.IsTrue(s.IsNight);
+        // 밤: 발전 7에 저장소가 최대 3을 메워 포탑 4기가 모두 돈다
+        Assert.AreEqual(8, s.PowerUsed);
+        Assert.Less(s.State.stored, s.Config.batteryCapacity);
+        s.State.stored = 0.05f;
+        Run(3f);
+        Assert.AreEqual(6, s.PowerUsed, "저장 전력이 바닥나면 마지막 포탑이 멈추고, 조금 다시 차도 바로 켜지지 않는다");
+        var stopped = s.State.buildings.Find(b => b.type == BuildingType.Gun && !b.enabled);
+        Assert.IsTrue(stopped.starved);
+        Run(s.SecondsToSwitch + 0.5f);
+        Assert.IsFalse(s.IsNight);
+        Assert.IsTrue(stopped.enabled, "해가 뜨면 저절로 다시 켜진다");
+    }
+
+    [Test]
+    public void Rocks_IdleRobotsMineNearestFirst_UntilRegionRunsOut()
+    {
+        float total = 0f;
+        int count = 0;
+        for (int i = 0; i < s.State.rocks.Length; i++)
+            if (s.State.rocks[i] > 0f && s.RegionOfCell(i % s.GridSide, i / s.GridSide) == Start)
+            {
+                total += s.State.rocks[i];
+                count++;
+            }
+        Assert.AreEqual(s.Config.rocksPerRegion, count);
+        int first = s.HarvestCell;
+        Assert.GreaterOrEqual(first, 0);
+        Assert.AreEqual(3f * s.Config.rockRate, s.RockIncome, 0.001f);
+        Run(5f);
+        Assert.AreEqual(s.Config.rockOre - 5f * 1.8f, s.State.rocks[first], 0.01f);
+
+        // 돌 위에 시설을 지으면 그 돌은 사라진다
+        s.State.ore = 1000f;
+        int next = s.HarvestCell;
+        Assert.IsNull(s.Build(next % s.GridSide, next / s.GridSide, BuildingType.Gun));
+        Assert.AreEqual(0f, s.State.rocks[next]);
+
+        float before = s.State.ore;
+        Run(total / 1.8f + 5f);
+        Assert.AreEqual(-1, s.HarvestCell, "개척한 칸의 돌을 다 캤다");
+        Assert.AreEqual(0f, s.RockIncome);
+        Assert.Less(s.State.ore - before, total);
     }
 
     // ───── 절차적 지형 ─────

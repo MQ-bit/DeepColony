@@ -56,16 +56,24 @@ namespace DeepColony.Game
                 if (!b.Built) return new Vector2Int(b.gx, b.gy);
             foreach (var m in s.State.miners)
                 if (!m.Built) return new Vector2Int(m.gx, m.gy);
+            int rock = s.HarvestCell;
+            if (rock >= 0 && s.IdleCrew > 0) return new Vector2Int(rock % s.GridSide, rock / s.GridSide);
             foreach (var m in s.State.miners)
                 if (m.Active) return new Vector2Int(m.gx, m.gy);
             return null;
         }
 
+        (int w, int h) SiteSize()
+        {
+            var b = s.BuildingAt(workSite.x, workSite.y);
+            if (b != null) return GameSession.SizeOf(b.type);
+            return s.MinerAt(workSite.x, workSite.y) != null ? (GameSession.MinerSize, GameSession.MinerSize) : (1, 1);
+        }
+
         // 평지의 빈 칸만 지나며, 현장 바로 옆 또는 본부 앞 가장 가까운 빈 칸에서 멈춘다.
         bool BesideSite(Vector2Int p)
         {
-            var b = s.BuildingAt(workSite.x, workSite.y);
-            var (w, h) = b != null ? GameSession.SizeOf(b.type) : (GameSession.MinerSize, GameSession.MinerSize);
+            var (w, h) = SiteSize();
             int dx = p.x - Mathf.Clamp(p.x, workSite.x, workSite.x + w - 1);
             int dy = p.y - Mathf.Clamp(p.y, workSite.y, workSite.y + h - 1);
             return Mathf.Abs(dx) + Mathf.Abs(dy) == 1;
@@ -150,8 +158,7 @@ namespace DeepColony.Game
             }
             else if (servicing)
             {
-                var b = s.BuildingAt(workSite.x, workSite.y);
-                var (w, h) = b != null ? GameSession.SizeOf(b.type) : (GameSession.MinerSize, GameSession.MinerSize);
+                var (w, h) = SiteSize();
                 facing = Quaternion.LookRotation(AreaCenter(workSite.x, workSite.y, w, h) - worker.position);
                 if (auger) auger.Rotate(Vector3.up, dt * 820f, Space.Self);
             }

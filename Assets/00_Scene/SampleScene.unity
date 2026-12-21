@@ -155,8 +155,9 @@ MonoBehaviour:
     hqRoof: {fileID: 919132149155446097, guid: b1862895a9f1f2041974857cb363583a, type: 3}
     gunBase: {fileID: 919132149155446097, guid: 79afbccaa5bf83a4bade7b9e3168871e, type: 3}
     gunBaseUp: {fileID: 919132149155446097, guid: a5c8b6d004671134caf9254911c284b3, type: 3}
-    generator: {fileID: 919132149155446097, guid: 2bf796a329ed30f44ae1532b10a5e59e, type: 3}
-    generatorUp: {fileID: 919132149155446097, guid: 1a848a80d8db7f54b8bf2d3ba1f63916, type: 3}
+    generator: {fileID: 919132149155446097, guid: ac8735fa981a9ca43bb4ba1666cac66c, type: 3}
+    generatorUp: {fileID: 919132149155446097, guid: b1862895a9f1f2041974857cb363583a, type: 3}
+    battery: {fileID: 919132149155446097, guid: dfa6ce68e05ea234e899023f98451950, type: 3}
     cooler: {fileID: 919132149155446097, guid: e6e2c62b3045d2349b8a53e369271532, type: 3}
     radar: {fileID: 919132149155446097, guid: 544d6f7731338b045a8a5f8fe336dbe3, type: 3}
     repairBay: {fileID: 919132149155446097, guid: abd6b816b9e20b3429f811646cd03a6b, type: 3}

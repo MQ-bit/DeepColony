@@ -13,7 +13,16 @@ namespace DeepColony.Core
         public int hqMaxHp = 100;
         public float startOre = 60f;
         public int startPower = 6;
-        public float hqIncome = 1f;
+
+        // 채굴기에 묶이지 않은 작업 로봇이 본부에서 가까운 지표 암석부터 캔다
+        public int rocksPerRegion = 10;
+        public float rockOre = 30f;
+        public float rockRate = 0.6f;
+
+        // 낮밤 한 주기는 dayLength + nightLength초이며 0초에 낮으로 시작한다
+        public float dayLength = 120f;
+        public float nightLength = 40f;
+        public float nightWarn = 10f;
 
         public int minersPerDepth = 2;
         public int veinsPerRegion = 3;
@@ -34,9 +43,14 @@ namespace DeepColony.Core
         public int crystalMinerPower = 3;
         public float crystalInterval = 5f;
 
-        public float generatorCost = 80f;
-        public int generatorSupply = 6;
-        public float generatorUpgradeCost = 90f;
+        public float solarCost = 50f;
+        public int solarDay = 4;
+        public int solarNight = 1;
+        public float solarUpgradeCost = 90f;
+
+        public float batteryCost = 60f;
+        public float batteryCapacity = 160f;
+        public int batteryOutput = 3;
 
         public float coolerCost = 60f;
         public int coolerPower = 1;
