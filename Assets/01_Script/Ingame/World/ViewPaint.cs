@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using DeepColony.Core;
 using UnityEngine;
-using static DeepColony.Game.ViewKit;
 
 namespace DeepColony.Game
 {
@@ -75,13 +74,10 @@ namespace DeepColony.Game
             }
         }
 
-        // 흙 표면과 바퀴 자국의 기본 재질
+        // CreatePrimitive의 기본 재질은 에디터에서만 URP용으로 바뀌고 빌드에서는 분홍색으로 나온다
         public static Material PlainMaterial()
         {
-            if (plainMat != null) return plainMat;
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            plainMat = tmp.GetComponent<Renderer>().sharedMaterial;
-            Kill(tmp);
+            if (plainMat == null) plainMat = Resources.Load<Material>("Plain");
             return plainMat;
         }
     }

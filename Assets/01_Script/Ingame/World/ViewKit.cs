@@ -32,7 +32,9 @@ namespace DeepColony.Game
             go.transform.SetParent(parent, false);
             go.transform.position = worldPos;
             go.transform.localScale = scale;
-            SetColor(go.GetComponent<Renderer>(), color);
+            var renderer = go.GetComponent<Renderer>();
+            renderer.sharedMaterial = PlainMaterial();
+            SetColor(renderer, color);
             return go;
         }
 
