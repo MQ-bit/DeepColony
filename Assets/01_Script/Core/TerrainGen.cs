@@ -42,35 +42,35 @@ namespace DeepColony.Core
             float cos = (float)Math.Cos(angle), sin = (float)Math.Sin(angle);
             var value = new float[n * n];
             for (int by = 0; by < n; by++)
-            for (int bx = 0; bx < n; bx++)
-            {
-                int i = by * n + bx;
-                // 구역 경계와 무관한 두 줄의 굽은 능선과 그 사이의 저지대
-                float bend = (Noise(seed, bx * 0.12f, by * 0.12f) - 0.5f) * 4f;
-                float across = (bx - n * 0.5f) * cos + (by - n * 0.5f) * sin + bend;
-                float ridge = Math.Max(0f, 1f - Math.Abs(Math.Abs(across) - n * 0.21f) / (n * 0.12f));
-                float rock = Noise(seed ^ 0x9E3779B9u, bx * 0.38f, by * 0.38f);
-                value[i] = 0.54f * ridge + 0.65f * rock;
-                var kind = LandscapeAt(seed, by / per * regions + bx / per, regions, start);
-                float threshold = kind == Landscape.Plain ? 0.73f : kind == Landscape.Ridge ? 0.36f : 0.49f;
-                int lx = bx % per, ly = by % per;
-                // 칸 가운데 2×2 블록에는 본부나 광산 입구가 들어간다
-                int clear = kind == Landscape.Landing ? 2 : 1;
-                bool center = Math.Abs(2 * lx + 1 - per) < 2 * clear && Math.Abs(2 * ly + 1 - per) < 2 * clear;
-                // 외곽 한 줄은 모든 진입로가 서로 이어지는 평지로 둔다.
-                bool edge = bx == 0 || by == 0 || bx == n - 1 || by == n - 1;
-                level[i] = !center && !edge && value[i] > threshold ? 1 : 0;
-            }
+                for (int bx = 0; bx < n; bx++)
+                {
+                    int i = by * n + bx;
+                    // 구역 경계와 무관한 두 줄의 굽은 능선과 그 사이의 저지대
+                    float bend = (Noise(seed, bx * 0.12f, by * 0.12f) - 0.5f) * 4f;
+                    float across = (bx - n * 0.5f) * cos + (by - n * 0.5f) * sin + bend;
+                    float ridge = Math.Max(0f, 1f - Math.Abs(Math.Abs(across) - n * 0.21f) / (n * 0.12f));
+                    float rock = Noise(seed ^ 0x9E3779B9u, bx * 0.38f, by * 0.38f);
+                    value[i] = 0.54f * ridge + 0.65f * rock;
+                    var kind = LandscapeAt(seed, by / per * regions + bx / per, regions, start);
+                    float threshold = kind == Landscape.Plain ? 0.73f : kind == Landscape.Ridge ? 0.36f : 0.49f;
+                    int lx = bx % per, ly = by % per;
+                    // 칸 가운데 2×2 블록에는 본부나 광산 입구가 들어간다
+                    int clear = kind == Landscape.Landing ? 2 : 1;
+                    bool center = Math.Abs(2 * lx + 1 - per) < 2 * clear && Math.Abs(2 * ly + 1 - per) < 2 * clear;
+                    // 외곽 한 줄은 모든 진입로가 서로 이어지는 평지로 둔다.
+                    bool edge = bx == 0 || by == 0 || bx == n - 1 || by == n - 1;
+                    level[i] = !center && !edge && value[i] > threshold ? 1 : 0;
+                }
 
             for (int r = 0; r < regions * regions; r++)
             {
                 var raised = new List<int>();
                 for (int by = 0; by < per; by++)
-                for (int bx = 0; bx < per; bx++)
-                {
-                    int i = (r / regions * per + by) * n + r % regions * per + bx;
-                    if (level[i] > 0) raised.Add(i);
-                }
+                    for (int bx = 0; bx < per; bx++)
+                    {
+                        int i = (r / regions * per + by) * n + r % regions * per + bx;
+                        if (level[i] > 0) raised.Add(i);
+                    }
                 var kind = LandscapeAt(seed, r, regions, start);
                 int limit = kind == Landscape.Plain ? 8 : kind == Landscape.Landing ? 16 : MaxRaisedPerRegion;
                 if (raised.Count <= limit) continue;

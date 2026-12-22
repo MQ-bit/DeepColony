@@ -143,16 +143,16 @@ public class BalanceBotTests
             (int gx, int gy) best = (-1, -1);
             float bestScore = float.MaxValue;
             for (int gy = 0; gy < S.GridSide; gy += GameSession.MinerSize)
-            for (int gx = 0; gx < S.GridSide; gx += GameSession.MinerSize)
-            {
-                var region = G.regions[S.RegionOfCell(gx, gy)];
-                if (!region.claimed) continue;
-                var p = S.CellCenter(gx, gy);
-                float score = GameSession.Dist(p.x, p.z, hq.x, hq.z) - region.tier * 20f - (S.DepositAt(gx, gy) != Deposit.None ? 30f : 0f);
-                if (score >= bestScore || !S.CanPlaceMinerAt(gx, gy) || !Reaches(gx, gy)) continue;
-                bestScore = score;
-                best = (gx, gy);
-            }
+                for (int gx = 0; gx < S.GridSide; gx += GameSession.MinerSize)
+                {
+                    var region = G.regions[S.RegionOfCell(gx, gy)];
+                    if (!region.claimed) continue;
+                    var p = S.CellCenter(gx, gy);
+                    float score = GameSession.Dist(p.x, p.z, hq.x, hq.z) - region.tier * 20f - (S.DepositAt(gx, gy) != Deposit.None ? 30f : 0f);
+                    if (score >= bestScore || !S.CanPlaceMinerAt(gx, gy) || !Reaches(gx, gy)) continue;
+                    bestScore = score;
+                    best = (gx, gy);
+                }
             // 좋은 자리가 떨어지면 넓힌다
             if (bestScore > 0f && NeedLand()) return true;
             if (best.gx < 0) return false;
@@ -266,14 +266,14 @@ public class BalanceBotTests
             (int gx, int gy) best = (-1, -1);
             float bestD = float.MaxValue;
             for (int gy = 0; gy < S.GridSide; gy++)
-            for (int gx = 0; gx < S.GridSide; gx++)
-            {
-                var p = S.CellCenter(gx, gy);
-                float d = GameSession.Dist(p.x, p.z, near.x, near.z);
-                if (d >= bestD || !S.CanBuildAt(gx, gy, type) || (type != BuildingType.Hq && !S.HasPowerAt(gx, gy, size.w, size.h))) continue;
-                bestD = d;
-                best = (gx, gy);
-            }
+                for (int gx = 0; gx < S.GridSide; gx++)
+                {
+                    var p = S.CellCenter(gx, gy);
+                    float d = GameSession.Dist(p.x, p.z, near.x, near.z);
+                    if (d >= bestD || !S.CanBuildAt(gx, gy, type) || (type != BuildingType.Hq && !S.HasPowerAt(gx, gy, size.w, size.h))) continue;
+                    bestD = d;
+                    best = (gx, gy);
+                }
             if (best.gx < 0) return false;
             if (S.Build(best.gx, best.gy, type) == null && type == BuildingType.Gun) GunsBuilt++;
             return true;

@@ -19,11 +19,11 @@ namespace DeepColony.Core
             int n = config.regionsPerSide;
             int sx = config.startRegion % n, sy = config.startRegion / n;
             for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                int tier = Math.Min(Math.Max(Math.Abs(x - sx), Math.Abs(y - sy)), config.tierRate.Length - 1);
-                State.regions.Add(new Region { x = x, y = y, tier = tier });
-            }
+                for (int x = 0; x < n; x++)
+                {
+                    int tier = Math.Min(Math.Max(Math.Abs(x - sx), Math.Abs(y - sy)), config.tierRate.Length - 1);
+                    State.regions.Add(new Region { x = x, y = y, tier = tier });
+                }
             deposits = new Deposit[GridSide * GridSide];
             BuildRoutes();
             PlaceDeposits();
@@ -62,8 +62,8 @@ namespace DeepColony.Core
             void Mark(int gx, int gy, int w, int h)
             {
                 for (int by = gy / 2; by <= (gy + h - 1) / 2; by++)
-                for (int bx = gx / 2; bx <= (gx + w - 1) / 2; bx++)
-                    occupied[by * n + bx] = true;
+                    for (int bx = gx / 2; bx <= (gx + w - 1) / 2; bx++)
+                        occupied[by * n + bx] = true;
             }
             foreach (var b in State.buildings)
             {
@@ -84,7 +84,7 @@ namespace DeepColony.Core
             }
             else
                 for (int dy = -1; dy <= 0; dy++)
-                for (int dx = -1; dx <= 0; dx++) Root((y + dy) * n + x + dx);
+                    for (int dx = -1; dx <= 0; dx++) Root((y + dy) * n + x + dx);
             while (queue.Count > 0 || blocked.Count > 0)
             {
                 if (queue.Count == 0) (queue, blocked) = (blocked, queue);
@@ -181,8 +181,8 @@ namespace DeepColony.Core
         {
             float sum = 0f;
             for (int y = gy; y < gy + MinerSize; y++)
-            for (int x = gx; x < gx + MinerSize; x++)
-                if (InGrid(x, y)) sum += amount(x, y);
+                for (int x = gx; x < gx + MinerSize; x++)
+                    if (InGrid(x, y)) sum += amount(x, y);
             return sum;
         }
 
@@ -208,15 +208,15 @@ namespace DeepColony.Core
         {
             float keep = Math.Max(0f, 1f - amount / GroundAt(m.gx, m.gy));
             for (int y = m.gy; y < m.gy + MinerSize; y++)
-            for (int x = m.gx; x < m.gx + MinerSize; x++)
-                State.ground[y * GridSide + x] *= keep;
+                for (int x = m.gx; x < m.gx + MinerSize; x++)
+                    State.ground[y * GridSide + x] *= keep;
         }
 
         void Exhaust(Miner m)
         {
             for (int y = m.gy; y < m.gy + MinerSize; y++)
-            for (int x = m.gx; x < m.gx + MinerSize; x++)
-                State.ground[y * GridSide + x] = 0f;
+                for (int x = m.gx; x < m.gx + MinerSize; x++)
+                    State.ground[y * GridSide + x] = 0f;
             State.pits.Add(m.gy * GridSide + m.gx);
             Notices.Add($"{(m.crystal ? "제노 결정맥" : m.onVein ? "황금 페라이트 광맥" : "땅")}을 다 캤습니다 — 채굴기 철거, 광물 +{Math.Floor(m.spent / 2f)}");
             DemolishMiner(m);
@@ -230,8 +230,8 @@ namespace DeepColony.Core
             var list = new List<(int, int)>();
             int c = Config.cellsPerRegion, ox = region % Config.regionsPerSide * c, oy = region / Config.regionsPerSide * c;
             for (int ly = 0; ly < c; ly++)
-            for (int lx = 0; lx < c; lx++)
-                if (deposits[(oy + ly) * GridSide + ox + lx] == kind && DepositAt(ox + lx, oy + ly) == kind) list.Add((ox + lx, oy + ly));
+                for (int lx = 0; lx < c; lx++)
+                    if (deposits[(oy + ly) * GridSide + ox + lx] == kind && DepositAt(ox + lx, oy + ly) == kind) list.Add((ox + lx, oy + ly));
             return list;
         }
 
@@ -265,13 +265,13 @@ namespace DeepColony.Core
                 var free = new List<int>();
                 // 각 2×2 평지 블록의 남서쪽을 매장물 기준점으로 둔다.
                 for (int ly = 0; ly < c; ly += MinerSize)
-                for (int lx = 0; lx < c; lx += MinerSize)
-                {
-                    int gx = ox + lx, gy = oy + ly;
-                    if (LandscapeOf(r) == Landscape.Wreck && Math.Abs(2 * lx + 1 - c) <= 3
-                        && Math.Abs(2 * ly + 1 - c) <= 3) continue;
-                    if (LevelAt(gx, gy) == 0 && !IsReservedCell(gx, gy)) free.Add(gy * GridSide + gx);
-                }
+                    for (int lx = 0; lx < c; lx += MinerSize)
+                    {
+                        int gx = ox + lx, gy = oy + ly;
+                        if (LandscapeOf(r) == Landscape.Wreck && Math.Abs(2 * lx + 1 - c) <= 3
+                            && Math.Abs(2 * ly + 1 - c) <= 3) continue;
+                        if (LevelAt(gx, gy) == 0 && !IsReservedCell(gx, gy)) free.Add(gy * GridSide + gx);
+                    }
                 uint h = Config.mapSeed * 2654435761u ^ (uint)(r + 1) * 40503u;
                 if (h == 0) h = 1;
                 var kind = LandscapeOf(r);
@@ -333,12 +333,12 @@ namespace DeepColony.Core
             int region = RegionOfCell(gx, gy);
             if (!State.regions[region].claimed || region != RegionOfCell(gx + w - 1, gy + h - 1)) return false;
             for (int y = gy; y < gy + h; y++)
-            for (int x = gx; x < gx + w; x++)
-            {
-                if (IsReservedCell(x, y) || RockAt(x, y) > 0f || LevelAt(x, y) != 0 || BuildingAt(x, y) != null || MinerAt(x, y) != null)
-                    return false;
-                if (DepositAt(x, y) != Deposit.None && (!miner || MinerOrigin(x, y) != (gx, gy))) return false;
-            }
+                for (int x = gx; x < gx + w; x++)
+                {
+                    if (IsReservedCell(x, y) || RockAt(x, y) > 0f || LevelAt(x, y) != 0 || BuildingAt(x, y) != null || MinerAt(x, y) != null)
+                        return false;
+                    if (DepositAt(x, y) != Deposit.None && (!miner || MinerOrigin(x, y) != (gx, gy))) return false;
+                }
             return true;
         }
 
@@ -355,12 +355,12 @@ namespace DeepColony.Core
                 int ox = r % Config.regionsPerSide * c, oy = r / Config.regionsPerSide * c;
                 var free = new List<int>();
                 for (int ly = 0; ly < c; ly++)
-                for (int lx = 0; lx < c; lx++)
-                {
-                    int gx = ox + lx, gy = oy + ly;
-                    if (LevelAt(gx, gy) == 0 && !IsReservedCell(gx, gy) && DepositAt(gx, gy) == Deposit.None)
-                        free.Add(gy * GridSide + gx);
-                }
+                    for (int lx = 0; lx < c; lx++)
+                    {
+                        int gx = ox + lx, gy = oy + ly;
+                        if (LevelAt(gx, gy) == 0 && !IsReservedCell(gx, gy) && DepositAt(gx, gy) == Deposit.None)
+                            free.Add(gy * GridSide + gx);
+                    }
                 uint h = (Config.mapSeed + 1u) * 2246822519u ^ (uint)(r + 1) * 3266489917u;
                 if (h == 0) h = 1;
                 for (int k = 0; k < Config.rocksPerRegion && free.Count > 0; k++)
@@ -714,8 +714,15 @@ namespace DeepColony.Core
             State.ore -= cost;
             State.miners.Add(new Miner
             {
-                id = State.nextId++, region = region, gx = gx, gy = gy, crystal = crystal,
-                onVein = deposit == Deposit.Vein, build = (crystal ? Config.crystalMiner : Config.miner).buildTime, spent = cost, order = State.nextOrder++,
+                id = State.nextId++,
+                region = region,
+                gx = gx,
+                gy = gy,
+                crystal = crystal,
+                onVein = deposit == Deposit.Vein,
+                build = (crystal ? Config.crystalMiner : Config.miner).buildTime,
+                spent = cost,
+                order = State.nextOrder++,
             });
             BuildRoutes();
             State.envClockStarted = true;
@@ -731,7 +738,13 @@ namespace DeepColony.Core
             State.ore -= cost;
             State.buildings.Add(new Building
             {
-                id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.Of(type).buildTime, spent = cost, order = State.nextOrder++,
+                id = State.nextId++,
+                gx = gx,
+                gy = gy,
+                type = type,
+                build = Config.Of(type).buildTime,
+                spent = cost,
+                order = State.nextOrder++,
             });
             BuildRoutes();
             State.envClockStarted = true;
@@ -1176,8 +1189,16 @@ namespace DeepColony.Core
                         var at = SpawnPoint(p.dir, p.offset);
                         s.enemies.Add(new Enemy
                         {
-                            id = s.nextId++, type = p.type, dir = p.dir, x = at.x, z = at.z, targetBlock = FirstBlock(p.type, at.x, at.z), hp = p.hp, maxHp = p.hp,
-                            speed = Config.monsterSpeed[(int)p.type], damage = Config.scoutDamage,
+                            id = s.nextId++,
+                            type = p.type,
+                            dir = p.dir,
+                            x = at.x,
+                            z = at.z,
+                            targetBlock = FirstBlock(p.type, at.x, at.z),
+                            hp = p.hp,
+                            maxHp = p.hp,
+                            speed = Config.monsterSpeed[(int)p.type],
+                            damage = Config.scoutDamage,
                         });
                     }
                     if (s.phaseTimer >= Config.combatLimit && s.spawnQueue.Count == 0 && s.enemies.Count > 0) StartAlarm();

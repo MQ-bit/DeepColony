@@ -128,7 +128,10 @@ namespace DeepColony.Game
                     pulses[n++] = new ParticleSystem.Particle
                     {
                         position = Vector3.Lerp(cable.path[k], cable.path[k + 1], at - k) + Vector3.up * 0.32f,
-                        startSize = 0.3f + 0.45f * fade, startColor = color, startLifetime = 1f, remainingLifetime = 1f,
+                        startSize = 0.3f + 0.45f * fade,
+                        startColor = color,
+                        startLifetime = 1f,
+                        remainingLifetime = 1f,
                     };
                 }
         }

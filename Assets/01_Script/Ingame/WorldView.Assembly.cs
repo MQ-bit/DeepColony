@@ -140,14 +140,14 @@ namespace DeepColony.Game
             var best = workerHome;
             int bestD = int.MaxValue;
             for (int j = -4; j <= 4; j++)
-            for (int i = -4; i <= 4; i++)
-            {
-                var p = door + new Vector2Int(i, j);
-                int d = i * i + j * j;
-                if (d >= bestD || !Standable(p)) continue;
-                bestD = d;
-                best = p;
-            }
+                for (int i = -4; i <= 4; i++)
+                {
+                    var p = door + new Vector2Int(i, j);
+                    int d = i * i + j * j;
+                    if (d >= bestD || !Standable(p)) continue;
+                    bestD = d;
+                    best = p;
+                }
             return best;
         }
 

@@ -93,14 +93,14 @@ namespace DeepColony.Game
             float cells = span / Side / session.Config.cellSize;
             int left0 = Mathf.RoundToInt((left + session.HalfWorld) / session.Config.cellSize), bottom0 = Mathf.RoundToInt((bottom + session.HalfWorld) / session.Config.cellSize);
             for (int y = 0; y < Side; y++)
-            for (int x = 0; x < Side; x++)
-            {
-                int gx = left0 + (int)(x * cells), gy = bottom0 + (int)(y * cells), level = session.BlockLevel(gx / 2, gy / 2);
-                // 개척하지 않은 칸은 어둡게 깔아 기지 범위를 드러낸다
-                float light = session.State.regions[session.RegionOfCell(gx, gy)].claimed ? 1f : 0.5f;
-                ground[y * Side + x] = new Color32((byte)((SoilColor.r + SoilStep.r * level) * light),
-                    (byte)((SoilColor.g + SoilStep.g * level) * light), (byte)((SoilColor.b + SoilStep.b * level) * light), 255);
-            }
+                for (int x = 0; x < Side; x++)
+                {
+                    int gx = left0 + (int)(x * cells), gy = bottom0 + (int)(y * cells), level = session.BlockLevel(gx / 2, gy / 2);
+                    // 개척하지 않은 칸은 어둡게 깔아 기지 범위를 드러낸다
+                    float light = session.State.regions[session.RegionOfCell(gx, gy)].claimed ? 1f : 0.5f;
+                    ground[y * Side + x] = new Color32((byte)((SoilColor.r + SoilStep.r * level) * light),
+                        (byte)((SoilColor.g + SoilStep.g * level) * light), (byte)((SoilColor.b + SoilStep.b * level) * light), 255);
+                }
         }
 
         void DrawResources()
@@ -108,15 +108,15 @@ namespace DeepColony.Game
             float cell = session.Config.cellSize, half = session.HalfWorld;
             int x0 = Mathf.RoundToInt((left + half) / cell), y0 = Mathf.RoundToInt((bottom + half) / cell), n = Mathf.RoundToInt(span / cell);
             for (int gy = y0; gy < y0 + n; gy++)
-            for (int gx = x0; gx < x0 + n; gx++)
-            {
-                // 아직 캘 수 없는 칸의 자원은 어둡게 해 적과 기지가 먼저 보이게 한다
-                float light = session.State.regions[session.RegionOfCell(gx, gy)].claimed ? 1f : 0.5f;
-                if (session.RockAt(gx, gy) > 0f) Dot((gx + 0.5f) * cell - half, (gy + 0.5f) * cell - half, 2, Color32.Lerp(SoilColor, OreColor, light));
-                if (gx % GameSession.MinerSize != 0 || gy % GameSession.MinerSize != 0) continue;
-                var deposit = session.DepositAt(gx, gy);
-                if (deposit != Deposit.None) Dot((gx + 1) * cell - half, (gy + 1) * cell - half, 6, Color32.Lerp(SoilColor, deposit == Deposit.Crystal ? CrystalColor : OreColor, light));
-            }
+                for (int gx = x0; gx < x0 + n; gx++)
+                {
+                    // 아직 캘 수 없는 칸의 자원은 어둡게 해 적과 기지가 먼저 보이게 한다
+                    float light = session.State.regions[session.RegionOfCell(gx, gy)].claimed ? 1f : 0.5f;
+                    if (session.RockAt(gx, gy) > 0f) Dot((gx + 0.5f) * cell - half, (gy + 0.5f) * cell - half, 2, Color32.Lerp(SoilColor, OreColor, light));
+                    if (gx % GameSession.MinerSize != 0 || gy % GameSession.MinerSize != 0) continue;
+                    var deposit = session.DepositAt(gx, gy);
+                    if (deposit != Deposit.None) Dot((gx + 1) * cell - half, (gy + 1) * cell - half, 6, Color32.Lerp(SoilColor, deposit == Deposit.Crystal ? CrystalColor : OreColor, light));
+                }
         }
 
         // 지금 화면에 보이는 땅. 카메라가 기울어 있어 사다리꼴이 된다
@@ -159,8 +159,8 @@ namespace DeepColony.Game
         void Fill(int x, int y, int w, int h, Color32 c)
         {
             for (int j = Mathf.Max(0, y); j < Mathf.Min(Side, y + h); j++)
-            for (int i = Mathf.Max(0, x); i < Mathf.Min(Side, x + w); i++)
-                pixels[j * Side + i] = c;
+                for (int i = Mathf.Max(0, x); i < Mathf.Min(Side, x + w); i++)
+                    pixels[j * Side + i] = c;
         }
     }
 }

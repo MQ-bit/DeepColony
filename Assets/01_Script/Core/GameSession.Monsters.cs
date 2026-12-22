@@ -44,7 +44,7 @@ namespace DeepColony.Core
         int FirstBlock(MonsterType type, float x, float z) => type == MonsterType.Flapper ? -1 : EntryBlock(x, z);
 
         void QueueSpawn(MonsterType type, int dir, float hp, float at) => State.spawnQueue.Add(new PendingSpawn
-            { type = type, dir = dir, offset = RandomOffset(), hp = hp * Config.monsterHpMul[(int)type], at = at });
+        { type = type, dir = dir, offset = RandomOffset(), hp = hp * Config.monsterHpMul[(int)type], at = at });
 
         int CountInWave(MonsterType type) => State.waveNumber < Config.waveShareFrom[(int)type] ? 0
             : (int)(State.waveSize * Config.waveShare[(int)type] + 0.5f);

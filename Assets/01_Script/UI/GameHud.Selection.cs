@@ -141,8 +141,16 @@ namespace DeepColony.Game
                 var size = GameSession.SizeOf(t);
                 Item(gx, gy, new Plan
                 {
-                    thumb = t.ToString(), name = GameSession.NameOf(t), effect = EffectOf(t), ore = S.CostOf(t), power = S.PowerOf(t), time = C.Of(t).buildTime,
-                    w = size.w, h = size.h, fits = () => S.CanBuildAt(gx, gy, t), order = () => S.Build(gx, gy, t)
+                    thumb = t.ToString(),
+                    name = GameSession.NameOf(t),
+                    effect = EffectOf(t),
+                    ore = S.CostOf(t),
+                    power = S.PowerOf(t),
+                    time = C.Of(t).buildTime,
+                    w = size.w,
+                    h = size.h,
+                    fits = () => S.CanBuildAt(gx, gy, t),
+                    order = () => S.Build(gx, gy, t)
                 });
             }
         }
@@ -167,9 +175,17 @@ namespace DeepColony.Game
             float rate = C.tierRate[St.regions[region].tier] * (deposit == Deposit.Vein ? S.VeinBonus(region) : 1f) * S.BonusOf(Research.Mining);
             return new Plan
             {
-                thumb = "Miner", name = crystal ? "결정 채굴기" : "채굴기", ore = stats.ore, power = stats.power, crew = 1, time = stats.buildTime,
+                thumb = "Miner",
+                name = crystal ? "결정 채굴기" : "채굴기",
+                ore = stats.ore,
+                power = stats.power,
+                crew = 1,
+                time = stats.buildTime,
                 effect = crystal ? $"{stats.crystalInterval:0.#}초마다 결정 1개" : $"광물 +{rate:0.#}/초, 진동 +{S.BaseNoise(region):0.##}/초",
-                w = GameSession.MinerSize, h = GameSession.MinerSize, fits = () => S.CanPlaceMinerAt(gx, gy), order = () => S.PlaceMiner(gx, gy)
+                w = GameSession.MinerSize,
+                h = GameSession.MinerSize,
+                fits = () => S.CanPlaceMinerAt(gx, gy),
+                order = () => S.PlaceMiner(gx, gy)
             };
         }
 

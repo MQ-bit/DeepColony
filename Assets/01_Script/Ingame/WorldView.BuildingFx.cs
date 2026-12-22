@@ -245,7 +245,12 @@ namespace DeepColony.Game
             if (air == smoke) color = Color.Lerp(new Color(0.08f, 0.09f, 0.14f, color.a), color, Mathf.Lerp(0.3f, 1f, Daylight));
             air.Emit(new ParticleSystem.EmitParams
             {
-                position = at, velocity = velocity, startSize = size, startLifetime = life, startColor = color, rotation = Random.Range(0f, 360f),
+                position = at,
+                velocity = velocity,
+                startSize = size,
+                startLifetime = life,
+                startColor = color,
+                rotation = Random.Range(0f, 360f),
             }, 1);
         }
 

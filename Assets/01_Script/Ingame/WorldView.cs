@@ -217,15 +217,15 @@ namespace DeepColony.Game
                 marker.transform.position = V(Dirs.X[d], Dirs.Z[d]) * s.HalfWorld + Vector3.up * 0.04f;
                 marker.transform.rotation = Quaternion.Euler(0, d * 90f, 0);
                 for (int k = -2; k <= 2; k++)
-                for (int sign = -1; sign <= 1; sign += 2)
-                {
-                    var arm = Prim(PrimitiveType.Cube, marker.transform, Vector3.zero,
-                        new Vector3(1.65f, 0.035f, 0.26f), ThreatColor);
-                    arm.transform.localPosition = new Vector3(k * cfg.spawnSpread * 0.45f + sign * 0.63f, 0, 0);
-                    arm.transform.localRotation = Quaternion.Euler(0, -sign * 35f, 0);
-                    Kill(arm.GetComponent<Collider>());
-                    arm.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
+                    for (int sign = -1; sign <= 1; sign += 2)
+                    {
+                        var arm = Prim(PrimitiveType.Cube, marker.transform, Vector3.zero,
+                            new Vector3(1.65f, 0.035f, 0.26f), ThreatColor);
+                        arm.transform.localPosition = new Vector3(k * cfg.spawnSpread * 0.45f + sign * 0.63f, 0, 0);
+                        arm.transform.localRotation = Quaternion.Euler(0, -sign * 35f, 0);
+                        Kill(arm.GetComponent<Collider>());
+                        arm.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    }
                 entryMarkers[d] = marker;
                 marker.SetActive(false);
             }
@@ -286,39 +286,39 @@ namespace DeepColony.Game
         {
             const int res = 1024;
             soilTexture = new Texture2D(res, res, TextureFormat.RGBA32, true)
-                { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             var px = new Color32[res * res];
             float half = s.HalfWorld, size = GroundSize;
             uint seed = s.State.mapSeed;
             var clay = new Color(0.48f, 0.225f, 0.16f);
             var dust = new Color(0.81f, 0.47f, 0.30f);
             for (int y = 0; y < res; y++)
-            for (int x = 0; x < res; x++)
-            {
-                float wx = ((x + 0.5f) / res - 0.5f) * size, wz = ((y + 0.5f) / res - 0.5f) * size;
-                float rock = TerrainGen.Soil(seed, wx * 0.064f, wz * 0.064f);
-                float sand = TerrainGen.Soil(seed ^ 713u, wx * 0.13f + rock, wz * 0.31f + rock);
-                float v = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 0.85f, rock * 0.7f + sand * 0.3f));
-                float grain = 0.96f + Hash(x, y) * 0.00008f;
-                float edge = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz)) + (sand - 0.5f) * 6;
-                float fade = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(half + 10, size / 2 - 3, edge));
-                var color = Color.Lerp(clay, dust, v);
-                // 경사로는 양 끝까지 부드럽게 이어지는 밝은 모래 길로 읽히게 한다.
-                if (PointToCell(V(wx, wz), out int gx, out int gy))
+                for (int x = 0; x < res; x++)
                 {
-                    int down = s.RampDirs[gy / 2 * s.BlocksPerSide + gx / 2];
-                    if (down >= 0)
+                    float wx = ((x + 0.5f) / res - 0.5f) * size, wz = ((y + 0.5f) / res - 0.5f) * size;
+                    float rock = TerrainGen.Soil(seed, wx * 0.064f, wz * 0.064f);
+                    float sand = TerrainGen.Soil(seed ^ 713u, wx * 0.13f + rock, wz * 0.31f + rock);
+                    float v = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 0.85f, rock * 0.7f + sand * 0.3f));
+                    float grain = 0.96f + Hash(x, y) * 0.00008f;
+                    float edge = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz)) + (sand - 0.5f) * 6;
+                    float fade = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(half + 10, size / 2 - 3, edge));
+                    var color = Color.Lerp(clay, dust, v);
+                    // 경사로는 양 끝까지 부드럽게 이어지는 밝은 모래 길로 읽히게 한다.
+                    if (PointToCell(V(wx, wz), out int gx, out int gy))
                     {
-                        var local = (V(wx, wz) - BlockCenter(gx / 2, gy / 2)) / s.Config.cellSize;
-                        float across = Mathf.Abs(Vector3.Dot(local, Normal((down + 1) % 4)));
-                        float along = Mathf.Abs(Vector3.Dot(local, Normal(down)));
-                        float path = (1 - Mathf.SmoothStep(0, 1, across + (sand - 0.5f) * 0.25f)) *
-                            Mathf.Clamp01((1 - along) * 4);
-                        color = Color.Lerp(color, new Color(0.91f, 0.56f, 0.32f), path * 0.66f);
+                        int down = s.RampDirs[gy / 2 * s.BlocksPerSide + gx / 2];
+                        if (down >= 0)
+                        {
+                            var local = (V(wx, wz) - BlockCenter(gx / 2, gy / 2)) / s.Config.cellSize;
+                            float across = Mathf.Abs(Vector3.Dot(local, Normal((down + 1) % 4)));
+                            float along = Mathf.Abs(Vector3.Dot(local, Normal(down)));
+                            float path = (1 - Mathf.SmoothStep(0, 1, across + (sand - 0.5f) * 0.25f)) *
+                                Mathf.Clamp01((1 - along) * 4);
+                            color = Color.Lerp(color, new Color(0.91f, 0.56f, 0.32f), path * 0.66f);
+                        }
                     }
+                    px[y * res + x] = Color.Lerp(color * grain, HazeColor, fade);
                 }
-                px[y * res + x] = Color.Lerp(color * grain, HazeColor, fade);
-            }
             soilTexture.SetPixels32(px);
             soilTexture.Apply(true, true);
             soilMaterial = new Material(PlainMaterial()) { hideFlags = HideFlags.DontSave };
@@ -384,30 +384,30 @@ namespace DeepColony.Game
             }
             var corners = new Vector3[4];
             for (int y = 0; y < per; y++)
-            for (int x = 0; x < per; x++)
-            {
-                int bx = reg.x * per + x, by = reg.y * per + y;
-                int index = by * s.BlocksPerSide + bx;
-                var pos = BlockCenter(bx, by);
-                int h = Hash(bx, by * 31 + 3 + (int)s.State.mapSeed);
-                if (s.Terrain[index] == 0)
+                for (int x = 0; x < per; x++)
                 {
-                    if (CanPlaceImpact(bx, by, per, h))
+                    int bx = reg.x * per + x, by = reg.y * per + y;
+                    int index = by * s.BlocksPerSide + bx;
+                    var pos = BlockCenter(bx, by);
+                    int h = Hash(bx, by * 31 + 3 + (int)s.State.mapSeed);
+                    if (s.Terrain[index] == 0)
                     {
-                        AddImpact(bx, by, region, pos, h, vertices.Count, Vertex, triangles);
-                        continue;
+                        if (CanPlaceImpact(bx, by, per, h))
+                        {
+                            AddImpact(bx, by, region, pos, h, vertices.Count, Vertex, triangles);
+                            continue;
+                        }
+                        FootRocks(bx, by, pos);
                     }
-                    FootRocks(bx, by, pos);
+                    else
+                    {
+                        HillTop(bx, by, Triangle);
+                        if (!s.Reachable(index)) PlateauRocks(pos + Vector3.up * half, 2, h);
+                    }
+                    for (int k = 0; k < 4; k++)
+                        corners[k] = pos + V(k == 0 || k == 3 ? -half : half, k < 2 ? half : -half);
+                    Face(corners[0], corners[1], corners[2], corners[3]);
                 }
-                else
-                {
-                    HillTop(bx, by, Triangle);
-                    if (!s.Reachable(index)) PlateauRocks(pos + Vector3.up * half, 2, h);
-                }
-                for (int k = 0; k < 4; k++)
-                    corners[k] = pos + V(k == 0 || k == 3 ? -half : half, k < 2 ? half : -half);
-                Face(corners[0], corners[1], corners[2], corners[3]);
-            }
             var mesh = new Mesh { name = "Terrain", hideFlags = HideFlags.DontSave };
             mesh.SetVertices(vertices);
             mesh.SetUVs(0, uv);
@@ -434,32 +434,32 @@ namespace DeepColony.Game
         void BuildDeposits()
         {
             for (int gy = 0; gy < s.GridSide; gy += GameSession.MinerSize)
-            for (int gx = 0; gx < s.GridSide; gx += GameSession.MinerSize)
-            {
-                var d = s.DepositAt(gx, gy);
-                if (d == Deposit.None) continue;
-                var holder = new GameObject(d.ToString());
-                holder.transform.SetParent(SurfaceRoot, false);
-                var c = AreaCenter(gx, gy, GameSession.MinerSize, GameSession.MinerSize);
-                int h = Hash(gx * 5 + 2, gy * 11 + 7);
-                bool crystal = d == Deposit.Crystal;
-                var set = crystal && art.rockSpires.Length > 0 ? art.rockSpires : art.rocksSmall;
-                for (int k = 0; k < (crystal ? 3 : 4); k++)
+                for (int gx = 0; gx < s.GridSide; gx += GameSession.MinerSize)
                 {
-                    float a = (h + k * 97) % 360 * Mathf.Deg2Rad, r = k == 0 ? 0f : 1.05f;
-                    var pos = c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
-                    float size = crystal ? (k == 0 ? 1.9f : 1.2f) : (k == 0 ? 1.7f : 1.05f);
-                    GameObject go = set.Length > 0
-                        ? Model(set[(h + k) % set.Length], holder.transform, pos, size, (h + k * 61) % 360)
-                        : Prim(PrimitiveType.Cube, holder.transform, pos + Vector3.up * size * 0.3f, Vector3.one * size * 0.6f, Color.white);
-                    if (go == null) continue;
-                    if (go.TryGetComponent<Collider>(out var col)) Kill(col);
-                    if (art.depositMaterial != null)
-                        foreach (var mr in go.GetComponentsInChildren<MeshRenderer>()) mr.sharedMaterial = art.depositMaterial;
-                    Recolor(go, crystal ? CrystalTint : OreTint);
+                    var d = s.DepositAt(gx, gy);
+                    if (d == Deposit.None) continue;
+                    var holder = new GameObject(d.ToString());
+                    holder.transform.SetParent(SurfaceRoot, false);
+                    var c = AreaCenter(gx, gy, GameSession.MinerSize, GameSession.MinerSize);
+                    int h = Hash(gx * 5 + 2, gy * 11 + 7);
+                    bool crystal = d == Deposit.Crystal;
+                    var set = crystal && art.rockSpires.Length > 0 ? art.rockSpires : art.rocksSmall;
+                    for (int k = 0; k < (crystal ? 3 : 4); k++)
+                    {
+                        float a = (h + k * 97) % 360 * Mathf.Deg2Rad, r = k == 0 ? 0f : 1.05f;
+                        var pos = c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                        float size = crystal ? (k == 0 ? 1.9f : 1.2f) : (k == 0 ? 1.7f : 1.05f);
+                        GameObject go = set.Length > 0
+                            ? Model(set[(h + k) % set.Length], holder.transform, pos, size, (h + k * 61) % 360)
+                            : Prim(PrimitiveType.Cube, holder.transform, pos + Vector3.up * size * 0.3f, Vector3.one * size * 0.6f, Color.white);
+                        if (go == null) continue;
+                        if (go.TryGetComponent<Collider>(out var col)) Kill(col);
+                        if (art.depositMaterial != null)
+                            foreach (var mr in go.GetComponentsInChildren<MeshRenderer>()) mr.sharedMaterial = art.depositMaterial;
+                        Recolor(go, crystal ? CrystalTint : OreTint);
+                    }
+                    depositObjs.Add((gx, gy, holder));
                 }
-                depositObjs.Add((gx, gy, holder));
-            }
         }
 
         // 숲 팩 돌은 회색이라 화성 흙빛으로 물들인다
@@ -930,8 +930,14 @@ namespace DeepColony.Game
             float half = s.Config.cellSize;
             float radius = half * (0.42f + 0.22f * (h % 17) / 16f);
             float phase = h * 0.37f;
-            var mark = new Impact { bx = bx, by = by, region = region, start = start,
-                heights = new float[1 + segments * rings] };
+            var mark = new Impact
+            {
+                bx = bx,
+                by = by,
+                region = region,
+                start = start,
+                heights = new float[1 + segments * rings]
+            };
             impacts.Add(mark);
             int count = 0;
             void Point(Vector3 p)
