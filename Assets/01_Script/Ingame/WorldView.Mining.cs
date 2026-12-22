@@ -77,7 +77,7 @@ namespace DeepColony.Game
             Sparks(bot.cargo.transform.position, 4, 2.5f, StoneChip);
         }
 
-        /// <summary>돌이나 광석을 파서 등에 싣거나, 본부 앞이나 보급 창고에서 내려놓는다. 창고에서는 충전도 한다. 몸이 떨리는 만큼을 돌려준다.</summary>
+        /// <summary>돌이나 광석을 파서 등에 싣거나, 본부 앞이나 채굴 가속기에서 내려놓는다. 가속기에서는 충전도 한다. 몸이 떨리는 만큼을 돌려준다.</summary>
         Vector3 Dig(Bot bot, Vector3 look, float dt)
         {
             var (chip, tint) = OreOf(bot);

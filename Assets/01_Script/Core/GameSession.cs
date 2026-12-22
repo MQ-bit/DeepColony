@@ -13,7 +13,7 @@ namespace DeepColony.Core
         public GameSession(GameConfig config)
         {
             Config = config;
-            State = new GameState { hp = config.hqMaxHp, ore = config.startOre, startRegion = config.startRegion, mapSeed = config.mapSeed };
+            State = new GameState { hp = config.hq.hp, ore = config.startOre, startRegion = config.startRegion, mapSeed = config.mapSeed };
             Terrain = TerrainGen.Generate(config.mapSeed, BlocksPerSide, config.cellsPerRegion / 2, config.startRegion, out var ramps);
             RampDirs = ramps;
             int n = config.regionsPerSide;
@@ -49,7 +49,7 @@ namespace DeepColony.Core
         public bool Reachable(int block) => nextBlock[block] >= 0;
         public int NextBlock(int block) => nextBlock[block];
 
-        // 건설·철거 시 본부에서 역탐색한다. 열린 통로를 모두 탐색한 뒤에만
+        // 건설·철거 시 본부(본부를 잃으면 남은 시설 모두)에서 역탐색한다. 열린 통로를 모두 탐색한 뒤에만
         // 막힌 블록을 통과시켜, 본부를 완전히 둘러싸도 웨이브가 멈추지 않는다.
         void BuildRoutes()
         {
@@ -73,13 +73,18 @@ namespace DeepColony.Core
             foreach (var m in State.miners) Mark(m.gx, m.gy, MinerSize, MinerSize);
             int x = (int)((HqPos.x + HalfWorld) / (2 * Config.cellSize));
             int y = (int)((HqPos.z + HalfWorld) / (2 * Config.cellSize));
-            for (int dy = -1; dy <= 0; dy++)
-            for (int dx = -1; dx <= 0; dx++)
+            void Root(int i)
             {
-                int i = (y + dy) * n + x + dx;
                 nextBlock[i] = i;
                 queue.Enqueue(i);
             }
+            if (State.hqLost)
+            {
+                for (int i = 0; i < occupied.Length; i++) if (occupied[i]) Root(i);
+            }
+            else
+                for (int dy = -1; dy <= 0; dy++)
+                for (int dx = -1; dx <= 0; dx++) Root((y + dy) * n + x + dx);
             while (queue.Count > 0 || blocked.Count > 0)
             {
                 if (queue.Count == 0) (queue, blocked) = (blocked, queue);
@@ -196,7 +201,7 @@ namespace DeepColony.Core
         public float DugOf(Miner m) => 1f - GroundAt(m.gx, m.gy) / SumBlock(m.gx, m.gy, CapacityOf);
 
         // 채굴량 연구는 캐는 속도와 얻는 양을 함께 늘려, 자리가 마르는 시간은 그대로다
-        float YieldOf(Miner m) => m.crystal ? 1f : (m.level > 1 ? Config.minerUpgradeYieldMul : 1f) * BonusOf(Research.Mining);
+        float YieldOf(Miner m) => m.crystal ? 1f : (m.level > 1 ? Config.miner.upgradeYieldMul : 1f) * BonusOf(Research.Mining);
 
         // 네 칸이 같은 비율로 줄어 함께 바닥난다
         void DigGround(Miner m, float amount)
@@ -315,8 +320,8 @@ namespace DeepColony.Core
             BuildingType.Cooler => "진동 흡수기",
             BuildingType.Radar => "레이더 탑",
             BuildingType.RepairBay => "메카 공장",
-            BuildingType.Depot => "보급 창고",
-            _ => "착륙장"
+            BuildingType.Depot => "채굴 가속기",
+            _ => "격납고"
         };
 
         // 남서쪽 칸이 기준점이다. 시설 하나는 한 구역 안에 있어야 한다.
@@ -432,23 +437,23 @@ namespace DeepColony.Core
         }
 
         public int SolarOf(Building b) => b.type == BuildingType.Solar && b.Active
-            ? (IsNight ? Config.solarNight : Config.solarDay) * b.level : 0;
+            ? (IsNight ? Config.Of(BuildingType.Solar).solarNight : Config.Of(BuildingType.Solar).solarDay) * b.level : 0;
 
         /// <summary>본부 여유 전력과 태양광. 저장소 방전은 뺀다.</summary>
         public int GeneratedPower
         {
             get
             {
-                int s = Config.startPower;
+                int s = State.hqLost ? 0 : Config.hq.power;
                 foreach (var b in State.buildings) s += SolarOf(b);
                 return s;
             }
         }
 
-        public float BatteryCapacity => Config.batteryCapacity * CountOf(BuildingType.Battery, true);
+        public float BatteryCapacity => Config.Of(BuildingType.Battery).batteryCapacity * CountOf(BuildingType.Battery, true);
 
         /// <summary>저장소에 전력이 남아 있으면 부족분을 이만큼까지 메운다.</summary>
-        public int BatteryOutput => State.stored > 1e-3f ? Config.batteryOutput * CountOf(BuildingType.Battery, true) : 0;
+        public int BatteryOutput => State.stored > 1e-3f ? Config.Of(BuildingType.Battery).batteryOutput * CountOf(BuildingType.Battery, true) : 0;
 
         public int PowerSupply => GeneratedPower + BatteryOutput;
 
@@ -476,41 +481,13 @@ namespace DeepColony.Core
         }
 
         public int PowerOf(Miner m) =>
-            m.crystal ? Config.crystalMinerPower : Config.minerPower + (m.level - 1) * Config.minerUpgradePower;
+            Config.Of(m).power + (m.level - 1) * Config.Of(m).upgradePower;
 
-        public int PowerOf(Building b) => b.type == BuildingType.Gun
-            ? Config.gunPower + (b.level - 1) * Config.gunUpgradePower
-            : PowerOf(b.type);
+        public int PowerOf(Building b) => PowerOf(b.type) + (b.level - 1) * Config.Of(b.type).upgradePower;
 
-        public int PowerOf(BuildingType t)
-        {
-            switch (t)
-            {
-                case BuildingType.Gun: return Config.gunPower;
-                case BuildingType.Cooler: return Config.coolerPower;
-                case BuildingType.Radar: return Config.radarPower;
-                case BuildingType.RepairBay: return Config.repairBayPower;
-                case BuildingType.Depot: return Config.depotPower;
-                case BuildingType.LandingPad: return Config.landingPadPower;
-                default: return 0;
-            }
-        }
+        public int PowerOf(BuildingType t) => Config.Of(t).power;
 
-        public float CostOf(BuildingType t)
-        {
-            switch (t)
-            {
-                case BuildingType.Gun: return Config.gunCost;
-                case BuildingType.Solar: return Config.solarCost;
-                case BuildingType.Battery: return Config.batteryCost;
-                case BuildingType.Relay: return Config.relayCost;
-                case BuildingType.Cooler: return Config.coolerCost;
-                case BuildingType.Radar: return Config.radarCost;
-                case BuildingType.RepairBay: return Config.repairBayCost;
-                case BuildingType.Depot: return Config.depotCost;
-                default: return Config.landingPadCost;
-            }
-        }
+        public float CostOf(BuildingType t) => Config.Of(t).ore;
 
         // 전력을 쓰지 않는 시설은 완공되면 항상 켜져 있고 끌 수 없다
         public bool IsPassive(BuildingType t) => PowerOf(t) == 0;
@@ -522,7 +499,7 @@ namespace DeepColony.Core
             return n;
         }
 
-        public int CrewCap => Config.baseCrewCap + Config.landingPadCrew * CountOf(BuildingType.LandingPad, true);
+        public int CrewCap => Config.baseCrewCap + Config.Of(BuildingType.LandingPad).crewCap * CountOf(BuildingType.LandingPad, true);
 
         /// <summary>메카에 탔거나 메카 생산에 들어간 작업 로봇 수.</summary>
         public int CrewInMechs
@@ -538,7 +515,7 @@ namespace DeepColony.Core
 
         public int CrewTotal => State.crew + CrewInMechs;
 
-        // 로봇이 하나도 없으면 광물을 캐지도 착륙장을 짓지도 못하므로, 한 기는 상한과 상관없이 공짜로 만든다
+        // 로봇이 하나도 없으면 광물을 캐지도 격납고를 짓지도 못하므로, 한 기는 상한과 상관없이 공짜로 만든다
         bool NoWorkers => State.crew == 0 && State.crewQueue.Count == 0;
 
         public float WorkerCost => NoWorkers ? 0f : Config.crewCost;
@@ -546,8 +523,9 @@ namespace DeepColony.Core
         public string QueueWorker()
         {
             if (Over) return "게임이 끝났습니다";
+            if (State.hqLost) return "본부가 부서졌습니다";
             if (State.crewQueue.Count >= Config.crewQueueMax) return $"대기열은 {Config.crewQueueMax}기까지입니다";
-            if (!NoWorkers && CrewTotal + State.crewQueue.Count >= CrewCap) return $"로봇 상한 {CrewCap}기 — 착륙장을 지으면 {Config.landingPadCrew}기 늘어납니다";
+            if (!NoWorkers && CrewTotal + State.crewQueue.Count >= CrewCap) return $"로봇 상한 {CrewCap}기 — 격납고를 지으면 {Config.Of(BuildingType.LandingPad).crewCap}기 늘어납니다";
             float cost = WorkerCost;
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
             State.ore -= cost;
@@ -591,7 +569,7 @@ namespace DeepColony.Core
         public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate * BonusOf(Research.Mining) : 0f;
 
         public float AlarmDuration =>
-            Config.alarmDuration + (HasRadar ? Config.radarAlarmBonus : 0f);
+            Config.alarmDuration + (HasRadar ? Config.Of(BuildingType.Radar).alarmBonus : 0f);
 
         public bool HasRadar => CountOf(BuildingType.Radar, true) > 0;
 
@@ -600,11 +578,11 @@ namespace DeepColony.Core
             if (m.crystal) return 0f;
             float r = Config.tierRate[TierOf(m)];
             if (m.onVein) r *= VeinBonus(m.region);
-            if (m.level > 1) r *= Config.minerUpgradeOutputMul;
+            if (m.level > 1) r *= Config.miner.upgradeOutputMul;
             return r * BonusOf(Research.Mining) * DigSpeedOf(m);
         }
 
-        /// <summary>채굴기가 범위 안에 완전히 들어간 가장 가까운 켜진 보급 창고. 없으면 null.</summary>
+        /// <summary>채굴기가 범위 안에 완전히 들어간 가장 가까운 켜진 채굴 가속기. 없으면 null.</summary>
         public Building DepotFor(Miner m)
         {
             Building best = null;
@@ -614,14 +592,14 @@ namespace DeepColony.Core
                 if (b.type != BuildingType.Depot || !b.Active) continue;
                 var p = BuildingCenter(b);
                 float d = DistToArea(p.x, p.z, m.gx, m.gy, MinerSize, MinerSize);
-                if (d >= bestD || !Covers(p.x, p.z, Config.depotRange, m.gx, m.gy, MinerSize, MinerSize)) continue;
+                if (d >= bestD || !Covers(p.x, p.z, Config.Of(BuildingType.Depot).range, m.gx, m.gy, MinerSize, MinerSize)) continue;
                 bestD = d;
                 best = b;
             }
             return best;
         }
 
-        public float DigSpeedOf(Miner m) => DepotFor(m) != null ? Config.depotSpeed : 1f;
+        public float DigSpeedOf(Miner m) => DepotFor(m) != null ? Config.Of(BuildingType.Depot).digSpeed : 1f;
 
         public float OreIncome
         {
@@ -636,14 +614,14 @@ namespace DeepColony.Core
         public float NoiseOf(Miner m)
         {
             float n = BaseNoise(m.region);
-            if (m.level > 1) n *= Config.minerUpgradeNoiseMul;
+            if (m.level > 1) n *= Config.miner.upgradeNoiseMul;
             return n;
         }
 
         public int TierOf(Miner m) => State.regions[m.region].tier;
 
         /// <summary>진동 흡수기를 모두 합쳐 남는 진동 비율.</summary>
-        public float NoiseLeft => (float)Math.Pow(1f - Config.coolerNoiseCut, CountOf(BuildingType.Cooler, true));
+        public float NoiseLeft => (float)Math.Pow(1f - Config.Of(BuildingType.Cooler).noiseCut, CountOf(BuildingType.Cooler, true));
 
         public float NoiseRate
         {
@@ -721,13 +699,13 @@ namespace DeepColony.Core
             int region = RegionOfCell(gx, gy);
             var deposit = DepositAt(gx, gy);
             bool crystal = deposit == Deposit.Crystal;
-            float cost = crystal ? Config.crystalMinerCost : Config.minerCost;
+            float cost = (crystal ? Config.crystalMiner : Config.miner).ore;
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
             State.ore -= cost;
             State.miners.Add(new Miner
             {
                 id = State.nextId++, region = region, gx = gx, gy = gy, crystal = crystal,
-                onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost, order = State.nextOrder++,
+                onVein = deposit == Deposit.Vein, build = (crystal ? Config.crystalMiner : Config.miner).buildTime, spent = cost, order = State.nextOrder++,
             });
             BuildRoutes();
             State.envClockStarted = true;
@@ -743,7 +721,7 @@ namespace DeepColony.Core
             State.ore -= cost;
             State.buildings.Add(new Building
             {
-                id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.buildTime, spent = cost, order = State.nextOrder++,
+                id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.Of(type).buildTime, spent = cost, order = State.nextOrder++,
             });
             BuildRoutes();
             State.envClockStarted = true;
@@ -756,13 +734,13 @@ namespace DeepColony.Core
             if (m.crystal) return "결정 채굴기는 강화할 수 없습니다";
             if (m.level > 1) return "이미 강화했습니다";
             if (!m.Built) return "건설 중입니다";
-            if (State.ore < Config.minerUpgradeCost) return $"광물 {Math.Ceiling(Config.minerUpgradeCost - State.ore)} 부족";
-            State.ore -= Config.minerUpgradeCost;
-            m.spent += Config.minerUpgradeCost;
+            if (State.ore < Config.miner.upgradeOre) return $"광물 {Math.Ceiling(Config.miner.upgradeOre - State.ore)} 부족";
+            State.ore -= Config.miner.upgradeOre;
+            m.spent += Config.miner.upgradeOre;
             m.level = 2;
             m.enabled = false;
             m.starved = false;
-            m.build = Config.buildTime;
+            m.build = Config.Of(m).buildTime;
             m.order = State.nextOrder++;
             return null;
         }
@@ -773,8 +751,8 @@ namespace DeepColony.Core
             if (b.type != BuildingType.Gun && b.type != BuildingType.Solar) return "강화할 수 없는 시설입니다";
             if (b.level > 1) return "이미 강화했습니다";
             if (!b.Built) return "건설 중입니다";
-            float cost = b.type == BuildingType.Gun ? Config.gunUpgradeCost : Config.solarUpgradeCost;
-            int crystals = b.type == BuildingType.Gun ? Config.gunUpgradeCrystals : 0;
+            float cost = Config.Of(b.type).upgradeOre;
+            int crystals = Config.Of(b.type).upgradeCrystal;
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
             if (State.crystals < crystals) return $"결정 {crystals - State.crystals}개 부족";
             State.ore -= cost;
@@ -783,7 +761,7 @@ namespace DeepColony.Core
             b.level = 2;
             b.enabled = false;
             b.starved = false;
-            b.build = Config.buildTime;
+            b.build = Config.Of(b.type).buildTime;
             b.order = State.nextOrder++;
             return null;
         }
@@ -828,7 +806,7 @@ namespace DeepColony.Core
             BuildRoutes();
         }
 
-        public int CrystalRefundOf(Building b) => b.type == BuildingType.Gun && b.level > 1 ? Config.gunUpgradeCrystals / 2 : 0;
+        public int CrystalRefundOf(Building b) => b.level > 1 ? Config.Of(b.type).upgradeCrystal / 2 : 0;
 
         public void DemolishBuilding(Building b)
         {
@@ -870,6 +848,7 @@ namespace DeepColony.Core
         public string Repair()
         {
             if (Over) return "게임이 끝났습니다";
+            if (State.hqLost) return "본부가 부서졌습니다";
             if (State.repairCooldown > 0f) return $"재사용까지 {Math.Ceiling(State.repairCooldown)}초";
             if (State.hp >= HqMaxHp) return "체력이 가득합니다";
             if (State.ore < Config.repairCost) return $"광물 {Math.Ceiling(Config.repairCost - State.ore)} 부족";
@@ -937,6 +916,7 @@ namespace DeepColony.Core
             StepMechLosses();
             StepStructures(dt);
             StepOutcome();
+            StepGoals();
         }
 
         // 놀고 있는 로봇은 캐던 돌(없으면 본부 가장자리)에서 출발한다
@@ -1136,7 +1116,7 @@ namespace DeepColony.Core
             {
                 var m = s.miners[i];
                 if (!m.Active) continue;
-                float interval = m.crystal ? Config.crystalInterval : Config.deepCrystalInterval;
+                float interval = Config.Of(m).crystalInterval;
                 if (m.crystal || m.level > 1) m.crystalProgress += dt * DigSpeedOf(m);
                 if (m.crystalProgress >= interval - 1e-3f)
                 {
@@ -1288,10 +1268,10 @@ namespace DeepColony.Core
         {
             if (!b.Active || b.type != BuildingType.Gun) return null;
             var c = CellCenter(b.gx, b.gy);
-            return PickTarget(e => Dist(e.x, e.z, c.x, c.z) <= Config.gunRange);
+            return PickTarget(e => Dist(e.x, e.z, c.x, c.z) <= Config.Of(BuildingType.Gun).range);
         }
 
-        public Enemy HqTarget() => PickTarget(e => DistToHq(e) <= Config.hqCannonRange);
+        public Enemy HqTarget() => State.hqLost ? null : PickTarget(e => DistToHq(e) <= Config.hq.range);
 
         public float DistToHq(Enemy e)
         {
@@ -1324,15 +1304,15 @@ namespace DeepColony.Core
             {
                 var e = s.enemies[i];
                 if (StepMonsterAttack(e, dt)) continue;
-                var hq = HqPos;
-                float d = Dist(e.x, e.z, hq.x, hq.z);
-                if (d > Config.hqRadius)
+                var goal = GoalOf(e);
+                float d = Dist(e.x, e.z, goal.x, goal.z), stop = s.hqLost ? 0f : Config.hqRadius;
+                if (d > stop)
                 {
                     // 블록 중심에 도착하고 남은 거리는 같은 틱의 다음 구간으로 넘긴다.
                     float step = (d > 14f ? Config.approachSpeed * Config.monsterSpeed[(int)e.type] / Config.monsterSpeed[0] : e.speed) * PaceOf(e) * dt;
-                    while (step > 0 && Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius)
+                    while (step > 0 && Dist(e.x, e.z, goal.x, goal.z) > stop)
                     {
-                        float tx = hq.x, tz = hq.z;
+                        float tx = goal.x, tz = goal.z;
                         int target = e.targetBlock;
                         if (target >= 0 && nextBlock[target] != target)
                         {
@@ -1354,20 +1334,33 @@ namespace DeepColony.Core
                             break;
                         }
                     }
-                    if (Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius) continue;
+                    if (Dist(e.x, e.z, goal.x, goal.z) > stop) continue;
                 }
+                if (s.hqLost) continue;
                 s.hp -= e.damage;
                 s.lastDamageCause = CauseOf(e);
                 s.enemies.RemoveAt(i);
             }
         }
 
+        /// <summary>본부 말고 다 지은 건물이 하나라도 남았는지. 강화 중인 것도 센다.</summary>
+        bool AnyStanding => State.buildings.Exists(b => b.Built || b.level > 1) || State.miners.Exists(m => m.Built || m.level > 1);
+
+        void LoseHq()
+        {
+            State.hp = 0f;
+            State.hqLost = true;
+            while (State.crewQueue.Count > 0) CancelWorker(State.crewQueue.Count - 1);
+            BuildRoutes();
+            if (AnyStanding) Notices.Add("본부 파괴! 남은 건물이 모두 부서지면 끝납니다");
+        }
+
         void StepOutcome()
         {
             var s = State;
-            if (s.hp <= 0f)
+            if (s.hp <= 0f && !s.hqLost) LoseHq();
+            if (s.hqLost && !AnyStanding)
             {
-                s.hp = 0f;
                 s.phase = Phase.Lost;
                 return;
             }

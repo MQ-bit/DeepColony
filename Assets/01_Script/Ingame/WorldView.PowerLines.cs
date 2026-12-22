@@ -40,7 +40,7 @@ namespace DeepColony.Game
 
         void SyncPowerLines()
         {
-            int key = 17;
+            int key = s.State.hqLost ? 19 : 17;
             foreach (var b in s.State.buildings) if (s.SendsPower(b)) key = key * 31 + b.id;
             if (key != cableKey)
             {

@@ -204,6 +204,8 @@ namespace DeepColony.Game
                 hq.GetComponent<Renderer>().enabled = false;
                 var roof = Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 225f);
                 hqTop.y = WorldBounds(roof != null ? roof : hqModel).max.y;
+                hqBody = hqModel;
+                hqRoof = roof;
             }
             BuildRim();
             BuildDeposits();
@@ -558,15 +560,6 @@ namespace DeepColony.Game
             }
         }
 
-        float RangeOf(BuildingType t) => t switch
-        {
-            BuildingType.Gun => s.Config.gunRange,
-            BuildingType.Depot => s.Config.depotRange,
-            BuildingType.RepairBay => s.Config.mechRepairRange,
-            BuildingType.Radar => s.Config.radarRange,
-            _ => 0f
-        };
-
         // 지을 자리를 고르거나, 전력을 보내는 건물 또는 전력이 안 닿는 건물을 골랐을 때만 보여 준다
         bool ShowsPower(Selection sel)
         {
@@ -680,14 +673,14 @@ namespace DeepColony.Game
                 else if (s.DepositAt(sel.a, sel.b) != Deposit.None)
                     ShowFootprint(sel.a, sel.b, GameSession.MinerSize, GameSession.MinerSize, Selected);
                 else ShowFootprint(sel.a, sel.b, 1, 1, Selected);
-                if (b != null && RangeOf(b.type) > 0f)
+                if (b != null && s.Config.Of(b.type).range > 0f)
                 {
                     var (x, z) = s.BuildingCenter(b);
-                    ShowRing(V(x, z), RangeOf(b.type));
+                    ShowRing(V(x, z), s.Config.Of(b.type).range);
                 }
-                else if (b == null && s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.gunRange);
+                else if (b == null && s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.Of(BuildingType.Gun).range);
             }
-            else if (sel.kind == SelKind.Hq) ShowRing(Hq, s.Config.hqCannonRange);
+            else if (sel.kind == SelKind.Hq && !s.State.hqLost) ShowRing(Hq, s.Config.hq.range);
             SyncPowerRings(ShowsPower(sel));
             SyncPowerLines();
             if (previewArea.HasValue && sel.kind == SelKind.Cell &&
@@ -708,9 +701,10 @@ namespace DeepColony.Game
                     gunHeads.Remove(kv.Key);
                 }
             BurstLostStructures();
+            if (s.State.hqLost && hqBody != null) RuinHq();
             SyncSet(buildingObjs, st.buildings, CreateBuilding, (b, go) =>
             {
-                float k = b.Built ? 1f : Mathf.Lerp(1f, 0.3f, b.build / s.Config.buildTime);
+                float k = b.Built ? 1f : Mathf.Lerp(1f, 0.3f, b.build / s.Config.Of(b.type).buildTime);
                 go.transform.localScale = Vector3.one * k;
                 bool running = b.Active;
                 var look = Worn(running ? Color.white : OffColor, b.harm, s.MaxHpOf(b));
@@ -730,11 +724,11 @@ namespace DeepColony.Game
 
             SyncSet(minerObjs, st.miners, CreateMiner, (m, go) =>
             {
-                float k = m.Built ? 1f : Mathf.Lerp(1f, 0.3f, m.build / s.Config.buildTime);
+                float k = m.Built ? 1f : Mathf.Lerp(1f, 0.3f, m.build / s.Config.Of(m).buildTime);
                 float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
                 go.transform.localScale = new Vector3(k, k + bob, k);
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.MinerMaxHp));
+                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.MaxHpOf(m)));
                 DrillOre(m, go);
             });
             SyncSet(spoilObjs, st.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.DugOf(m)));
