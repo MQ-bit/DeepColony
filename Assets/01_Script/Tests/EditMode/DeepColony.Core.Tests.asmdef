@@ -1,6 +1,6 @@
 {
     "name": "DeepColony.Core.Tests",
-    "references": ["DeepColony.Core", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["DeepColony.Core", "DeepColony.Game", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll"],

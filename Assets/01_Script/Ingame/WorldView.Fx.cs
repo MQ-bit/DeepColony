@@ -17,7 +17,7 @@ namespace DeepColony.Game
         const float GunInterval = 0.14f, GunUpInterval = 0.09f, HqInterval = 0.75f;
         const float TracerSpeed = 70f, ShellSpeed = 26f;
 
-        enum FxKind { Tracer, Shell, Flash, Spark, Ore }
+        enum FxKind { Tracer, Shell, Flash, Spark, Ore, Puddle }
 
         sealed class Fx
         {
@@ -28,6 +28,7 @@ namespace DeepColony.Game
             public Vector3 from, to, velocity;
             public float age, life, size;
             public Enemy target;
+            public Mech mech;
         }
 
         readonly List<Fx> fxLive = new List<Fx>();
@@ -89,9 +90,10 @@ namespace DeepColony.Game
             Spawn(FxKind.Flash, point, 0.28f, s.Config.emergencyRadius * 0.7f, ShellColor);
             Spawn(FxKind.Flash, point, 0.14f, s.Config.emergencyRadius * 0.4f, FlashColor);
             Sparks(point, 24, 12f, ShellColor);
+            DustRing(point, 7f, 1.8f, 12);
         }
 
-        void Shoot(FxKind kind, Vector3 from, Vector3 to, float speed, Enemy target, Color color, float size)
+        Fx Shoot(FxKind kind, Vector3 from, Vector3 to, float speed, Enemy target, Color color, float size)
         {
             var f = Spawn(kind, from, Mathf.Max(0.04f, Vector3.Distance(from, to) / speed), size, color);
             f.from = from;
@@ -100,16 +102,18 @@ namespace DeepColony.Game
             if (kind == FxKind.Tracer)
             {
                 f.t.rotation = Quaternion.LookRotation(to - from);
-                f.t.localScale = new Vector3(0.09f, 0.09f, 1.1f);
+                f.t.localScale = new Vector3(0.09f, 0.09f, 1.1f) * size;
             }
+            return f;
         }
 
-        void Sparks(Vector3 at, int count, float speed, Color color)
+        void Sparks(Vector3 at, int count, float speed, Color color, Vector3 push = default)
         {
+            if (fxLive.Count > BusyFx) count = Mathf.Min(count, 1);
             for (int i = 0; i < count; i++)
             {
                 var f = Spawn(FxKind.Spark, at, Random.Range(0.35f, 0.6f), Random.Range(0.12f, 0.24f), color);
-                f.velocity = (Random.onUnitSphere + Vector3.up * 1.2f).normalized * speed * Random.Range(0.5f, 1f);
+                f.velocity = (Random.onUnitSphere + Vector3.up * 1.2f).normalized * speed * Random.Range(0.5f, 1f) + push;
                 f.t.rotation = Random.rotation;
             }
         }
@@ -126,7 +130,7 @@ namespace DeepColony.Game
                 }
             if (f == null)
             {
-                var shape = kind == FxKind.Tracer || kind == FxKind.Spark || kind == FxKind.Ore ? PrimitiveType.Cube : PrimitiveType.Sphere;
+                var shape = kind == FxKind.Tracer || kind == FxKind.Spark || kind == FxKind.Ore ? PrimitiveType.Cube : kind == FxKind.Puddle ? PrimitiveType.Cylinder : PrimitiveType.Sphere;
                 var go = Prim(shape, SurfaceRoot, at, Vector3.one, color);
                 go.name = kind.ToString();
                 Kill(go.GetComponent<Collider>());
@@ -142,6 +146,7 @@ namespace DeepColony.Game
             f.t.localScale = Vector3.one * size;
             f.velocity = Vector3.zero;
             f.target = null;
+            f.mech = null;
             f.age = 0f;
             f.life = life;
             f.size = size;
@@ -178,6 +183,11 @@ namespace DeepColony.Game
                     case FxKind.Flash:
                         f.t.localScale = Vector3.one * (f.size * (u < 0.25f ? u / 0.25f : 1f - (u - 0.25f) / 0.75f));
                         break;
+                    case FxKind.Puddle:
+                        // 확 퍼졌다가 끝에 말라 사라진다
+                        float wide = f.size * Mathf.Min(1f - Mathf.Pow(1f - Mathf.Clamp01(f.age * 6f), 3f), (1f - u) * 3f);
+                        f.t.localScale = new Vector3(wide, 0.02f, wide);
+                        break;
                     case FxKind.Spark:
                         f.velocity += Vector3.down * 16f * dt;
                         f.t.position += f.velocity * dt;
@@ -193,7 +203,7 @@ namespace DeepColony.Game
             if (f.kind == FxKind.Tracer)
             {
                 Spawn(FxKind.Flash, f.to, 0.07f, 0.5f, FlashColor);
-                Sparks(f.to, 2, 5f, TracerColor);
+                Sparks(f.to, 2, 5f, f.target != null ? GooColor : TracerColor);
             }
             else if (f.kind == FxKind.Shell)
             {
@@ -205,7 +215,9 @@ namespace DeepColony.Game
                 if (f.kind == FxKind.Ore) Sparks(f.to, 2, 2.5f, f.color);
                 return;
             }
-            if (f.target != null && enemyObjs.ContainsKey(f.target)) enemyFlash[f.target] = 0.04f;
+            float power = f.kind == FxKind.Shell ? 1f : 0.3f * f.size;
+            if (f.target != null) HitMonster(f.target, f.from, power);
+            if (f.mech != null) HitMech(f.mech, f.from, 0.6f);
         }
     }
 }

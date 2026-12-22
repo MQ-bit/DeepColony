@@ -744,6 +744,7 @@ namespace DeepColony.Game
             SyncSet(enemyObjs, st.enemies, CreateMonster, SyncMonster);
             SyncMechs();
             UpdateFx();
+            UpdateImpacts();
         }
 
         GameObject CreateBuilding(Building b)
