@@ -101,7 +101,7 @@ namespace DeepColony.Core
         public bool Active => enabled && hp > 0f;
     }
 
-    public enum MonsterType { Nibbler, Spitter, Stomper }
+    public enum MonsterType { Nibbler, Spitter, Stomper, Flapper }
 
     [Serializable]
     public class Enemy

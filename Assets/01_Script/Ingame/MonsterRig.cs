@@ -13,14 +13,14 @@ namespace DeepColony.Game
         public Transform[] arms, legs;
         [Tooltip("침이나 물기가 나가는 자리")]
         public Transform mouth;
-        [Tooltip("등껍질까지의 높이. 죽을 때 뒤집힌 채 바닥에 닿게 한다")]
+        [Tooltip("등껍질까지의 높이. 죽을 때 뒤집힌 채 바닥에 닿게 한다. Flapper는 떨어지는 높이다")]
         public float height = 1f;
 
         // 인덱스 = MonsterType
-        static readonly float[] AttackTime = { 0.5f, 1.1f, 1.3f };
-        static readonly float[] Stride = { 0.7f, 0.75f, 1.6f };
-        static readonly float[] Hop = { 0.16f, 0.1f, 0.06f };
-        static readonly float[] Reach = { 0.24f, 0.14f, 0.3f };
+        static readonly float[] AttackTime = { 0.5f, 1.1f, 1.3f, 0.9f };
+        static readonly float[] Stride = { 0.7f, 0.75f, 1.6f, 2.4f };
+        static readonly float[] Hop = { 0.16f, 0.1f, 0.06f, 0f };
+        static readonly float[] Reach = { 0.24f, 0.14f, 0.3f, 0.3f };
         const float StrikeAt = 0.55f;
         public const float DeathTime = 1.5f;
 
@@ -117,7 +117,8 @@ namespace DeepColony.Game
             if (kind == MonsterType.Spitter) jaw.localScale = jawScale * (1f + 0.4f * windup - 0.25f * thrust);
             else jaw.localRotation = jawRest * Quaternion.Euler(38f * windup + 9f * hop + 2f * (1f + breath), 0f, 0f);
 
-            for (int i = 0; i < arms.Length; i++)
+            if (kind == MonsterType.Flapper) Flap(windup, thrust);
+            else for (int i = 0; i < arms.Length; i++)
             {
                 float side = i == 0 ? -1f : 1f;
                 float swing = kind == MonsterType.Stomper ? -75f * windup + 30f * thrust : -50f * windup + 25f * thrust;
@@ -136,7 +137,32 @@ namespace DeepColony.Game
                     Stride[k] * 0.22f * Mathf.Max(0f, Mathf.Sin(a)), -Stride[k] * 0.25f * Mathf.Cos(a)) * gait;
                 legs[i].localRotation = Quaternion.identity;
             }
-            if (Current == Motion.Death) Topple(elapsed / DeathTime);
+            if (Current != Motion.Death) return;
+            if (kind == MonsterType.Flapper) Crash(elapsed / DeathTime);
+            else Topple(elapsed / DeathTime);
+        }
+
+        // arms가 날개다. 날개를 내리칠 때 몸이 떠오르고, 나아갈 때는 앞으로 기운다
+        void Flap(float windup, float thrust)
+        {
+            float beat = cycle * 10f;
+            body.localPosition += Vector3.up * (0.1f * Mathf.Sin(beat + 2.4f));
+            body.localRotation *= Quaternion.Euler(14f * gait, 0f, 0f);
+            for (int i = 0; i < arms.Length; i++)
+                arms[i].localRotation = armRest[i] * Quaternion.Euler(0f, 0f, (i == 0 ? -1f : 1f) * (34f * Mathf.Sin(beat) + 8f + 30f * windup - 40f * thrust));
+        }
+
+        // 힘이 풀려 빙글 돌며 떨어진 뒤 납작해진다
+        void Crash(float u)
+        {
+            float fall = Mathf.Clamp01(u / 0.4f);
+            fall *= fall;
+            float flat = Mathf.SmoothStep(0f, 1f, (u - 0.8f) / 0.2f), squash = 1f - 0.94f * flat;
+            pivot.localScale = new Vector3(1f + 0.35f * flat, squash, 1f + 0.35f * flat);
+            pivot.localPosition = Vector3.down * (height * fall * squash);
+            body.localRotation = Quaternion.Euler(0f, 0f, 540f * fall);
+            for (int i = 0; i < arms.Length; i++)
+                arms[i].localRotation = armRest[i] * Quaternion.Euler(0f, 0f, (i == 0 ? -1f : 1f) * Mathf.Lerp(50f, -12f, fall));
         }
 
         // 튀어 올라 뒤집힌 뒤 다리를 버둥거리다 납작해진다

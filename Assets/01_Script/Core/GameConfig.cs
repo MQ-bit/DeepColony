@@ -140,11 +140,11 @@ namespace DeepColony.Core
         public float extraScoutMinActive = 5f;
         public float waveReward = 30f;
 
-        // 몬스터. 인덱스 = MonsterType (Nibbler, Spitter, Stomper). 체력은 waveHp·finalHp에 곱한다
-        public float[] monsterHpMul = { 1f, 1.25f, 5f };
-        public float[] monsterSpeed = { 2f, 1.6f, 1.2f };
-        public float[] monsterDps = { 2f, 3f, 8f };
-        public float[] monsterRange = { 1.2f, 7f, 2.8f };
+        // 몬스터. 인덱스 = MonsterType (Nibbler, Spitter, Stomper, Flapper). 체력은 waveHp·finalHp에 곱한다
+        public float[] monsterHpMul = { 1f, 1.25f, 5f, 0.9f };
+        public float[] monsterSpeed = { 2f, 1.6f, 1.2f, 2.4f };
+        public float[] monsterDps = { 2f, 3f, 8f, 2.5f };
+        public float[] monsterRange = { 1.2f, 7f, 2.8f, 4f };
         // 본부 포(hqCannonRange - hqRadius)보다 짧아야 포탑이 없어도 웨이브가 끝난다
         public float monsterHqRange = 3f;
 
@@ -164,6 +164,7 @@ namespace DeepColony.Core
         // waveCount 가운데 몇 마리인지. 나머지는 Nibbler
         public int[] waveSpitters = { 0, 2, 2, 3 };
         public int[] waveStompers = { 0, 0, 1, 1 };
+        public int[] waveFlappers = { 0, 0, 2, 2 };
 
         public int crystalGoal = 30;
         public float finalDuration = 45f;
@@ -171,6 +172,7 @@ namespace DeepColony.Core
         public int finalGroupCount = 7;
         public int finalSpitters = 2;
         public int finalStompers = 1;
+        public int finalFlappers = 1;
         public float finalHp = 24f;
         public float finalSpawnInterval = 1f;
 

@@ -12,7 +12,7 @@ public static class MonsterBuilder
     const string ScenePath = "Assets/00_Scene/MonsterDemo.unity";
 
     // Ink, Bone, White, Black, Dust는 메카 팔레트와 같은 색이다.
-    // 세 종이 같은 배색을 쓴다: 등딱지는 Shell·Plate, 몸과 팔은 Skin, 뒤로 물러나 보여야 할 다리는 Shade.
+    // 모두 같은 배색을 쓴다: 등딱지는 Shell·Plate, 몸과 팔은 Skin, 뒤로 물러나 보여야 할 다리는 Shade.
     // 침뱉이만 한눈에 구분되도록 Lilac·LilacShade를 쓴다
     const int Ink = 0, Skin = 1, Shade = 2, Shell = 3, Plate = 4, Bone = 5, White = 6, Belly = 7, Mouth = 8, Tongue = 9, Acid = 10, Dust = 11, Black = 12, Lilac = 13, LilacShade = 14;
     static readonly string[] Colors =
@@ -243,6 +243,74 @@ public static class MonsterBuilder
         Finish(rig, body, head, jaw, eyes, P(0, -0.1f, 0.7f));
     }
 
+    // 통통한 박쥐 용. 위에서 내려다보는 화면에서 알아보게 날개를 몸보다 훨씬 크게 편다
+    static void Flapper(MonsterRig rig)
+    {
+        rig.height = 1.62f;
+        var body = New(rig.pivot, "Body", P(0, 2f, 0));
+        body.Soft(Skin, P(0, 0, 0), 0.74f, 0.66f, 0.92f);
+        body.Soft(Belly, P(0, -0.2f, 0.06f), 0.52f, 0.3f, 0.7f);
+        for (int i = 0; i < 3; i++)
+        {
+            body.Soft(i == 1 ? Plate : Shell, P(0, 0.17f - i * 0.03f, 0.2f - i * 0.25f), 0.72f - i * 0.07f, 0.42f, 0.32f, R(8));
+            body.Taper(Bone, P(0, 0.33f - i * 0.04f, 0.14f - i * 0.25f), P(0, 0.56f - i * 0.07f, -0.04f - i * 0.27f), 0.07f);
+        }
+        // 꼬리는 아래로 말렸다가 앞을 겨눈다
+        body.Taper(Skin, P(0, -0.02f, -0.36f), P(0, -0.3f, -0.98f), 0.2f, 0.13f, P(0, 0.08f, -0.04f));
+        body.Taper(Skin, P(0, -0.28f, -0.96f), P(0, -0.6f, -0.62f), 0.135f, 0.08f, P(0, -0.09f, -0.09f));
+        body.Tube(Ink, P(0, -0.57f, -0.68f), P(0, -0.6f, -0.61f), 0.105f);
+        body.Taper(Bone, P(0, -0.6f, -0.62f), P(0, -0.6f, -0.24f), 0.1f, 0, P(0, -0.03f, 0));
+        foreach (int s in Sides)
+        {
+            body.Taper(Shade, P(s * 0.17f, -0.22f, 0f), P(s * 0.2f, -0.42f, -0.1f), 0.08f, 0.07f);
+            foreach (int f in Sides) body.Taper(Bone, P(s * 0.2f + f * 0.035f, -0.4f, -0.09f), P(s * 0.2f + f * 0.05f, -0.53f, -0.02f), 0.035f);
+        }
+
+        var head = New(body.t, "Head", P(0, 0.1f, 0.5f));
+        head.Soft(Skin, P(0, 0, 0.06f), 0.66f, 0.46f, 0.54f);
+        head.Soft(Shell, P(0, 0.15f, -0.02f), 0.72f, 0.34f, 0.56f);
+        head.Soft(Mouth, P(0, -0.13f, 0.22f), 0.46f, 0.14f, 0.24f);
+        foreach (int s in Sides)
+        {
+            head.Taper(Plate, P(s * 0.23f, 0.22f, -0.1f), P(s * 0.42f, 0.5f, -0.5f), 0.12f, 0, P(s * 0.05f, 0.05f, 0));
+            head.Taper(Bone, P(s * 0.12f, -0.12f, 0.33f), P(s * 0.11f, -0.29f, 0.36f), 0.05f);
+            head.Soft(Plate, P(s * 0.175f, 0.3f, 0.25f), 0.35f, 0.13f, 0.36f, R(-4, 0, s * 16));
+        }
+        var eyes = New(head.t, "Eyes", P(0, 0.14f, 0.3f));
+        Eye(eyes, -0.165f, 0, 0.155f, new Vector2(0.2f, -0.16f));
+        Eye(eyes, 0.165f, 0, 0.155f, new Vector2(-0.2f, -0.16f));
+
+        var jaw = New(head.t, "Jaw", P(0, -0.14f, 0.04f));
+        jaw.Soft(Skin, P(0, -0.06f, 0.15f), 0.48f, 0.13f, 0.42f);
+        jaw.Soft(Tongue, P(0, 0.01f, 0.18f), 0.22f, 0.05f, 0.3f, R(-6));
+
+        rig.arms = new Transform[2];
+        rig.legs = new Transform[0];
+        for (int i = 0; i < 2; i++)
+        {
+            int s = Sides[i];
+            var wing = New(body.t, "Wing" + i, P(s * 0.28f, 0.16f, 0.06f));
+            var wrist = P(s * 0.62f, 0.2f, 0.2f);
+            wing.Taper(Shell, P(0, 0, 0), wrist, 0.13f, 0.1f, P(0, 0.03f, 0.02f));
+            wing.Tube(Ink, wrist * 0.8f, wrist * 0.94f, 0.125f);
+            wing.Soft(Plate, wrist, 0.26f, 0.24f, 0.26f);
+            wing.Taper(Bone, wrist, wrist + P(s * 0.05f, 0.1f, 0.34f), 0.07f);
+            // 손가락뼈 사이마다 얇은 막을 한 장씩 겹친다
+            var tips = new[] { P(s * 1.62f, 0.12f, -0.02f), P(s * 1.36f, 0f, -0.62f), P(s * 0.8f, -0.05f, -0.86f), P(s * 0.12f, -0.08f, -0.6f) };
+            for (int k = 0; k < tips.Length; k++)
+            {
+                if (k < 3) wing.Taper(Shell, wrist, tips[k], 0.075f, 0.02f, P(0, 0.03f, 0));
+                if (k == 0) continue;
+                var end = (tips[k - 1] + tips[k]) / 2;
+                var span = end - wrist;
+                wing.Soft(k == 2 ? Plate : Skin, wrist + span * 0.47f, (tips[k] - tips[k - 1]).magnitude * 0.98f, 0.05f, span.magnitude * 1.02f, Quaternion.LookRotation(span));
+            }
+            rig.arms[i] = wing.t;
+            wing.Save("FlapperWing" + i);
+        }
+        Finish(rig, body, head, jaw, eyes, P(0, -0.08f, 0.42f));
+    }
+
     static void Finish(MonsterRig rig, Part body, Part head, Part jaw, Part eyes, Vector3 mouth)
     {
         body.Save(rig.kind + "Body");
@@ -266,7 +334,8 @@ public static class MonsterBuilder
             rig.pivot.SetParent(root.transform, false);
             if (kind == MonsterType.Nibbler) Nibbler(rig);
             else if (kind == MonsterType.Spitter) Spitter(rig);
-            else Stomper(rig);
+            else if (kind == MonsterType.Stomper) Stomper(rig);
+            else Flapper(rig);
             return PrefabUtility.SaveAsPrefabAsset(root, Folder + kind + ".prefab");
         }
         finally { Object.DestroyImmediate(root); }
@@ -306,7 +375,7 @@ public static class MonsterBuilder
         var root = new GameObject("MonsterDemo");
         var demo = root.AddComponent<MonsterDemo>();
         demo.monsters = new MonsterRig[prefabs.Length];
-        float[] x = { -2.9f, -0.75f, 2.5f };
+        float[] x = { -4.3f, -2.4f, 0.4f, 3.8f };
         for (int i = 0; i < prefabs.Length; i++)
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(prefabs[i], root.transform);
@@ -345,7 +414,7 @@ public static class MonsterBuilder
         if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         if (!AssetDatabase.IsValidFolder(Folder.TrimEnd('/'))) AssetDatabase.CreateFolder("Assets/03_Model", "Monsters");
         Palette();
-        MakeScene(new[] { Make(MonsterType.Nibbler), Make(MonsterType.Spitter), Make(MonsterType.Stomper) });
+        MakeScene(new[] { Make(MonsterType.Nibbler), Make(MonsterType.Spitter), Make(MonsterType.Stomper), Make(MonsterType.Flapper) });
         AssetDatabase.SaveAssets();
     }
 }

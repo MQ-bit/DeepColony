@@ -452,9 +452,9 @@ public static class ColonyMechBuilder
         renderer.receiveShadows=false;
     }
 
-    static readonly string[] Units={"Worker","Kestrel","Bastion","Cinder","Nibbler","Spitter","Stomper"};
+    static readonly string[] Units={"Worker","Kestrel","Bastion","Cinder","Nibbler","Spitter","Stomper","Flapper"};
     // 아군은 갑판 위 한 줄, 몬스터는 갑판 앞 땅 위 한 줄
-    static Vector3 Pad(int i)=>i<4?P((i-1.5f)*4.86f,0,0):P((i-5)*4.86f,-0.15f,-10.4f);
+    static Vector3 Pad(int i)=>i<4?P((i-1.5f)*4.86f,0,0):P((i-5.5f)*4.86f,-0.15f,-12f);
 
     static void Deck(Transform parent)
     {
@@ -520,11 +520,11 @@ public static class ColonyMechBuilder
             RenderSettings.ambientLight=new Color(0.74f,0.79f,0.9f);
             RenderSettings.fog=false;
             var cam=Node(root.transform,"Main Camera",Vector3.zero).gameObject.AddComponent<Camera>();
-            cam.tag="MainCamera";cam.orthographic=true;cam.orthographicSize=5.95f;
+            cam.tag="MainCamera";cam.orthographic=true;cam.orthographicSize=6.4f;
             cam.backgroundColor=new Color(0.13f,0.17f,0.24f);
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.transform.rotation=R(24);
-            cam.transform.position=P(0,0.97f,-4.6f)-cam.transform.forward*20f;
+            cam.transform.position=P(0,0.97f,-5.4f)-cam.transform.forward*20f;
             show.showcaseCamera=cam;
             Deck(root.transform);
             show.units=new Transform[Units.Length];

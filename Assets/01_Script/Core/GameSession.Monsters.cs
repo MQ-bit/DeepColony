@@ -18,23 +18,29 @@ namespace DeepColony.Core
         {
             MonsterType.Spitter => "침뱉이",
             MonsterType.Stomper => "쿵쿵이",
+            MonsterType.Flapper => "펄럭이",
             _ => "깨물이"
         };
 
         public float MaxHpOf(Building b) => Config.buildingHp[(int)b.type];
 
         // 느린 놈이 떼보다 먼저 나와 길에서 추월당하지 않게 뒤에서부터 채운다
-        static MonsterType TypeAt(int i, int total, int spitters, int stompers) =>
+        static MonsterType TypeAt(int i, int total, int spitters, int stompers, int flappers) =>
             i >= total - stompers ? MonsterType.Stomper :
-            i >= total - stompers - spitters ? MonsterType.Spitter : MonsterType.Nibbler;
+            i >= total - stompers - spitters ? MonsterType.Spitter :
+            i >= total - stompers - spitters - flappers ? MonsterType.Flapper : MonsterType.Nibbler;
+
+        // 나는 놈은 길 블록을 따르지 않고 본부로 곧장 온다
+        int FirstBlock(MonsterType type, float x, float z) => type == MonsterType.Flapper ? -1 : EntryBlock(x, z);
 
         void QueueSpawn(MonsterType type, int dir, float hp, float at) => State.spawnQueue.Add(new PendingSpawn
             { type = type, dir = dir, offset = RandomOffset(), hp = hp * Config.monsterHpMul[(int)type], at = at });
 
         string WaveMix(int wave)
         {
-            int spitters = Pick(Config.waveSpitters, wave), stompers = Pick(Config.waveStompers, wave);
-            return (spitters > 0 ? $" · {NameOf(MonsterType.Spitter)} {spitters}" : "") +
+            int spitters = Pick(Config.waveSpitters, wave), stompers = Pick(Config.waveStompers, wave), flappers = Pick(Config.waveFlappers, wave);
+            return (flappers > 0 ? $" · {NameOf(MonsterType.Flapper)} {flappers}" : "") +
+                (spitters > 0 ? $" · {NameOf(MonsterType.Spitter)} {spitters}" : "") +
                 (stompers > 0 ? $" · {NameOf(MonsterType.Stomper)} {stompers}" : "");
         }
 

@@ -778,7 +778,8 @@ public class GameSessionTests
         foreach (var e in s.State.enemies) q.Add((e.type, e.maxHp));
         foreach (var p in s.State.spawnQueue) q.Add((p.type, p.hp));
         Assert.AreEqual(8, q.Count);
-        for (int i = 0; i < 5; i++) Assert.AreEqual((MonsterType.Nibbler, 20f), q[i]);
+        for (int i = 0; i < 3; i++) Assert.AreEqual((MonsterType.Nibbler, 20f), q[i]);
+        for (int i = 3; i < 5; i++) Assert.AreEqual((MonsterType.Flapper, 18f), q[i]);
         Assert.AreEqual((MonsterType.Spitter, 25f), q[5]);
         Assert.AreEqual((MonsterType.Spitter, 25f), q[6]);
         Assert.AreEqual((MonsterType.Stomper, 100f), q[7]);
@@ -815,7 +816,7 @@ public class GameSessionTests
     [Test]
     public void Stomper_And_Spitter_StopInsideHqCannonRange_AndKeepHitting()
     {
-        foreach (var t in new[] { MonsterType.Spitter, MonsterType.Stomper })
+        foreach (var t in new[] { MonsterType.Spitter, MonsterType.Stomper, MonsterType.Flapper })
         {
             SetUp();
             var e = Monster(t, 2.5f, 12f);
@@ -827,6 +828,26 @@ public class GameSessionTests
             Assert.Less(e.hp, 999f, "포탑이 없어도 본부 포가 닿는다");
             StringAssert.Contains(GameSession.NameOf(t), s.State.lastDamageCause);
         }
+    }
+
+    [Test]
+    public void Flapper_SpawnsWithoutPath_AndFliesStraightToHq()
+    {
+        s.State.waveNumber = 2;
+        s.State.vibration = 100f;
+        Run(22f);
+        var spawned = s.State.enemies.FindAll(x => x.type == MonsterType.Flapper);
+        Assert.AreEqual(2, spawned.Count);
+        foreach (var f in spawned) Assert.AreEqual(-1, f.targetBlock, "길 블록을 받지 않는다");
+
+        SetUp();
+        var e = Monster(MonsterType.Flapper, 31f, 23f);
+        e.targetBlock = -1;
+        var hq = s.HqPos;
+        float slope = (e.z - hq.z) / (e.x - hq.x);
+        Run(2f);
+        Assert.Less(e.x, 25f);
+        Assert.AreEqual(slope, (e.z - hq.z) / (e.x - hq.x), 0.001f, "본부로 곧장 난다");
     }
 
     [Test]

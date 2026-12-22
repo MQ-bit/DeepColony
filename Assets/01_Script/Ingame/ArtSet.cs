@@ -18,7 +18,7 @@ namespace DeepColony.Game
         public GameObject battery;
         [Tooltip("MechType 순서: Kestrel, Bastion, Cinder")]
         public GameObject[] mechs = new GameObject[0];
-        [Tooltip("MonsterType 순서: Nibbler, Spitter, Stomper")]
+        [Tooltip("MonsterType 순서: Nibbler, Spitter, Stomper, Flapper")]
         public GameObject[] monsters = new GameObject[0];
         public GameObject cooler;
         public GameObject radar;
