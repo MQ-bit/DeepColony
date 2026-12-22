@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DeepColony.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -14,7 +15,7 @@ namespace DeepColony.Game
         public int a, b, c;
     }
 
-    // 한 판을 돌리는 진입점: 고정 틱, 입력, 카메라.
+    // 한 판을 돌리는 진입점: 고정 틱과 선택 입력.
     public class GameBootstrap : MonoBehaviour
     {
         const float MaxFrameDelta = 0.25f;
@@ -33,18 +34,7 @@ namespace DeepColony.Game
         [SerializeField] MinerSpec crystalMinerSpec;
         [SerializeField] BuildingSpec[] buildingSpecs = new BuildingSpec[0];
 
-        [Header("Camera")]
-        [SerializeField] float camPitch = 58f;
-        [SerializeField] float camFov = 38f;
-        [SerializeField] float surfaceDistance = 43f;
-        [SerializeField] float minDistance = 12f;
-        [SerializeField] float maxDistance = 108f;
-        [Tooltip("휠 한 칸에 바뀌는 거리 비율")]
-        [SerializeField] float zoomStep = 0.12f;
-        [SerializeField] float panSpeed = 34f;
-        [SerializeField] float edgeScrollPixels = 10f;
-        // 에디터에서는 마우스가 Game 뷰 가장자리에 머물면 카메라가 계속 밀려 기본으로 끈다
-        [SerializeField] bool edgeScrollInEditor;
+        [SerializeField] CameraRig rig = new CameraRig();
 
         public GameSession Session { get; private set; }
         public WorldView View { get; private set; }
@@ -55,11 +45,8 @@ namespace DeepColony.Game
         Camera cam;
         GameHud hud;
         float accumulator;
-        float distance, distanceTarget;
         uint mapSeed;
         bool unfocused;
-        Vector3 pan;
-        Vector3 panTarget;
         Vector2Int? hover;
         public Vector2Int? Hover => hover;
         Vector2? press;
@@ -74,7 +61,7 @@ namespace DeepColony.Game
             cam = Camera.main;
             hud = gameObject.AddComponent<GameHud>();
             hud.Open(this, hudPanel, hudLayout);
-            distance = distanceTarget = surfaceDistance;
+            rig.Open(cam);
             NewGame();
         }
 
@@ -96,7 +83,7 @@ namespace DeepColony.Game
             press = null;
             DragBox = null;
             accumulator = 0f;
-            pan = panTarget = View.Hq;
+            rig.Enter(View.Stage);
             SetPaused(false);
         }
 
@@ -132,7 +119,7 @@ namespace DeepColony.Game
             foreach (var n in Session.Notices) hud.Toast(n);
             Session.Notices.Clear();
             View.Sync(Sel, hover);
-            UpdateCamera();
+            rig.Update();
         }
 
 #if !UNITY_EDITOR
@@ -141,12 +128,9 @@ namespace DeepColony.Game
 #endif
 
         // 적이 들어올 방향이 보이게 카메라를 옮긴다
-        public void FocusDir(int dir)
-        {
-            panTarget = ClampPan(View.SpawnCenter(dir));
-        }
+        public void FocusDir(int dir) => rig.FocusAt(View.Stage.SpawnCenter(dir));
 
-        public void FocusAt(float x, float z) => panTarget = ClampPan(new Vector3(x, 0f, z));
+        public void FocusAt(float x, float z) => rig.FocusAt(new Vector3(x, 0f, z));
 
         void HandleInput()
         {
@@ -156,10 +140,10 @@ namespace DeepColony.Game
             hover = null;
             if (Paused) return;
             // 메카를 골라 둔 채 우클릭하면 취소 대신 이동 명령이다
-            bool order = mouse != null && mouse.rightButton.wasPressedThisFrame && !AimingFire && View.MechSelection.Count > 0;
+            bool order = mouse != null && mouse.rightButton.wasPressedThisFrame && !AimingFire && View.Mechs.Picked.Count > 0;
             if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (mouse != null && mouse.rightButton.wasPressedThisFrame && !order))
                 ClearSelection();
-            HandlePan(kb, mouse);
+            rig.Pan(kb, mouse);
             if (mouse == null || Session.Over)
             {
                 press = null;
@@ -171,19 +155,16 @@ namespace DeepColony.Game
             bool add = kb != null && kb.shiftKey.isPressed;
             // 끌다가 HUD 위에서 놓아도 선택이 끝나도록 HUD 검사보다 먼저 처리한다
             if (DragSelect(mouse, pos, add) || hud.IsPointerOver(pos)) return;
-            // 휠 한 칸 값이 플랫폼마다 달라(Windows 120, WebGL 등) 방향만 쓴다
-            float wheel = mouse.scroll.ReadValue().y;
-            if (wheel != 0f)
-                distanceTarget = Mathf.Clamp(distanceTarget * (1f - Mathf.Sign(wheel) * zoomStep), minDistance, maxDistance);
+            rig.Zoom(mouse.scroll.ReadValue().y);
             bool hit = Physics.Raycast(cam.ScreenPointToRay(pos), out var info, 1000f);
             var click = hit ? info.collider.GetComponent<Clickable>() : null;
-            if (click != null && click.kind == ClickKind.Ground && View.PointToCell(info.point, out int hx, out int hy) &&
+            if (click != null && click.kind == ClickKind.Ground && View.Stage.PointToCell(info.point, out int hx, out int hy) &&
                 Session.State.regions[Session.Map.RegionOfCell(hx, hy)].claimed && !Session.Map.IsReservedCell(hx, hy))
                 hover = new Vector2Int(hx, hy);
 
             if (order)
             {
-                var enemy = View.EnemyAt(cam, pos, EnemyPickRadius * PixelScale);
+                var enemy = View.Monsters.At(cam, pos, EnemyPickRadius * PixelScale);
                 if (enemy != null) OrderAttack(enemy);
                 else if (hit) OrderMove(info.point);
                 return;
@@ -195,7 +176,7 @@ namespace DeepColony.Game
                 if (click == null) { ClearSelection(); return; }
                 var err = Session.Battle.EmergencyFire(info.point.x, info.point.z);
                 if (err != null) hud.Toast(err);
-                else View.Explosion(info.point);
+                else View.Bursts.Explosion(info.point);
                 AimingFire = false;
                 return;
             }
@@ -211,7 +192,7 @@ namespace DeepColony.Game
                 ClickMech(click.id, add);
                 return;
             }
-            View.MechSelection.Clear();
+            View.Mechs.Picked.Clear();
             switch (click.kind)
             {
                 case ClickKind.Hq:
@@ -246,11 +227,11 @@ namespace DeepColony.Game
             if (mouse.leftButton.isPressed) return true;
             press = null;
             DragBox = null;
-            var before = new System.Collections.Generic.List<Mech>(View.MechSelection);
-            if (!add) View.MechSelection.Clear();
-            View.SelectMechsIn(cam, box);
+            var before = new List<Mech>(View.Mechs.Picked);
+            if (!add) View.Mechs.Picked.Clear();
+            View.Mechs.PickIn(cam, box);
             // 빈 땅을 끌었을 때 고른 부대가 풀리지 않게 한다
-            if (View.MechSelection.Count == 0) View.MechSelection.UnionWith(before);
+            if (View.Mechs.Picked.Count == 0) View.Mechs.Picked.UnionWith(before);
             else Sel = new Selection { kind = SelKind.Mech };
             return true;
         }
@@ -261,34 +242,34 @@ namespace DeepColony.Game
             press = null;
             DragBox = null;
             AimingFire = false;
-            View.MechSelection.Clear();
+            View.Mechs.Picked.Clear();
         }
 
         void ClickMech(int id, bool add)
         {
-            var m = View.MechById(id);
+            var m = View.Mechs.ById(id);
             if (m == null) return;
-            if (!add) View.MechSelection.Clear();
-            if (add && View.MechSelection.Contains(m)) View.MechSelection.Remove(m);
-            else View.MechSelection.Add(m);
-            Sel = View.MechSelection.Count > 0 ? new Selection { kind = SelKind.Mech } : default;
+            if (!add) View.Mechs.Picked.Clear();
+            if (add && View.Mechs.Picked.Contains(m)) View.Mechs.Picked.Remove(m);
+            else View.Mechs.Picked.Add(m);
+            Sel = View.Mechs.Picked.Count > 0 ? new Selection { kind = SelKind.Mech } : default;
         }
 
         void OrderMove(Vector3 point)
         {
-            Session.Squad.OrderMove(View.MechSelection, point.x, point.z);
-            View.MoveMarker(point);
+            Session.Squad.OrderMove(View.Mechs.Picked, point.x, point.z);
+            View.Mechs.MoveMarker(point);
         }
 
         void OrderAttack(Enemy e)
         {
-            foreach (var m in View.MechSelection) Session.Squad.OrderAttack(m, e);
-            View.AttackMarker(e);
+            foreach (var m in View.Mechs.Picked) Session.Squad.OrderAttack(m, e);
+            View.Mechs.AttackMarker(e);
         }
 
         void ClickGround(Vector3 point)
         {
-            if (!View.PointToCell(point, out int gx, out int gy)) { Sel = default; return; }
+            if (!View.Stage.PointToCell(point, out int gx, out int gy)) { Sel = default; return; }
             (gx, gy) = Session.Ore.MinerOrigin(gx, gy);
             int region = Session.Map.RegionOfCell(gx, gy);
             var r = Session.State.regions[region];
@@ -300,60 +281,7 @@ namespace DeepColony.Game
                 Sel = new Selection { kind = SelKind.Cell, a = gx, b = gy };
         }
 
-        void HandlePan(Keyboard kb, Mouse mouse)
-        {
-            var dir = Vector2.zero;
-            if (kb != null)
-            {
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) dir.y += 1f;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) dir.y -= 1f;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) dir.x += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) dir.x -= 1f;
-                if (kb.spaceKey.wasPressedThisFrame) { panTarget = View.Hq; distanceTarget = surfaceDistance; }
-            }
-            if (mouse != null && Application.isFocused && (!Application.isEditor || edgeScrollInEditor))
-            {
-                var p = mouse.position.ReadValue();
-                bool inside = p.x >= 0f && p.y >= 0f && p.x <= Screen.width && p.y <= Screen.height;
-                if (inside)
-                {
-                    if (p.x < edgeScrollPixels) dir.x -= 1f;
-                    if (p.x > Screen.width - edgeScrollPixels) dir.x += 1f;
-                    if (p.y < edgeScrollPixels) dir.y -= 1f;
-                    if (p.y > Screen.height - edgeScrollPixels) dir.y += 1f;
-                }
-            }
-            if (dir != Vector2.zero)
-                panTarget = ClampPan(panTarget + new Vector3(dir.x, 0f, dir.y).normalized * panSpeed * Time.unscaledDeltaTime);
-        }
-
-        Vector3 ClampPan(Vector3 p)
-        {
-            // 맵 끝 절벽이 화면 가장자리에 걸리도록 가장자리보다 두 칸 안쪽까지만 움직인다
-            float lim = Session.Map.HalfWorld - Session.Config.cellSize * 2f;
-            return new Vector3(Mathf.Clamp(p.x, -lim, lim), 0f, Mathf.Clamp(p.z, -lim, lim));
-        }
-
-        void UpdateCamera()
-        {
-            float k = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
-            pan = Vector3.Lerp(pan, panTarget, k);
-            distance = Mathf.Lerp(distance, distanceTarget, k);
-            PlaceCamera(cam, pan, distance);
-        }
-
-        public void PlaceCamera(Camera target) => PlaceCamera(target, Vector3.zero, surfaceDistance);
-
-        void PlaceCamera(Camera target, Vector3 focus, float dist)
-        {
-            // 세로로 좁은 화면에서도 같은 가로 폭이 보이게 한다
-            dist *= Mathf.Max(1f, (16f / 9f) / target.aspect);
-            target.orthographic = false;
-            target.fieldOfView = camFov;
-            target.transform.rotation = Quaternion.Euler(camPitch, 0f, 0f);
-            target.transform.position = focus - target.transform.forward * dist;
-            WorldView.ApplyHaze(target, dist);
-        }
+        public void PlaceCamera(Camera target) => rig.Place(target);
 
         public ArtSet Art => art;
 

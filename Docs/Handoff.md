@@ -45,17 +45,22 @@ cd DeepColony
 | `Core/Invasion/`, `Core/Monster/` | 경보와 침공의 시기·방향·구성, 몬스터의 이동·공격과 기관포·본부포 |
 | `Core/Mech/` | `MechFactory` 생산 대기열, `MechSquad` 명령·표적·사격, `MechMovement` 길찾기(A*. 몬스터는 `ColonyMap`의 길 지도를 함께 쓴다)와 걷기 |
 | `Core/Research/ResearchLab.cs` | 본부 연구의 가격과 배수. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
-| `Assets/07_Data/Mech/*.asset` (`Ingame/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
-| `Assets/07_Data/Building/*.asset` (`Ingame/HqSpec.cs`, `MinerSpec.cs`, `BuildingSpec.cs`) | 본부, 채굴기 두 종, 건물 9종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `ColonyMap.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
-| `Ingame/WorldView*.cs` | 상태를 읽어 화면에 그리기만 한다. 파일별 담당은 Fx(사격 효과), Economy(돌·낮밤 조명), Mining(채광·운반 연출), Mechs(메카 표시), Assembly(로봇이 메카 공장에 들어가 메카로 나오는 연출), Monsters(몬스터 표시), Worker(작업 로봇), PowerLines(전력관과 전류), Cliffs(지형) |
-| `Ingame/GameBootstrap.cs` | 입력, 카메라, `Session.Tick` 호출, `View.Sync` 호출 |
-| `Ingame/WorldView.Construction.cs` | 건설 연출. 비계 안에서 시설이 땅 위로 솟고, 강화는 제자리에 비계만 두른다 |
-| `Ingame/WorldView.BuildingFx.cs` | 시설 작동 연출과 체력에 따라 번지는 연기·불. 켜진 시설만 움직이고, 연기와 불빛은 파티클 두 개에 모아 그린다. 재질은 `Resources/BuildingFx.mat` |
+| `Assets/07_Data/Mech/*.asset` (`Ingame/Mech/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
+| `Assets/07_Data/Building/*.asset` (`Ingame/Building/HqSpec.cs`, `BuildingSpec.cs`, `Ingame/Mining/MinerSpec.cs`) | 본부, 채굴기 두 종, 건물 9종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `ColonyMap.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
+| `Ingame/GameBootstrap.cs`, `Ingame/CameraRig.cs` | 게임을 시작하는 곳. 선택 입력을 받고 `Session.Tick`과 `View.Sync`를 부른다. 카메라 이동·확대와 그 수치는 `CameraRig`에 있다 |
+| `Ingame/World/WorldView.cs` | 상태를 읽어 화면에 그리기만 한다. 아래 표시 클래스들을 만들고 매 프레임 정해진 순서로 갱신한다. 입력과 HUD는 `View.Mechs`, `View.Stage`처럼 골라 부른다 |
+| `Ingame/World/` (그 밖) | `ViewStage` 격자 좌표를 화면 위치로, `ViewKit`·`ViewPaint` 모델 놓기와 색 입히기 도우미, `Sky` 낮밤 조명과 안개, `MarkerView` 선택·사거리·침공 방향 표시 |
+| `Ingame/Terrain/` | 흙바닥, 구역 땅, 절벽, 구덩이, 장식, 광맥과 돌 |
+| `Ingame/Building/` | 건물·본부 모델과 사격, `ScaffoldView` 건설 연출(비계 안에서 시설이 땅 위로 솟고, 강화는 제자리에 비계만 두른다), `BuildingFx` 작동 연출과 체력에 따라 번지는 연기·불(켜진 시설만 움직인다), `PowerLineView` 전력관과 전류 |
+| `Ingame/Mining/`, `Ingame/Worker/` | 채굴기, 작업 로봇의 일 배정·길찾기·걸음·짐. `WorkerTransit`은 로봇이 메카 공장에 들어가 메카로 나오는 연출 |
+| `Ingame/Monster/`, `Ingame/Mech/` | 몬스터와 메카의 표시, 사격 효과, 맞고 죽는 반응 |
+| `Ingame/Effect/` | `FxPool` 탄·불꽃·파편, `AirFx` 연기와 불빛(파티클 두 개에 모아 그린다. 재질은 `Resources/BuildingFx.mat`), `Bursts` 폭발과 먼지 묶음 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
-| `UI/GameHud.cs` | 상단 바, 알림, 방향 표시, 긴급 사격, 일시정지·끝 화면을 채운다 |
-| `UI/GameHud.Selection.cs` | 선택 정보 카드와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
+| `UI/GameHud.cs`, `UI/HudPanel.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`에 있다 |
+| `UI/TopBar.cs`, `AlertPanel.cs`, `CombatPanel.cs`, `WorldMarkers.cs`, `GameScreens.cs`, `HudTooltip.cs` | 상단 바, 알림 버튼, 긴급 사격, 방향 표시와 선택 상자, 일시정지·끝 화면, 말풍선 |
+| `UI/SelectionCard.cs`, `UI/BuildMenu.cs` | 선택 정보 카드와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
 | `UI/MiniMap.cs` | 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
-| `Ingame/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
+| `Ingame/Mech/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
 | `Editor/HudIconBuilder.cs` | `Tools/DeepColony/Rebuild HUD Icons` 메뉴로 건물·메카 모델을 찍어 `Assets/03_Sprite/Hud/`의 그림을 다시 만든다. 모델을 바꾼 뒤에 실행한다 |
 | `Editor/ColonyMechBuilder.cs` | `Assets/02_Prefab/Ingame/` 메카 프리팹과 `Assets/03_Model/ColonyMechs/` 메시·재질을 생성한다 |
 

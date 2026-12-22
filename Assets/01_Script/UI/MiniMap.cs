@@ -54,7 +54,7 @@ namespace DeepColony.Game
                 FillCells(b.gx, b.gy, size.w, size.h, BuildingColor, b.Built);
             }
             if (!st.hqLost) Dot(s.Map.HqPos.x, s.Map.HqPos.z, Mathf.RoundToInt(ColonyMap.HqSize * s.Config.cellSize * Side / span), BuildingColor);
-            foreach (var p in view.WorkerPositions) Dot(p.x, p.z, 3, UnitColor);
+            foreach (var p in view.Workers.Positions) Dot(p.x, p.z, 3, UnitColor);
             foreach (var m in st.mechs) Dot(m.x, m.z, 5, UnitColor);
             foreach (var e in st.enemies)
                 if (s.Battle.IsSpotted(e)) Dot(e.x, e.z, e.type == MonsterType.Stomper ? 8 : 4, EnemyColor);
