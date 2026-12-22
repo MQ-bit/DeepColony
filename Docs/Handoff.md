@@ -4,27 +4,27 @@
 
 ## 1. 지금 상태
 
-- 작업 브랜치는 **`feature/mech-controls`**(`feature/mech-economy` 위에 쌓음)이고 원격에 push되어 있다. 아직 develop에 합치지 않았다.
-- 이 브랜치에 지금까지의 작업이 모두 들어 있다(아래 순서로 쌓임).
-  - develop 커밋 2개: 맵 개편(`8d70daa`), 전투 메카 3종과 유닛 데모 씬(`f931f05`)
+- 지금까지의 작업이 모두 **`develop`**에 합쳐져 있다. 새 작업은 develop에서 브랜치를 만들어 시작한다.
+- 합친 순서는 아래와 같다.
+  - 맵 개편(`8d70daa`), 전투 메카 3종과 유닛 데모 씬(`f931f05`)
   - `feature/attack-fx`: 예광탄·포탄·폭발 효과(`e215c14`), 계획 문서(`bafffa9`, `3cf9577`)
   - `feature/mech-economy`: 자원 체계(`8b832c2`), 메카 시뮬레이션(`5492a7c`), 메카 화면 연결(`d10527a`), SCV식 건설(`c8adafe`), 이 문서
   - `feature/mech-controls`: 드래그 선택, 공격 대상 지정, 메카 밀어내기, 건설 주문 순서, 좁은 화면 HUD, 작업 로봇 생산
-- develop(`f931f05`)은 원격에도 push되어 있다. feature 브랜치는 그 위에 쌓은 커밋들이다.
-- EditMode 테스트는 50개 모두 통과한다. 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 로봇 건설을 화면으로 확인했다.
+  - `feature/monsters`: 몬스터 3종과 시설 내구도. 규칙은 [Monsters.md](Monsters.md)에 있다
+- EditMode 테스트는 56개 모두 통과한다. 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 로봇 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법
 
 ```bash
 git clone https://github.com/MQ-bit/DeepColony.git
 cd DeepColony
-git checkout feature/mech-controls
 ```
 
 - Unity **6000.3.22f1**로 연다. 처음 열 때는 Library를 새로 만드느라 오래 걸린다.
 - 게임은 `Assets/00_Scene/SampleScene.unity`에서 Play로 실행한다.
   - `BuildingDemo.unity`는 시설 모델을 확인하는 씬이다.
   - `UnitDemo.unity`는 메카 동작을 확인하는 씬이다.
+  - `MonsterDemo.unity`는 몬스터 동작을 확인하는 씬이다.
 - 테스트는 Test Runner의 EditMode 탭에서 돌린다. 테스트 코드는 `Assets/01_Script/Tests/EditMode/GameSessionTests.cs`에 있다.
 
 ## 3. 코드 구조
@@ -87,7 +87,6 @@ git checkout feature/mech-controls
 
 ## 5. 남은 일
 
-1. **develop에 합칠지 정하기.** `feature/mech-economy`와 그 위에 쌓은 `feature/mech-controls`가 대상이다.
-2. **걷는 시간 어림.** `GameSession.WalkTime`은 맨해튼 거리에 30%를 더해 계산한다. 그래서 화면 로봇의 도착과 실제 건설 시작이 1~2초쯤 어긋날 수 있다.
-3. **확인하지 못한 것.** Cinder의 화염 효과는 화면으로 따로 보지 못했다. 수치 균형(건설 4초, 메카 비용 등)도 실제로 한 판을 해 보며 맞춰 보지 않았다.
-4. **좁은 화면의 글자 잘림.** 패널은 겹치지 않지만, 화면 비율이 1:1쯤으로 좁으면 상단 바와 하단 안내 글자가 잘린다.
+1. **걷는 시간 어림.** `GameSession.WalkTime`은 맨해튼 거리에 30%를 더해 계산한다. 그래서 화면 로봇의 도착과 실제 건설 시작이 1~2초쯤 어긋날 수 있다.
+2. **확인하지 못한 것.** Cinder의 화염 효과는 화면으로 따로 보지 못했다. 수치 균형(건설 4초, 메카 비용 등)도 실제로 한 판을 해 보며 맞춰 보지 않았다.
+3. **좁은 화면의 글자 잘림.** 패널은 겹치지 않지만, 화면 비율이 1:1쯤으로 좁으면 상단 바와 하단 안내 글자가 잘린다.
