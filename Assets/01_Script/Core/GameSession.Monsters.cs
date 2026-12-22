@@ -103,9 +103,32 @@ namespace DeepColony.Core
             if (e.type == MonsterType.Nibbler) return found;
             foreach (var m in State.mechs)
                 if (m.hp > 0f) Consider(Dist(e.x, e.z, m.x, m.z), range, new MonsterTarget { mech = m, x = m.x, z = m.z });
+            if (State.hqLost) return found;
             var hq = HqPos;
             Consider(DistToHq(e) - Config.hqRadius, Math.Min(range, Config.monsterHqRange), new MonsterTarget { x = hq.x, z = hq.z });
             return found;
+        }
+
+        /// <summary>적이 향하는 곳. 본부를 잃으면 가장 가까운 시설이다.</summary>
+        (float x, float z) GoalOf(Enemy e)
+        {
+            var goal = HqPos;
+            if (!State.hqLost) return goal;
+            float best = float.PositiveInfinity;
+            foreach (var b in State.buildings)
+            {
+                var size = SizeOf(b.type);
+                float d = DistToArea(e.x, e.z, b.gx, b.gy, size.w, size.h);
+                if (d < best) (best, goal) = (d, BuildingCenter(b));
+            }
+            foreach (var m in State.miners)
+            {
+                float d = DistToArea(e.x, e.z, m.gx, m.gy, MinerSize, MinerSize);
+                var c = CellCenter(m.gx, m.gy);
+                float shift = (MinerSize - 1) * Config.cellSize * 0.5f;
+                if (d < best) (best, goal) = (d, (c.x + shift, c.z + shift));
+            }
+            return goal;
         }
 
         public static bool IsRanged(MonsterType type) => type == MonsterType.Spitter || type == MonsterType.Flapper;
@@ -113,7 +136,7 @@ namespace DeepColony.Core
         // 원거리는 같은 방향의 근접을 앞세운다. 아주 멈추면 근접이 막혔을 때 침공이 끝나지 않아 늦추기만 한다
         float PaceOf(Enemy e)
         {
-            if (!IsRanged(e.type)) return 1f;
+            if (!IsRanged(e.type) || State.hqLost) return 1f;
             float pace = 1f, d = DistToHq(e);
             foreach (var o in State.enemies)
             {
@@ -138,23 +161,20 @@ namespace DeepColony.Core
             if (t.mech != null) t.mech.hp -= damage;
             else if (t.building != null) t.building.harm += damage;
             else if (t.miner != null) t.miner.harm += damage;
-            else
-            {
-                State.hp -= damage;
-                State.lastDamageCause = CauseOf(e);
-            }
+            else State.hp -= damage;
+            if (t.mech == null) State.lastDamageCause = CauseOf(e);
             return true;
         }
 
         /// <summary>본부·시설·채굴기·메카의 시야에 들어왔거나 켜진 레이더에 잡힌 적인지.</summary>
         public bool IsSpotted(Enemy e)
         {
-            if (Dist(e.x, e.z, 0f, 0f) <= Config.hqRadius + Config.sightRange) return true;
+            if (!State.hqLost && Dist(e.x, e.z, 0f, 0f) <= Config.hqRadius + Config.sightRange) return true;
             foreach (var b in State.buildings)
             {
                 if (!b.Built) continue;
                 var c = BuildingCenter(b);
-                if (Dist(e.x, e.z, c.x, c.z) <= (b.type == BuildingType.Radar && b.Active ? Config.radarRange : Config.sightRange)) return true;
+                if (Dist(e.x, e.z, c.x, c.z) <= (b.type == BuildingType.Radar && b.Active ? Config.Of(BuildingType.Radar).range : Config.sightRange)) return true;
             }
             foreach (var m in State.miners)
             {
@@ -169,7 +189,7 @@ namespace DeepColony.Core
         // 파괴되면 환급은 없지만 안에 있던 작업 로봇과 생산 대기열 비용은 돌아온다
         void StepStructures(float dt)
         {
-            bool fighting = State.phase == Phase.Combat;
+            bool fighting = State.phase == Phase.Combat || State.enemies.Count > 0;
             float heal = fighting ? 0f : Config.structureRepairHps * dt;
             for (int i = State.buildings.Count - 1; i >= 0; i--)
             {
@@ -185,7 +205,7 @@ namespace DeepColony.Core
             for (int i = State.miners.Count - 1; i >= 0; i--)
             {
                 var m = State.miners[i];
-                if (m.harm < MinerMaxHp)
+                if (m.harm < MaxHpOf(m))
                 {
                     m.harm = Math.Max(0f, m.harm - heal);
                     continue;

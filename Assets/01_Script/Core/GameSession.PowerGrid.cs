@@ -2,18 +2,16 @@ using System.Collections.Generic;
 
 namespace DeepColony.Core
 {
-    // 전력 영역. 본부에서 시작하고, 원 안에 완전히 들어간 태양광·저장소·중계기가 다시 원을 펼친다
+    // 전력 영역. 본부와 추가 본부(첫 본부를 잃으면 남은 태양광도)에서 시작하고, 원 안에 완전히 들어간 태양광·저장소·중계기가 다시 원을 펼친다
     public partial class GameSession
     {
-        public float PowerRangeOf(BuildingType t) => t switch
-        {
-            BuildingType.Solar or BuildingType.Battery => Config.sourcePowerRange,
-            BuildingType.Relay => Config.relayPowerRange,
-            _ => 0f
-        };
+        public float PowerRangeOf(BuildingType t) => Config.Of(t).powerRange;
 
         // 강화하는 동안 원이 사라지면 그 너머가 모두 꺼지므로 한 번 지은 것은 계속 잇는다
         bool Spreads(Building b) => PowerRangeOf(b.type) > 0f && (b.Built || b.level > 1);
+
+        // 이어진 곳이 없어도 스스로 전력을 내는 것
+        bool IsPowerRoot(Building b) => Spreads(b) && (b.type == BuildingType.Hq || (State.hqLost && b.type == BuildingType.Solar));
 
         public bool SendsPower(Building b) => b.linked && Spreads(b);
 
@@ -21,7 +19,7 @@ namespace DeepColony.Core
         public IEnumerable<(float x, float z, float range)> PowerAreas()
         {
             var hq = HqPos;
-            yield return (hq.x, hq.z, Config.hqPowerRange);
+            if (!State.hqLost) yield return (hq.x, hq.z, Config.hq.powerRange);
             foreach (var b in State.buildings)
             {
                 if (!SendsPower(b)) continue;
@@ -34,7 +32,8 @@ namespace DeepColony.Core
         public List<(Building from, Building to)> PowerLinks()
         {
             var links = new List<(Building from, Building to)>();
-            var joined = new List<Building> { null };
+            var joined = new List<Building>();
+            if (!State.hqLost) joined.Add(null);
             var rest = State.buildings.FindAll(SendsPower);
             while (rest.Count > 0)
             {
@@ -43,7 +42,7 @@ namespace DeepColony.Core
                 foreach (var a in joined)
                 {
                     var p = a == null ? HqPos : BuildingCenter(a);
-                    float range = a == null ? Config.hqPowerRange : PowerRangeOf(a.type);
+                    float range = a == null ? Config.hq.powerRange : PowerRangeOf(a.type);
                     foreach (var b in rest)
                     {
                         var c = BuildingCenter(b);
@@ -55,7 +54,14 @@ namespace DeepColony.Core
                         to = b;
                     }
                 }
-                if (to == null) break;
+                if (to == null)
+                {
+                    int root = rest.FindIndex(IsPowerRoot);
+                    if (root < 0) break;
+                    joined.Add(rest[root]);
+                    rest.RemoveAt(root);
+                    continue;
+                }
                 links.Add((from, to));
                 joined.Add(to);
                 rest.Remove(to);
@@ -71,7 +77,7 @@ namespace DeepColony.Core
 
         void LinkPower()
         {
-            foreach (var b in State.buildings) b.linked = false;
+            foreach (var b in State.buildings) b.linked = IsPowerRoot(b);
             for (bool grew = true; grew;)
             {
                 grew = false;

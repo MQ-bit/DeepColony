@@ -8,7 +8,7 @@ namespace DeepColony.Core
     /// <summary>지상 칸의 매장물. 광맥은 채굴기 생산 증가, 결정맥에는 결정 채굴기만 선다.</summary>
     public enum Deposit { None, Vein, Crystal }
 
-    public enum BuildingType { Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay }
+    public enum BuildingType { Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay, Hq }
 
     // 0=북 1=동 2=남 3=서. 월드 +z가 북쪽.
     public static class Dirs
@@ -140,7 +140,9 @@ namespace DeepColony.Core
     {
         public Phase phase = Phase.Mining;
         public float time;
+        /// <summary>본부 체력.</summary>
         public float hp;
+        public bool hqLost;
         public float ore;
         public int crystals;
         public float vibration;
@@ -172,6 +174,8 @@ namespace DeepColony.Core
         public float crewProgress;
         /// <summary>본부 연구 단계. 인덱스 = Research.</summary>
         public int[] research = new int[4];
+        /// <summary>끝낸 첫 안내 목표 수. 건물이 부서져도 되돌아가지 않는다.</summary>
+        public int goal;
         /// <summary>칸마다 남은 지표 암석 광물. 0이면 돌이 없다.</summary>
         public float[] rocks = new float[0];
         /// <summary>칸마다 채굴기가 캘 수 있는 남은 양. 결정맥 칸은 결정 개수다.</summary>

@@ -40,7 +40,7 @@ namespace DeepColony.Game
 
         void SyncPowerLines()
         {
-            int key = 17;
+            int key = s.State.hqLost ? 19 : 17;
             foreach (var b in s.State.buildings) if (s.SendsPower(b)) key = key * 31 + b.id;
             if (key != cableKey)
             {
@@ -111,7 +111,7 @@ namespace DeepColony.Game
         void AddPulses(Cable cable, ref int n)
         {
             // 태양광은 본부 쪽으로 보내고, 저장소는 모자랄 때만 내보낸다
-            bool back = cable.to.type == BuildingType.Solar || (cable.to.type == BuildingType.Battery && s.GeneratedPower < s.PowerUsed);
+            bool back = cable.to.type == BuildingType.Solar || cable.to.type == BuildingType.Hq || (cable.to.type == BuildingType.Battery && s.GeneratedPower < s.PowerUsed);
             float bright = cable.to.type == BuildingType.Solar ? Mathf.Lerp(0.3f, 1f, Daylight) : 1f;
             int last = cable.path.Length - 1;
             float step = s.Config.cellSize * 0.25f, length = last * step;

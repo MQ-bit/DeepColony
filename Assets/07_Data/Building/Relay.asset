@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa6b6c5d3171b5f41bb75d1911cbd9d9, type: 3}
+  m_Name: Relay
+  m_EditorClassIdentifier: DeepColony.Game::DeepColony.Game.BuildingSpec
+  type: 8
+  stats:
+    ore: 20
+    power: 0
+    hp: 30
+    buildTime: 4
+    upgradeOre: 0
+    upgradeCrystal: 0
+    upgradePower: 0
+    powerRange: 16
+    range: 0
+    dps: 0
+    upgradeDps: 0
+    solarDay: 0
+    solarNight: 0
+    batteryCapacity: 0
+    batteryOutput: 0
+    noiseCut: 0
+    alarmBonus: 0
+    repairHps: 0
+    digSpeed: 0
+    crewCap: 0

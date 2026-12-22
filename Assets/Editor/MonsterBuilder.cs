@@ -9,6 +9,7 @@ using Part = ColonyMechBuilder.Part;
 public static class MonsterBuilder
 {
     public const string Folder = "Assets/03_Model/Monsters/";
+    public const string PrefabFolder = "Assets/02_Prefab/Ingame/";
     const string ScenePath = "Assets/00_Scene/MonsterDemo.unity";
 
     // Ink, Bone, White, Black, Dust는 메카 팔레트와 같은 색이다.
@@ -336,7 +337,7 @@ public static class MonsterBuilder
             else if (kind == MonsterType.Spitter) Spitter(rig);
             else if (kind == MonsterType.Stomper) Stomper(rig);
             else Flapper(rig);
-            return PrefabUtility.SaveAsPrefabAsset(root, Folder + kind + ".prefab");
+            return PrefabUtility.SaveAsPrefabAsset(root, PrefabFolder + kind + ".prefab");
         }
         finally { Object.DestroyImmediate(root); }
     }

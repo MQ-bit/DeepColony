@@ -195,14 +195,16 @@ namespace DeepColony.Game
                 }
             }
 
-            var hq = Prim(PrimitiveType.Cube, SurfaceRoot, Hq + Vector3.up, new Vector3(cfg.cellSize * GameSession.HqSize, 2f, cfg.cellSize * GameSession.HqSize), HqColor);
+            hqView = new GameObject("Hq");
+            hqView.transform.SetParent(SurfaceRoot, false);
+            var hq = Prim(PrimitiveType.Cube, hqView.transform, Hq + Vector3.up, new Vector3(cfg.cellSize * GameSession.HqSize, 2f, cfg.cellSize * GameSession.HqSize), HqColor);
             AddClick(hq, ClickKind.Hq);
-            var hqModel = Model(art.hq, SurfaceRoot, Hq, cfg.cellSize * GameSession.HqSize);
+            var hqModel = Model(art.hq, hqView.transform, Hq, cfg.cellSize * GameSession.HqSize);
             hqTop = Hq + Vector3.up * 2f;
             if (hqModel != null)
             {
                 hq.GetComponent<Renderer>().enabled = false;
-                var roof = Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 225f);
+                var roof = Model(art.hqRoof, hqView.transform, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 225f);
                 hqTop.y = WorldBounds(roof != null ? roof : hqModel).max.y;
             }
             BuildRim();
@@ -558,15 +560,6 @@ namespace DeepColony.Game
             }
         }
 
-        float RangeOf(BuildingType t) => t switch
-        {
-            BuildingType.Gun => s.Config.gunRange,
-            BuildingType.Depot => s.Config.depotRange,
-            BuildingType.RepairBay => s.Config.mechRepairRange,
-            BuildingType.Radar => s.Config.radarRange,
-            _ => 0f
-        };
-
         // 지을 자리를 고르거나, 전력을 보내는 건물 또는 전력이 안 닿는 건물을 골랐을 때만 보여 준다
         bool ShowsPower(Selection sel)
         {
@@ -680,14 +673,14 @@ namespace DeepColony.Game
                 else if (s.DepositAt(sel.a, sel.b) != Deposit.None)
                     ShowFootprint(sel.a, sel.b, GameSession.MinerSize, GameSession.MinerSize, Selected);
                 else ShowFootprint(sel.a, sel.b, 1, 1, Selected);
-                if (b != null && RangeOf(b.type) > 0f)
+                if (b != null && s.Config.Of(b.type).range > 0f)
                 {
                     var (x, z) = s.BuildingCenter(b);
-                    ShowRing(V(x, z), RangeOf(b.type));
+                    ShowRing(V(x, z), s.Config.Of(b.type).range);
                 }
-                else if (b == null && s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.gunRange);
+                else if (b == null && s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.Of(BuildingType.Gun).range);
             }
-            else if (sel.kind == SelKind.Hq) ShowRing(Hq, s.Config.hqCannonRange);
+            else if (sel.kind == SelKind.Hq && !s.State.hqLost) ShowRing(Hq, s.Config.hq.range);
             SyncPowerRings(ShowsPower(sel));
             SyncPowerLines();
             if (previewArea.HasValue && sel.kind == SelKind.Cell &&
@@ -708,16 +701,17 @@ namespace DeepColony.Game
                     gunHeads.Remove(kv.Key);
                 }
             BurstLostStructures();
+            if (s.State.hqLost && hqView != null) BurstHq();
             SyncSet(buildingObjs, st.buildings, CreateBuilding, (b, go) =>
             {
-                float k = b.Built ? 1f : Mathf.Lerp(1f, 0.3f, b.build / s.Config.buildTime);
-                go.transform.localScale = Vector3.one * k;
+                var size = GameSession.SizeOf(b.type);
+                go.transform.localScale = Raise(b, go, size.w, size.h, b.Built ? 0f : b.build / s.Config.Of(b.type).buildTime, b.builder && b.walk <= 0f, b.level > 1);
                 bool running = b.Active;
-                var look = Worn(running ? Color.white : OffColor, b.harm, s.MaxHpOf(b));
+                var look = Worn(running || !b.Built ? Color.white : OffColor, b.harm, s.MaxHpOf(b));
                 if (gunHeads.TryGetValue(b, out var head))
                 {
                     Tint(go, look);
-                    Tint(head.gameObject, running ? (b.level > 1 ? GunUpColor : GunColor) : OffColor);
+                    Tint(head.gameObject, running || !b.Built ? (b.level > 1 ? GunUpColor : GunColor) : OffColor);
                 }
                 else
                     Tint(go, look);
@@ -730,13 +724,14 @@ namespace DeepColony.Game
 
             SyncSet(minerObjs, st.miners, CreateMiner, (m, go) =>
             {
-                float k = m.Built ? 1f : Mathf.Lerp(1f, 0.3f, m.build / s.Config.buildTime);
+                var k = Raise(m, go, GameSession.MinerSize, GameSession.MinerSize, m.Built ? 0f : m.build / s.Config.Of(m).buildTime, m.builder && m.walk <= 0f, m.level > 1);
                 float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
-                go.transform.localScale = new Vector3(k, k + bob, k);
+                go.transform.localScale = k + Vector3.up * bob;
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.MinerMaxHp));
+                Tint(go, Worn(m.Active || !m.Built ? tint : OffColor, m.harm, s.MaxHpOf(m)));
                 DrillOre(m, go);
             });
+            ClearSites();
             SyncSet(spoilObjs, st.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.DugOf(m)));
 
             RetireDeadMonsters();
@@ -766,6 +761,10 @@ namespace DeepColony.Game
                     case BuildingType.Radar: main = Model(art.radar, holder.transform, basePos, cell * 0.7f); break;
                     case BuildingType.RepairBay: main = Model(art.repairBay, holder.transform, basePos, cell * 0.95f); break;
                     case BuildingType.Depot: main = Model(art.depot, holder.transform, basePos, cell * 0.95f); break;
+                    case BuildingType.Hq:
+                        main = Model(art.hq, holder.transform, basePos, cell);
+                        if (main != null) Model(art.hqRoof, holder.transform, new Vector3(basePos.x, WorldBounds(main).max.y - 0.05f, basePos.z), cell * 0.85f, 225f);
+                        break;
                     default: main = Model(art.landingPad, holder.transform, basePos, cell * 0.98f); break;
                 }
                 if (main == null)

@@ -21,6 +21,7 @@ namespace DeepColony.Core
         public string BuyResearch(Research r)
         {
             if (Over) return "게임이 끝났습니다";
+            if (!HasHq) return "본부가 부서졌습니다";
             float cost = CostOf(r);
             int crystals = CrystalsOf(r);
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
@@ -30,7 +31,7 @@ namespace DeepColony.Core
             float hqBefore = HqMaxHp;
             State.research[(int)r]++;
             // 늘어난 최대치만큼 지금 체력도 채워 준다
-            State.hp += HqMaxHp - hqBefore;
+            if (!State.hqLost) State.hp += HqMaxHp - hqBefore;
             foreach (var m in State.mechs)
             {
                 float max = MaxHpOf(m.type);
@@ -42,13 +43,13 @@ namespace DeepColony.Core
         }
 
         // 1.2배 같은 소수 오차가 체력 표시를 1 올리지 않도록 반올림한다
-        public float HqMaxHp => (float)Math.Round(Config.hqMaxHp * BonusOf(Research.Armor));
-        public float MinerMaxHp => (float)Math.Round(Config.minerHp * BonusOf(Research.Armor));
-        public float MaxHpOf(Building b) => (float)Math.Round(Config.buildingHp[(int)b.type] * BonusOf(Research.Armor));
+        public float HqMaxHp => (float)Math.Round(Config.hq.hp * BonusOf(Research.Armor));
+        public float MaxHpOf(Miner m) => (float)Math.Round(Config.Of(m).hp * BonusOf(Research.Armor));
+        public float MaxHpOf(Building b) => (float)Math.Round(Config.Of(b.type).hp * BonusOf(Research.Armor));
         public float MaxHpOf(MechType t) => (float)Math.Round(Config.mechs[(int)t].hp * BonusOf(Research.Mech));
 
-        public float GunDps(int level) => (level > 1 ? Config.gunUpgradeDps : Config.gunDps) * BonusOf(Research.Turret);
-        public float HqCannonDps => Config.hqCannonDps * BonusOf(Research.Turret);
+        public float GunDps(int level) => (level > 1 ? Config.Of(BuildingType.Gun).upgradeDps : Config.Of(BuildingType.Gun).dps) * BonusOf(Research.Turret);
+        public float HqCannonDps => Config.hq.dps * BonusOf(Research.Turret);
         public float EmergencyDamage => Config.emergencyDamage * BonusOf(Research.Turret);
     }
 }

@@ -43,7 +43,10 @@ namespace DeepColony.Game
         {
             Clear();
             // 결정맥은 원래 먼 칸에만 생기지만, 한 화면에 보이도록 시작 칸에도 두게 한다
-            session = new GameSession(new GameConfig { startRegion = Start, crystalMinTier = 0, startCrew = 20, crewPower = 0, workerSpeed = 1e6f, buildTime = 1f, rocksPerRegion = 0, hqPowerRange = 1000f });
+            var config = new GameConfig { startRegion = Start, crystalMinTier = 0, startCrew = 20, crewPower = 0, workerSpeed = 1e6f, rocksPerRegion = 0, hq = { powerRange = 1000f } };
+            config.miner.buildTime = config.crystalMiner.buildTime = 1f;
+            foreach (var stats in config.buildings) stats.buildTime = 1f;
+            session = new GameSession(config);
             var st = session.State;
             st.ore = 99999f;
             st.crystals = 99;

@@ -177,7 +177,15 @@ namespace DeepColony.Game
             foreach (var kv in buildingObjs)
                 if (kv.Key.harm >= s.MaxHpOf(kv.Key) && !s.State.buildings.Contains(kv.Key)) Collapse(kv.Value.transform.position);
             foreach (var kv in minerObjs)
-                if (kv.Key.harm >= s.MinerMaxHp && !s.State.miners.Contains(kv.Key)) Collapse(kv.Value.transform.position);
+                if (kv.Key.harm >= s.MaxHpOf(kv.Key) && !s.State.miners.Contains(kv.Key)) Collapse(kv.Value.transform.position);
+        }
+
+        void BurstHq()
+        {
+            Kill(hqView);
+            hqView = null;
+            float side = GameSession.HqSize * s.Config.cellSize * 0.35f;
+            for (int i = 0; i < 5; i++) Collapse(Hq + (i == 4 ? Vector3.up * 2f : Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward * side));
         }
 
         void Collapse(Vector3 at)
