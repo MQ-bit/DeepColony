@@ -154,6 +154,8 @@ namespace DeepColony.Core
         public int[] waveDirs = new int[0];
         public int[] nextDirs = new int[0];
         public int crew;
+        /// <summary>전력이 모자라 멈춘 작업 로봇 수. crew에 포함된다.</summary>
+        public int crewOff;
         /// <summary>작업 로봇 생산 대기열. 취소하면 돌려줄 광물을 담고, 맨 앞을 crewProgress초째 만드는 중이다.</summary>
         public List<float> crewQueue = new List<float>();
         public float crewProgress;

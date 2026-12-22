@@ -86,7 +86,7 @@ namespace DeepColony.Game
             GUI.Label(new Rect(12f, 6f, w, 24f),
                 $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp}</b></color>     " +
                 $"광물 <b>{Mathf.FloorToInt(St.ore)}</b> (+{S.OreIncome:0.#}/초)     " +
-                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}{stored}     {day}     로봇 {S.CrewTotal}/{S.CrewCap} (돌 {S.IdleCrew}, 채굴기 {S.CrewUsed}, 건설 {S.Builders}, 메카 {S.CrewInMechs})     방어 {St.defenses}회", label);
+                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}{stored}     {day}     로봇 {S.CrewTotal}/{S.CrewCap} (돌 {S.IdleCrew}, 채굴기 {S.CrewUsed}, 건설 {S.Builders}, 메카 {S.CrewInMechs}{(St.crewOff > 0 ? $", <color=#ffb040>전력 부족 정지 {St.crewOff}</color>" : "")})     방어 {St.defenses}회", label);
 
             float vib = Mathf.Clamp01(St.vibration / C.alarmThreshold);
             var barRect = new Rect(12f, 32f, 220f, 18f);
@@ -199,7 +199,7 @@ namespace DeepColony.Game
 
         string PowerAfter(int extra)
         {
-            int left = S.PowerSupply - S.PowerUsed - extra;
+            int left = S.PowerSupply - S.PowerCommitted() - extra;
             return left >= 0 ? $"남은 전력 {left}" : $"<color=#ffb040>⚡ 전력 {-left} 부족 — 정지 상태로 설치</color>";
         }
 
@@ -245,7 +245,7 @@ namespace DeepColony.Game
                 string place = deposit == Deposit.Vein ? $"<b>광맥</b> — 채굴기 생산 ×{S.VeinBonus(region)}, 다른 시설은 못 지음"
                     : deposit == Deposit.Crystal ? $"<b>결정맥</b> — 결정 채굴기만 설치 (결정 1개/{C.crystalInterval}초)"
                     : $"빈 자리 — 칸 {RegionName(region)}";
-                GUILayout.Label($"{place} · 남은 전력 {S.PowerSupply - S.PowerUsed}", label);
+                GUILayout.Label($"{place} · 남은 전력 {S.PowerSupply - S.PowerCommitted()}", label);
                 if (deposit == Deposit.None) GUILayout.Label("선택 칸에서 오른쪽과 위로 확장 · 버튼 위에서 부지 확인", label);
                 MinerButton(gx, gy, region, deposit);
                 if (deposit != Deposit.None) return;
@@ -437,6 +437,7 @@ namespace DeepColony.Game
             string cd = St.repairCooldown > 0f ? $" — {Mathf.CeilToInt(St.repairCooldown)}초" : "";
             if (GUILayout.Button($"수리 +{C.repairHp}  (광물 {C.repairCost}){cd}")) Do(S.Repair());
             if (GUILayout.Button($"작업 로봇 생산  (광물 {S.WorkerCost}, {C.crewTime}초) — {S.CrewTotal}/{S.CrewCap}기")) Do(S.QueueWorker());
+            GUILayout.Label($"로봇 유지 전력 ⚡{C.crewPower}씩 · {C.freeCrew}기까지는 본부가 충전", label);
             if (St.crewQueue.Count > 0)
             {
                 GUILayout.BeginHorizontal();

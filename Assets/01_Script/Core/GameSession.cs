@@ -383,7 +383,17 @@ namespace DeepColony.Core
 
         public int PowerSupply => GeneratedPower + BatteryOutput;
 
-        public int PowerUsed
+        // 저장소가 바닥났다가 조금 차자마자 다시 켜면 켜졌다 꺼졌다를 되풀이하므로 4분의 1은 찰 때까지 기다린다
+        int RestartSupply => GeneratedPower + (State.stored >= 0.25f * BatteryCapacity ? BatteryOutput : 0);
+
+        int CrewPowerOf(int running) => Math.Max(0, running - Config.freeCrew) * Config.crewPower;
+
+        public int PowerUsed => DevicePower + CrewPowerOf(State.crew - State.crewOff);
+
+        /// <summary>돌 캐는 로봇을 모두 멈췄을 때의 사용량. 그 로봇들은 남는 전력만 쓰므로 무엇을 켤 수 있는지는 이 값으로 정한다.</summary>
+        public int PowerCommitted(int moreCrew = 0) => DevicePower + CrewPowerOf(Math.Min(State.crew, CrewUsed + Builders + moreCrew));
+
+        int DevicePower
         {
             get
             {
@@ -506,7 +516,7 @@ namespace DeepColony.Core
         }
 
         /// <summary>채굴기에도 건설에도 묶이지 않아 돌을 캐는 작업 로봇 수.</summary>
-        public int IdleCrew => Math.Max(0, State.crew - CrewUsed - Builders);
+        public int IdleCrew => Math.Max(0, State.crew - State.crewOff - CrewUsed - Builders);
 
         public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate : 0f;
 
@@ -700,7 +710,7 @@ namespace DeepColony.Core
             if (!m.Built) return "건설 중입니다";
             if (on && !m.enabled)
             {
-                int lack = PowerUsed + PowerOf(m) - PowerSupply;
+                int lack = PowerCommitted(1) + PowerOf(m) - PowerSupply;
                 if (lack > 0) return $"전력 {lack} 부족";
                 if (CrewUsed >= State.crew) return "작업 로봇 부족 — 본부에서 생산하세요";
             }
@@ -715,7 +725,7 @@ namespace DeepColony.Core
             if (!b.Built) return "건설 중입니다";
             if (on && !b.enabled)
             {
-                int lack = PowerUsed + PowerOf(b) - PowerSupply;
+                int lack = PowerCommitted() + PowerOf(b) - PowerSupply;
                 if (lack > 0) return $"전력 {lack} 부족";
             }
             b.enabled = on;
@@ -800,13 +810,13 @@ namespace DeepColony.Core
             foreach (var b in State.buildings)
             {
                 if (b.type != BuildingType.Gun || !b.Built || b.enabled) continue;
-                while (PowerUsed + PowerOf(b) > PowerSupply)
+                while (PowerCommitted() + PowerOf(b) > PowerSupply)
                 {
                     var m = LowestTierActiveMiner();
                     if (m == null) break;
                     m.enabled = false;
                 }
-                if (PowerUsed + PowerOf(b) <= PowerSupply) b.enabled = true;
+                if (PowerCommitted() + PowerOf(b) <= PowerSupply) b.enabled = true;
             }
         }
 
@@ -915,13 +925,13 @@ namespace DeepColony.Core
             foreach (var m in State.miners)
             {
                 if (m.Built || !StepSite(ref m.builder, ref m.walk, ref m.build, dt)) continue;
-                m.enabled = PowerUsed + PowerOf(m) <= PowerSupply && CrewUsed < State.crew;
+                m.enabled = PowerCommitted(1) + PowerOf(m) <= PowerSupply && CrewUsed < State.crew;
                 m.starved = !m.enabled;
             }
             foreach (var b in State.buildings)
             {
                 if (b.Built || !StepSite(ref b.builder, ref b.walk, ref b.build, dt)) continue;
-                b.enabled = IsPassive(b.type) || PowerUsed + PowerOf(b) <= PowerSupply;
+                b.enabled = IsPassive(b.type) || PowerCommitted() + PowerOf(b) <= PowerSupply;
                 b.starved = !b.enabled;
             }
         }
@@ -936,7 +946,7 @@ namespace DeepColony.Core
                 last.enabled = false;
                 last.starved = true;
             }
-            while (PowerUsed > PowerSupply)
+            while (PowerCommitted() > PowerSupply)
             {
                 var m = LowestTierActiveMiner();
                 if (m != null) { m.enabled = false; m.starved = true; continue; }
@@ -949,26 +959,40 @@ namespace DeepColony.Core
                 last.enabled = false;
                 last.starved = true;
             }
-            // 바닥난 저장소가 조금 차자마자 다시 켜면 켜졌다 꺼졌다를 되풀이하므로 4분의 1은 찰 때까지 기다린다
-            int supply = GeneratedPower + (State.stored >= 0.25f * BatteryCapacity ? BatteryOutput : 0);
+            int supply = RestartSupply;
             foreach (var b in State.buildings)
-                if (b.starved && b.Built && !b.enabled && PowerUsed + PowerOf(b) <= supply)
+                if (b.starved && b.Built && !b.enabled && PowerCommitted() + PowerOf(b) <= supply)
                 {
                     b.enabled = true;
                     b.starved = false;
                 }
             foreach (var x in State.mechs)
-                if (x.starved && !x.enabled && x.hp > 0f && PowerUsed + PowerOf(x) <= supply)
+                if (x.starved && !x.enabled && x.hp > 0f && PowerCommitted() + PowerOf(x) <= supply)
                 {
                     x.enabled = true;
                     x.starved = false;
                 }
             foreach (var m in State.miners)
-                if (m.starved && m.Built && !m.enabled && PowerUsed + PowerOf(m) <= supply && CrewUsed < State.crew)
+                if (m.starved && m.Built && !m.enabled && PowerCommitted(1) + PowerOf(m) <= supply && CrewUsed < State.crew)
                 {
                     m.enabled = true;
                     m.starved = false;
                 }
+            SettleWorkers();
+        }
+
+        // 놀고 있는 로봇은 다른 곳에 쓰고 남은 전력만큼만 움직인다.
+        // 움직이던 로봇은 저장소가 바닥날 때까지, 멈춘 로봇은 저장소가 4분의 1 찬 뒤에 움직인다
+        void SettleWorkers()
+        {
+            int busy = CrewUsed + Builders, idle = Math.Max(0, State.crew - busy), power = DevicePower;
+            int Running(int supply)
+            {
+                int n = Math.Min(idle, Math.Max(0, Config.freeCrew - busy));
+                while (n < idle && power + CrewPowerOf(busy + n + 1) <= supply) n++;
+                return n;
+            }
+            State.crewOff = idle - Math.Max(Math.Min(idle - State.crewOff, Running(PowerSupply)), Running(RestartSupply));
         }
 
         Miner LowestTierActiveMiner()
@@ -1031,7 +1055,9 @@ namespace DeepColony.Core
                     s.crewProgress = 0f;
                     s.crewQueue.RemoveAt(0);
                     s.crew++;
-                    Notices.Add("작업 로봇 완성");
+                    int off = s.crewOff;
+                    SettleWorkers();
+                    Notices.Add(s.crewOff > off ? "작업 로봇 완성 — 전력 부족으로 대기" : "작업 로봇 완성");
                 }
             }
             foreach (var m in s.miners)

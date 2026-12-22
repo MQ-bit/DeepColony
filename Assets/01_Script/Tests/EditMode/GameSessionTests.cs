@@ -611,6 +611,96 @@ public class GameSessionTests
         Assert.IsNull(s.QueueMech(bay, MechType.Kestrel));
     }
 
+    [Test]
+    public void WorkerUpkeep_IdleRobotsRunOnLeftoverPower_FirstThreeAreFree()
+    {
+        s.State.ore = 5000f;
+        Assert.AreEqual(0, s.PowerUsed, "시작 로봇 3기는 본부가 충전한다");
+        s.State.crew = 6;
+        Assert.AreEqual(3, s.PowerUsed);
+        BuildAndFinish(0, 0, BuildingType.Gun);
+        BuildAndFinish(1, 0, BuildingType.Gun);
+        Run(0.1f);
+        Assert.IsTrue(s.BuildingAt(Gx(1), Gy(0)).enabled, "돌 캐던 로봇이 전력을 포탑에 내준다");
+        Assert.AreEqual(6, s.PowerUsed);
+        Assert.AreEqual(1, s.State.crewOff);
+        Assert.AreEqual(5f * s.Config.rockRate, s.RockIncome, 0.001f);
+
+        BuildAndFinish(2, 0, BuildingType.Gun);
+        Run(0.1f);
+        Assert.AreEqual(3, s.State.crewOff);
+        Assert.AreEqual(3, s.IdleCrew, "전력이 없어도 3기는 움직인다");
+        s.Config.baseCrewCap = 7;
+        Assert.IsNull(s.QueueWorker(), "뽑는 것은 막지 않는다");
+        Run(s.Config.crewTime);
+        Assert.Contains("작업 로봇 완성 — 전력 부족으로 대기", s.Notices);
+
+        BuildAndFinish(0, 2, BuildingType.Solar);
+        Run(0.1f);
+        Assert.AreEqual(0, s.State.crewOff, "전력이 생기면 저절로 움직인다");
+    }
+
+    [Test]
+    public void WorkerUpkeep_MinerTakesASleepingRobot_AndCountsItsPower()
+    {
+        s.State.ore = 5000f;
+        Mine(1, 3); Mine(1, 2);
+        FinishSites();
+        BuildAndFinish(0, 0, BuildingType.Gun);
+        s.State.crew = 2;
+        s.Config.freeCrew = 0;
+        Run(0.1f);
+        Assert.AreEqual(1, s.CrewUsed, "공급 6: 포탑 2 + 채굴기 2 + 로봇 1, 둘째 채굴기는 로봇까지 3이 더 든다");
+        Assert.AreEqual(0, s.State.crewOff, "남은 1로 다른 로봇은 돌을 캔다");
+        Assert.AreEqual(6, s.PowerUsed);
+        var off = s.State.miners.Find(m => !m.enabled);
+        Assert.AreEqual("전력 2 부족", s.SetMinerEnabled(off, true));
+        s.Config.startPower = 4;
+        Run(0.1f);
+        s.Config.startPower = 8;
+        Run(0.1f);
+        Assert.AreEqual(2, s.CrewUsed);
+        Assert.AreEqual(8, s.PowerUsed);
+    }
+
+    [Test]
+    public void WorkerUpkeep_BatteryNight_DoesNotFlicker()
+    {
+        s.State.ore = 5000f;
+        // 낮 공급 10, 밤 7, 사용 9: 밤에는 초당 2씩 꺼내 쓰다가 20초 만에 바닥난다
+        s.Config.batteryCapacity = 40f;
+        BuildAndFinish(0, 0, BuildingType.Battery);
+        BuildAndFinish(0, 2, BuildingType.Solar);
+        BuildAndFinish(2, 0, BuildingType.Gun);
+        BuildAndFinish(3, 0, BuildingType.Gun);
+        s.State.crew = 8;
+        int changes = 0, last = s.State.crewOff;
+        while (s.State.time < 200f)
+        {
+            s.Tick(s.Config.tick);
+            if (s.State.crewOff != last) changes++;
+            last = s.State.crewOff;
+            Assert.IsTrue(s.State.buildings.TrueForAll(b => b.Active), "포탑이 먼저다");
+        }
+        Assert.AreEqual(2, changes, "바닥날 때 한 번 멈추고 아침에 한 번 움직인다");
+        Assert.AreEqual(0, s.State.crewOff);
+    }
+
+    [Test]
+    public void WorkerUpkeep_SleepingRobotCanBoardAMech()
+    {
+        var bay = Bay();
+        s.State.crew = 6;
+        s.Config.startPower = -2;
+        Run(0.1f);
+        Assert.AreEqual(3, s.State.crewOff);
+        Assert.IsNull(s.QueueMech(bay, MechType.Bastion));
+        Assert.IsNull(s.QueueMech(bay, MechType.Bastion));
+        Assert.AreEqual(2, s.State.crew);
+        Assert.AreEqual(0, s.State.crewOff);
+        Assert.AreEqual(2, s.IdleCrew);
+    }
+
     // ───── 메카 ─────
 
     Building Bay()

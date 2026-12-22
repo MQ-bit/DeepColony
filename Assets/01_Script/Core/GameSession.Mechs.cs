@@ -45,10 +45,13 @@ namespace DeepColony.Core
             if (b.queue.Count >= Config.mechQueueMax) return $"대기열은 {Config.mechQueueMax}기까지입니다";
             int i = (int)t;
             if (State.ore < Config.mechOre[i]) return $"광물 {Math.Ceiling(Config.mechOre[i] - State.ore)} 부족";
-            if (IdleCrew < Config.mechCrew[i]) return $"작업 로봇 {Config.mechCrew[i] - IdleCrew}기 부족";
+            // 전력이 모자라 멈춘 로봇도 메카에는 탈 수 있다
+            int free = IdleCrew + State.crewOff;
+            if (free < Config.mechCrew[i]) return $"작업 로봇 {Config.mechCrew[i] - free}기 부족";
             if (CrewTotal > CrewCap) return $"로봇 상한 초과 {CrewTotal}/{CrewCap} — 착륙장을 지으세요";
             State.ore -= Config.mechOre[i];
             State.crew -= Config.mechCrew[i];
+            SettleWorkers();
             b.queue.Add(t);
             return null;
         }
@@ -78,7 +81,7 @@ namespace DeepColony.Core
                 float hp = Config.mechHp[(int)t];
                 var m = new Mech { id = id, type = t, x = at.x, z = at.z, hp = hp, maxHp = hp };
                 State.mechs.Add(m);
-                m.enabled = PowerUsed <= PowerSupply;
+                m.enabled = PowerCommitted() <= PowerSupply;
                 m.starved = !m.enabled;
                 Notices.Add(m.enabled ? $"{t} 출격" : $"{t} 출격 — 전력 부족으로 대기");
             }

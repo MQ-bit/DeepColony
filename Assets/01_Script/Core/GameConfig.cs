@@ -77,6 +77,9 @@ namespace DeepColony.Core
         public float crewCost = 50f;
         public float crewTime = 12f;
         public int crewQueueMax = 5;
+        // 유지비. freeCrew기까지는 본부가 충전해 주어 전력 없이도 움직인다
+        public int freeCrew = 3;
+        public int crewPower = 1;
 
         public float gunCost = 45f;
         public int gunPower = 2;

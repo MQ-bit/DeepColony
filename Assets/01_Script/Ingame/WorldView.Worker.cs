@@ -17,7 +17,7 @@ namespace DeepColony.Game
             public (int w, int h) siteSize = (1, 1);
             public object job;
             public float nextCheck;
-            public bool walking, servicing, planned;
+            public bool walking, servicing, planned, off;
         }
 
         const int MaxBots = 16;
@@ -174,8 +174,12 @@ namespace DeepColony.Game
                         break;
                     }
                     int distance = (p - workerHome).sqrMagnitude;
-                    if (distance < best) { best = distance; end = p; }
-                    if (!job && distance == 0) break;
+                    if (distance < best && (job || !bots.Exists(o => o != bot && o.job == null && o.planned && o.end == p)))
+                    {
+                        best = distance;
+                        end = p;
+                        if (!job && distance == 0) break;
+                    }
                 }
                 for (int d = 0; d < 4; d++)
                 {
@@ -195,8 +199,20 @@ namespace DeepColony.Game
         {
             if (!botPrefab || !Application.isPlaying || s.Over) return;
             AssignJobs();
+            int off = s.State.crewOff;
+            foreach (var bot in bots) SetOff(bot, bot.job == null && off-- > 0);
             float dt = Time.deltaTime;
             foreach (var bot in bots) StepBot(bot, dt);
+        }
+
+        // 로봇은 부품마다 재질 색이 달라서 흰색을 덮지 않고 덮어쓴 색을 지워 되돌린다
+        static void SetOff(Bot bot, bool off)
+        {
+            if (bot.off == off) return;
+            bot.off = off;
+            foreach (var r in bot.t.GetComponentsInChildren<Renderer>())
+                if (off) SetColor(r, OffColor);
+                else r.SetPropertyBlock(null);
         }
 
         void StepBot(Bot bot, float dt)
