@@ -1,6 +1,7 @@
 using DeepColony.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace DeepColony.Game
 {
@@ -21,7 +22,8 @@ namespace DeepColony.Game
         const float DragThreshold = 8f;
         const float EnemyPickRadius = 28f;
 
-        [SerializeField] Font hudFont;
+        [SerializeField] PanelSettings hudPanel;
+        [SerializeField] VisualTreeAsset hudLayout;
         [SerializeField] ArtSet art = new ArtSet();
         [Tooltip("메카 스펙. 여기 없는 종류는 GameConfig 기본값을 쓴다")]
         [SerializeField] MechSpec[] mechSpecs = new MechSpec[0];
@@ -71,8 +73,7 @@ namespace DeepColony.Game
         {
             cam = Camera.main;
             hud = gameObject.AddComponent<GameHud>();
-            hud.Game = this;
-            hud.font = hudFont;
+            hud.Open(this, hudPanel, hudLayout);
             distance = distanceTarget = surfaceDistance;
             NewGame();
         }

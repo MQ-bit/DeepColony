@@ -1,0 +1,71 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+    <ui:VisualElement name="dragBox" class="drag-box hidden" picking-mode="Ignore" />
+    <ui:Label name="groundTip" class="ground-tip hidden" picking-mode="Ignore" />
+
+    <ui:VisualElement name="mapPanel" class="metal map-panel">
+      <ui:VisualElement name="map" class="map" />
+      <ui:VisualElement class="legend" picking-mode="Ignore">
+        <ui:VisualElement class="swatch swatch-ally" />
+        <ui:Label text="아군" class="legend-text" />
+        <ui:VisualElement class="swatch swatch-enemy" />
+        <ui:Label text="적" class="legend-text" />
+        <ui:VisualElement class="swatch swatch-ore" />
+        <ui:Label text="광물" class="legend-text" />
+        <ui:VisualElement class="swatch swatch-crystal" />
+        <ui:Label text="결정" class="legend-text" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="alerts" class="alerts" picking-mode="Ignore" />
+
+    <ui:VisualElement class="center-column" picking-mode="Ignore">
+      <ui:Label name="goal" class="goal hidden" picking-mode="Ignore" />
+      <ui:VisualElement name="toasts" class="toasts" picking-mode="Ignore" />
+    </ui:VisualElement>
+
+    <ui:VisualElement name="card" class="metal card hidden" />
+    <ui:VisualElement class="menu-dock" picking-mode="Ignore">
+      <ui:VisualElement name="menu" class="menu hidden" picking-mode="Ignore">
+        <ui:VisualElement name="tabs" class="tabs" picking-mode="Ignore" />
+        <ui:VisualElement name="items" class="metal items" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="combat" class="metal combat" />
+    <ui:Label name="hint" class="hint" picking-mode="Ignore" />
+    <ui:VisualElement name="markers" class="fill" picking-mode="Ignore" />
+
+    <ui:VisualElement name="pauseScreen" class="fill overlay hidden">
+      <ui:Label text="일시정지" class="overlay-title" />
+      <ui:VisualElement name="pauseActions" class="overlay-actions" />
+    </ui:VisualElement>
+
+    <ui:VisualElement name="topBar" class="metal top-bar">
+      <ui:VisualElement name="resources" class="bar-side" />
+      <ui:VisualElement name="threat" class="threat">
+        <ui:VisualElement class="hazard" />
+        <ui:VisualElement class="threat-body">
+          <ui:VisualElement class="threat-row">
+            <ui:Label name="threatText" class="threat-text" />
+            <ui:Label name="threatValue" class="threat-value" />
+          </ui:VisualElement>
+          <ui:VisualElement class="gauge gauge-thin">
+            <ui:VisualElement name="threatFill" class="gauge-fill" />
+          </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="hazard" />
+      </ui:VisualElement>
+      <ui:VisualElement name="clock" class="bar-side bar-right" />
+    </ui:VisualElement>
+
+    <ui:VisualElement name="endScreen" class="fill overlay hidden">
+      <ui:VisualElement class="hazard end-hazard" />
+      <ui:Label text="모든 건물 파괴" class="overlay-title end-title" />
+      <ui:VisualElement class="hazard end-hazard" />
+      <ui:Label name="endStats" class="end-stats" />
+      <ui:Label name="endTip" class="end-tip" />
+      <ui:VisualElement name="endActions" class="overlay-actions" />
+    </ui:VisualElement>
+
+    <ui:Label name="tooltip" class="tooltip hidden" picking-mode="Ignore" />
+  </ui:VisualElement>
+</ui:UXML>

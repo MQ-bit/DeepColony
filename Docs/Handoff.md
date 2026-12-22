@@ -14,7 +14,8 @@
   - `feature/endless-defense`: 무한 막기, 채굴기 매장량과 깊이 파기, 본부 연구. 규칙은 [EndlessDefense.md](EndlessDefense.md)에 있다
   - `feature/building-fx`: 시설 작동·화재 연출, 시야와 레이더에 잡힌 적만 나오는 미니맵
   - `feature/mech-assembly`: 작업 로봇이 메카 공장으로 들어가 메카로 나오는 연출
-- EditMode 테스트는 109개다.
+  - `feature/ui-hud`: UI Toolkit으로 새로 만든 HUD
+- EditMode 테스트는 113개다.
 - 그 전까지의 내용은 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 로봇 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법
@@ -45,9 +46,12 @@ cd DeepColony
 | `Ingame/GameBootstrap.cs` | 입력, 카메라, `Session.Tick` 호출, `View.Sync` 호출 |
 | `Ingame/WorldView.Construction.cs` | 건설 연출. 비계 안에서 시설이 땅 위로 솟고, 강화는 제자리에 비계만 두른다 |
 | `Ingame/WorldView.BuildingFx.cs` | 시설 작동 연출과 체력에 따라 번지는 연기·불. 켜진 시설만 움직이고, 연기와 불빛은 파티클 두 개에 모아 그린다. 재질은 `Resources/BuildingFx.mat` |
-| `UI/GameHud.cs` | IMGUI로 만든 임시 HUD |
+| `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
+| `UI/GameHud.cs` | 상단 바, 알림, 방향 표시, 긴급 사격, 일시정지·끝 화면을 채운다 |
+| `UI/GameHud.Selection.cs` | 선택 정보 카드와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
 | `UI/MiniMap.cs` | 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
 | `Ingame/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
+| `Editor/HudIconBuilder.cs` | `Tools/DeepColony/Rebuild HUD Icons` 메뉴로 건물·메카 모델을 찍어 `Assets/03_Sprite/Hud/`의 그림을 다시 만든다. 모델을 바꾼 뒤에 실행한다 |
 | `Editor/ColonyMechBuilder.cs` | `Assets/02_Prefab/Ingame/` 메카 프리팹과 `Assets/03_Model/ColonyMechs/` 메시·재질을 생성한다 |
 
 ### 지켜 온 원칙
@@ -123,4 +127,3 @@ cd DeepColony
 
 1. **걷는 시간 어림.** `GameSession.WalkTime`은 맨해튼 거리에 30%를 더해 계산한다. 그래서 화면 로봇의 도착과 실제 건설 시작이 1~2초쯤 어긋날 수 있다.
 2. **확인하지 못한 것.** 인페르노의 화염 효과는 화면으로 따로 보지 못했다. 수치 균형(건설 시간, 메카 비용 등)도 실제로 한 판을 해 보며 맞춰 보지 않았다.
-3. **좁은 화면의 글자 잘림.** 패널은 겹치지 않지만, 화면 비율이 1:1쯤으로 좁으면 상단 바와 하단 안내 글자가 잘린다.
