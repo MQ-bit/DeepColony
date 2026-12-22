@@ -12,11 +12,12 @@ public static class MonsterBuilder
     const string ScenePath = "Assets/00_Scene/MonsterDemo.unity";
 
     // Ink, Bone, White, Black, Dust는 메카 팔레트와 같은 색이다.
-    // 세 종이 같은 배색을 쓴다: 등딱지는 Shell·Plate, 몸과 팔은 Skin, 뒤로 물러나 보여야 할 다리는 Shade
-    const int Ink = 0, Skin = 1, Shade = 2, Shell = 3, Plate = 4, Bone = 5, White = 6, Belly = 7, Mouth = 8, Tongue = 9, Acid = 10, Dust = 11, Black = 12;
+    // 세 종이 같은 배색을 쓴다: 등딱지는 Shell·Plate, 몸과 팔은 Skin, 뒤로 물러나 보여야 할 다리는 Shade.
+    // 침뱉이만 한눈에 구분되도록 Lilac·LilacShade를 쓴다
+    const int Ink = 0, Skin = 1, Shade = 2, Shell = 3, Plate = 4, Bone = 5, White = 6, Belly = 7, Mouth = 8, Tongue = 9, Acid = 10, Dust = 11, Black = 12, Lilac = 13, LilacShade = 14;
     static readonly string[] Colors =
     {
-        "202938", "C27FA6", "85507F", "4B3880", "8F72C4", "D8D8CB", "F5F0D7", "E3BBA6", "3B1B33", "E0606C", "B4E84A", "B86440", "111720"
+        "202938", "C27FA6", "85507F", "4B3880", "8F72C4", "D8D8CB", "F5F0D7", "E3BBA6", "3B1B33", "E0606C", "B4E84A", "B86440", "111720", "A9A0DC", "6F66A8"
     };
 
     static Material paint;
@@ -116,17 +117,17 @@ public static class MonsterBuilder
     {
         rig.height = 1.62f;
         var body = New(rig.pivot, "Body", P(0, 0.62f, 0));
-        body.Soft(Skin, P(0, 0.02f, 0.01f), 0.74f, 0.92f, 0.66f);
-        body.Soft(Skin, P(0, -0.13f, 0.03f), 0.86f, 0.66f, 0.76f);
+        body.Soft(Lilac, P(0, 0.02f, 0.01f), 0.74f, 0.92f, 0.66f);
+        body.Soft(Lilac, P(0, -0.13f, 0.03f), 0.86f, 0.66f, 0.76f);
         body.Soft(Shell, P(0, 0.05f, -0.18f), 0.84f, 0.86f, 0.5f);
         for (int i = 0; i < 3; i++)
         {
             body.Soft(Belly, P(0, 0.17f - i * 0.18f, i == 0 ? 0.335f : 0.38f), 0.46f - (i == 2 ? 0.06f : 0), 0.16f, 0.12f);
             body.Taper(Bone, P(0, 0.34f - i * 0.24f, -0.34f), P(0, 0.52f - i * 0.3f, -0.7f - (i == 1 ? 0.07f : 0)), 0.085f);
         }
-        body.Taper(Skin, P(0, 0.3f, -0.02f), P(0, 0.7f, 0.08f), 0.25f, 0.2f);
+        body.Taper(Lilac, P(0, 0.3f, -0.02f), P(0, 0.7f, 0.08f), 0.25f, 0.2f);
         body.Tube(Ink, P(0, 0.4f, 0f), P(0, 0.46f, 0.015f), 0.265f);
-        body.Taper(Skin, P(0, -0.26f, -0.2f), P(0, -0.26f, -1.05f), 0.22f, 0, P(0, -0.08f, 0));
+        body.Taper(Lilac, P(0, -0.26f, -0.2f), P(0, -0.26f, -1.05f), 0.22f, 0, P(0, -0.08f, 0));
         foreach (int s in Sides)
         {
             body.Soft(Acid, P(s * 0.42f, 0.04f, -0.04f), 0.27f, 0.42f, 0.27f);
@@ -139,7 +140,7 @@ public static class MonsterBuilder
             float a = i * 34f * Mathf.Deg2Rad;
             head.Taper(i % 2 == 0 ? Plate : Shell, P(Mathf.Sin(a) * 0.2f, 0.14f + Mathf.Cos(a) * 0.1f, -0.16f), P(Mathf.Sin(a) * 0.68f, 0.14f + Mathf.Cos(a) * 0.62f, -0.48f), 0.15f);
         }
-        head.Soft(Skin, P(0, 0.03f, 0.02f), 0.68f, 0.46f, 0.6f);
+        head.Soft(Lilac, P(0, 0.03f, 0.02f), 0.68f, 0.46f, 0.6f);
         head.Soft(Shell, P(0, 0.18f, -0.07f), 0.74f, 0.34f, 0.58f);
         foreach (int s in Sides)
         {
@@ -151,7 +152,7 @@ public static class MonsterBuilder
         Eye(eyes, 0.175f, 0, 0.155f, new Vector2(-0.12f, -0.2f));
 
         var snout = New(head.t, "Jaw", P(0, -0.06f, 0.28f));
-        snout.Taper(Skin, P(0, 0, -0.06f), P(0, 0, 0.24f), 0.17f, 0.125f);
+        snout.Taper(Lilac, P(0, 0, -0.06f), P(0, 0, 0.24f), 0.17f, 0.125f);
         snout.Z(Plate, 0, 0, 0.22f, 0.1f, 0.135f, 0.16f);
         snout.Z(Mouth, 0, 0, 0.32f, 0.012f, 0.115f);
         snout.Tube(Acid, P(0.03f, -0.09f, 0.32f), P(0.03f, -0.24f, 0.33f), 0.022f, 0.045f, 8);
@@ -161,14 +162,14 @@ public static class MonsterBuilder
         {
             int s = Sides[i];
             var arm = New(body.t, "Arm" + i, P(s * 0.35f, 0.28f, 0.1f));
-            arm.Taper(Skin, P(0, 0, 0), P(s * 0.2f, -0.18f, 0.16f), 0.09f, 0.07f);
+            arm.Taper(Lilac, P(0, 0, 0), P(s * 0.2f, -0.18f, 0.16f), 0.09f, 0.07f);
             arm.Soft(Shell, P(s * 0.21f, -0.19f, 0.18f), 0.18f, 0.15f, 0.16f);
             foreach (int f in Sides) arm.Taper(Bone, P(s * 0.21f + f * 0.05f, -0.21f, 0.23f), P(s * 0.21f + f * 0.08f, -0.32f, 0.38f), 0.045f);
             rig.arms[i] = arm.t;
             arm.Save("SpitterArm" + i);
         }
         var leg = New(rig.pivot, "Leg", Vector3.zero);
-        leg.Taper(Shade, P(0, 0.08f, 0), P(0, 0.45f, -0.02f), 0.13f, 0.16f);
+        leg.Taper(LilacShade, P(0, 0.08f, 0), P(0, 0.45f, -0.02f), 0.13f, 0.16f);
         leg.Soft(Shell, P(0, 0.09f, 0.06f), 0.3f, 0.18f, 0.4f);
         for (int k = -1; k <= 1; k++) leg.Soft(Bone, P(k * 0.088f, 0.055f, 0.27f), 0.07f, 0.1f, 0.08f);
         rig.legs = Legs(rig.pivot, leg, "SpitterLeg", P(-0.24f, 0, 0.04f), P(0.24f, 0, 0.04f));
