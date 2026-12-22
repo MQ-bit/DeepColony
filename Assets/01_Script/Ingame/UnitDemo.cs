@@ -18,6 +18,7 @@ namespace DeepColony.Game
         Vector3[] origins;
         Quaternion[] rotations;
         MechRig[] rigs;
+        MonsterRig[] monsters;
         Animator worker;
         Transform drill;
         Quaternion drillRest;
@@ -32,11 +33,13 @@ namespace DeepColony.Game
             origins = new Vector3[units.Length];
             rotations = new Quaternion[units.Length];
             rigs = new MechRig[units.Length];
+            monsters = new MonsterRig[units.Length];
             for (int i = 0; i < units.Length; i++)
             {
                 origins[i] = units[i].position;
                 rotations[i] = units[i].rotation;
                 rigs[i] = units[i].GetComponent<MechRig>();
+                monsters[i] = units[i].GetComponent<MonsterRig>();
             }
             worker = units[0].GetComponent<Animator>();
             foreach (var child in worker.GetComponentsInChildren<Transform>())
@@ -46,6 +49,14 @@ namespace DeepColony.Game
 
         bool Selected(int i) => focus < 0 || focus == i;
 
+        static void Act(MonsterRig monster, Motion motion)
+        {
+            monster.walking = motion == Motion.Move;
+            monster.Play(motion == Motion.Attack ? MonsterRig.Motion.Attack
+                : motion == Motion.Death ? MonsterRig.Motion.Death : MonsterRig.Motion.Idle);
+            if (motion == Motion.Hit) monster.Flinch();
+        }
+
         public void Show(Motion motion)
         {
             current = motion;
@@ -54,6 +65,7 @@ namespace DeepColony.Game
             {
                 units[i].SetPositionAndRotation(origins[i], rotations[i]);
                 if (rigs[i]) rigs[i].Play(Selected(i) ? motion : Motion.Idle);
+                if (monsters[i]) Act(monsters[i], Selected(i) ? motion : Motion.Idle);
             }
             if (drill) drill.localRotation = drillRest;
             bool walk = Selected(0) && motion == Motion.Move;
@@ -71,10 +83,8 @@ namespace DeepColony.Game
             {
                 int previous = focus;
                 if (kb.escapeKey.wasPressedThisFrame || kb.digit0Key.wasPressedThisFrame) focus = -1;
-                if (kb.digit1Key.wasPressedThisFrame) focus = 0;
-                if (kb.digit2Key.wasPressedThisFrame) focus = 1;
-                if (kb.digit3Key.wasPressedThisFrame) focus = 2;
-                if (kb.digit4Key.wasPressedThisFrame) focus = 3;
+                for (int i = 0; i < units.Length; i++)
+                    if (kb[Key.Digit1 + i].wasPressedThisFrame) focus = i;
                 if (previous != focus) Show(current);
                 if (kb.aKey.wasPressedThisFrame) automatic = !automatic;
                 if (kb.mKey.wasPressedThisFrame) Show(Motion.Move);
@@ -96,7 +106,11 @@ namespace DeepColony.Game
             {
                 float travel = MechRig.Travel(elapsed);
                 for (int i = 0; i < units.Length; i++)
-                    if (Selected(i)) units[i].position = origins[i] + rotations[i] * Vector3.forward * travel;
+                {
+                    if (!Selected(i)) continue;
+                    units[i].position = origins[i] + rotations[i] * Vector3.forward * travel;
+                    if (monsters[i]) monsters[i].odometer = travel;
+                }
                 if (Selected(0)) worker.Play(Walk, 0, travel / 0.85f);
             }
             float t = 1 - Mathf.Exp(-7f * Time.deltaTime);

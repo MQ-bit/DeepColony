@@ -26,13 +26,22 @@ public static class ColonyMechBuilder
         return t;
     }
 
-    sealed class Part
+    // MonsterBuilder도 이 도구로 빚는다. 메카는 각진 Box, 몬스터의 몸은 둥근 Soft와 Taper를 쓴다.
+    internal sealed class Part
     {
         public readonly Transform t;
+        readonly string folder;
+        readonly int shades;
+        readonly Material skin;
         readonly List<Vector3> v=new List<Vector3>();
         readonly List<Vector2> uv=new List<Vector2>();
         readonly List<int> indices=new List<int>();
-        public Part(Transform parent,string name,Vector3 p) { t=Node(parent,name,p); }
+        public Part(Transform parent,string name,Vector3 p):this(parent,name,p,Folder,Colors.Length,paint) { }
+        public Part(Transform parent,string name,Vector3 p,string folder,int shades,Material skin)
+        {
+            t=Node(parent,name,p);
+            this.folder=folder;this.shades=shades;this.skin=skin;
+        }
 
         void Face(int color,params Vector3[] points)
         {
@@ -40,7 +49,7 @@ public static class ColonyMechBuilder
             foreach(var point in points)
             {
                 v.Add(point);
-                uv.Add(new Vector2((color+0.5f)/Colors.Length,0.5f));
+                uv.Add(new Vector2((color+0.5f)/shades,0.5f));
             }
             for(int j=2;j<points.Length;j++)
             {
@@ -102,9 +111,71 @@ public static class ColonyMechBuilder
         public void Y(int c,float x,float y,float z,float length,float radius,float end=-1,int count=10)
             =>Tube(c,P(x,y,z),P(x,y+length,z),radius,end,count);
 
+        // 정점을 이웃 면과 나눠 써서 RecalculateNormals가 매끈하게 잇는다. 고리는 축 방향으로 쌓는다.
+        void Loft(int color,Vector3 first,List<Vector3[]> rings,Vector3 last)
+        {
+            int start=v.Count,n=rings[0].Length,top=start+n*(rings.Count-1),tail=start+n*rings.Count;
+            foreach(var ring in rings)v.AddRange(ring);
+            v.Add(first);v.Add(last);
+            while(uv.Count<v.Count)uv.Add(new Vector2((color+0.5f)/shades,0.5f));
+            for(int i=0;i<n;i++)
+            {
+                int j=(i+1)%n;
+                indices.AddRange(new[]{tail,start+j,start+i,tail+1,top+i,top+j});
+                for(int k=start;k<top;k+=n)indices.AddRange(new[]{k+i,k+j,k+n+j,k+i,k+n+j,k+n+i});
+            }
+        }
+
+        /// <summary>모서리가 둥근 상자. 크기는 Box와 같이 바깥 치수다.</summary>
+        public void Soft(int c,Vector3 p,float w,float h,float depth,Quaternion? rotation=null)
+        {
+            float size=Mathf.Max(w,h,depth);
+            int cols=size<0.3f?8:size<0.7f?12:16,rows=cols/2;
+            var q=rotation??Quaternion.identity;
+            float Pow(float x)=>Mathf.Sign(x)*Mathf.Pow(Mathf.Abs(x),0.7f);
+            var rings=new List<Vector3[]>();
+            for(int i=1;i<rows;i++)
+            {
+                float lat=Mathf.PI*i/rows;
+                var ring=new Vector3[cols];
+                for(int j=0;j<cols;j++)
+                {
+                    float lon=2*Mathf.PI*j/cols,r=Pow(Mathf.Sin(lat));
+                    ring[j]=p+q*P(w/2*r*Pow(Mathf.Sin(lon)),-h/2*Pow(Mathf.Cos(lat)),depth/2*r*Pow(Mathf.Cos(lon)));
+                }
+                rings.Add(ring);
+            }
+            Loft(c,p-q*P(0,h/2,0),rings,p+q*P(0,h/2,0));
+        }
+
+        /// <summary>a에서 b로 휘어 가는 매끈한 팔다리와 뿔. bend는 가운데를 밀어내는 양이다.</summary>
+        public void Taper(int c,Vector3 a,Vector3 b,float r,float end=0,Vector3 bend=default)
+        {
+            int cols=r<0.1f?8:12,rows=cols/2;
+            var mid=(a+b)/2+bend*2;
+            var side=Vector3.Cross(b-a,Mathf.Abs((b-a).normalized.y)>0.9f?Vector3.forward:Vector3.up);
+            var rings=new List<Vector3[]>();
+            for(int i=0;i<rows;i++)
+            {
+                float u=i/(end>0?rows-1f:rows);
+                var at=Vector3.Lerp(Vector3.Lerp(a,mid,u),Vector3.Lerp(mid,b,u),u);
+                var dir=Vector3.Lerp(mid-a,b-mid,u).normalized;
+                var x=Vector3.ProjectOnPlane(side,dir).normalized;
+                var y=Vector3.Cross(dir,x);
+                var ring=new Vector3[cols];
+                for(int j=0;j<cols;j++)
+                {
+                    float w=2*Mathf.PI*j/cols;
+                    ring[j]=at+Mathf.Lerp(r,end,u)*(Mathf.Cos(w)*x+Mathf.Sin(w)*y);
+                }
+                rings.Add(ring);
+            }
+            Loft(c,a,rings,b);
+        }
+
         public void Save(string name)
         {
-            var path=Folder+name+".asset";
+            var path=folder+name+".asset";
             var m=AssetDatabase.LoadAssetAtPath<Mesh>(path);
             bool create=!m;
             if(create)m=new Mesh{name=name};else m.Clear();
@@ -112,7 +183,7 @@ public static class ColonyMechBuilder
             m.RecalculateNormals();m.RecalculateBounds();
             if(create)AssetDatabase.CreateAsset(m,path);else EditorUtility.SetDirty(m);
             t.gameObject.AddComponent<MeshFilter>().sharedMesh=m;
-            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=paint;
+            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=skin;
         }
     }
 
@@ -381,6 +452,10 @@ public static class ColonyMechBuilder
         renderer.receiveShadows=false;
     }
 
+    static readonly string[] Units={"Worker","Kestrel","Bastion","Cinder","Nibbler","Spitter","Stomper"};
+    // 아군은 갑판 위 한 줄, 몬스터는 갑판 앞 땅 위 한 줄
+    static Vector3 Pad(int i)=>i<4?P((i-1.5f)*4.86f,0,0):P((i-5)*4.86f,-0.15f,-10.4f);
+
     static void Deck(Transform parent)
     {
         var stage=new Part(parent,"Service deck",Vector3.zero);
@@ -406,23 +481,23 @@ public static class ColonyMechBuilder
             stage.Box(Edge,P(x,0.36f,6.45f),2.38f,0.12f,0.72f,0.041f);
             stage.Box(Gold,P(x,0.159f,6.099f),0.66f,0.139f,0.069f);
         }
-        for(int i=0;i<4;i++)
+        for(int i=0;i<Units.Length;i++)
         {
-            float x=(i-1.5f)*4.86f;
-            stage.Y(Black,x,-0.026f,0,0.18f,2.204f,2.19f,12);
-            stage.Y(i==3?Heat:Sky,x,0.155f,0,0.056f,2.133f,2.112f,12);
-            stage.Y(Ink,x,0.211f,0,0.108f,2.065f,2.005f,12);
-            stage.Y(Steel,x,0.319f,0,0.066f,1.84f,1.81f,12);
+            var o=Pad(i);
+            stage.Y(Black,o.x,o.y-0.026f,o.z,0.18f,2.204f,2.19f,12);
+            stage.Y(i>2?Heat:Sky,o.x,o.y+0.155f,o.z,0.056f,2.133f,2.112f,12);
+            stage.Y(Ink,o.x,o.y+0.211f,o.z,0.108f,2.065f,2.005f,12);
+            stage.Y(Steel,o.x,o.y+0.319f,o.z,0.066f,1.84f,1.81f,12);
             for(int j=0;j<12;j++)
             {
                 var rot=R(0,j*30);
-                stage.Box(j%3==0?Gold:Edge,P(x,0.327f,0)+rot*P(0,0,1.878f),j%3==0?0.43f:0.079f,0.018f,0.095f,0,rot);
+                stage.Box(j%3==0?Gold:Edge,o+P(0,0.327f,0)+rot*P(0,0,1.878f),j%3==0?0.43f:0.079f,0.018f,0.095f,0,rot);
             }
-            stage.Box(Ink,P(x,0.207f,-2.96f),4.17f,0.66f,0.249f,0.091f,R(32));
-            var at=P(x,0.207f,-2.96f)+R(32)*P(0,0,-0.14f);
-            var accent=i==3?new Color(1,0.54f,0.24f):new Color(0.48f,0.85f,1);
+            stage.Box(Ink,o+P(0,0.207f,-2.96f),4.17f,0.66f,0.249f,0.091f,R(32));
+            var at=o+P(0,0.207f,-2.96f)+R(32)*P(0,0,-0.14f);
+            var accent=i>2?new Color(1,0.54f,0.24f):new Color(0.48f,0.85f,1);
             Sign(parent,"0"+(i+1),at+Vector3.left*1.56f,0.302f,accent);
-            Sign(parent,new[]{"WORKER","KESTREL","BASTION","CINDER"}[i],at+Vector3.right*0.27f,0.366f,Color.white);
+            Sign(parent,Units[i].ToUpperInvariant(),at+Vector3.right*0.27f,0.366f,Color.white);
         }
         stage.Save("ServiceDeck");
     }
@@ -449,15 +524,15 @@ public static class ColonyMechBuilder
             cam.backgroundColor=new Color(0.13f,0.17f,0.24f);
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.transform.rotation=R(24);
-            cam.transform.position=Vector3.up*0.97f-cam.transform.forward*20f;
+            cam.transform.position=P(0,0.97f,-4.6f)-cam.transform.forward*20f;
             show.showcaseCamera=cam;
             Deck(root.transform);
-            show.units=new Transform[4];
-            for(int i=0;i<4;i++)
+            show.units=new Transform[Units.Length];
+            for(int i=0;i<Units.Length;i++)
             {
-                var prefab=i==0?Resources.Load<GameObject>("ColonyWorker"):AssetDatabase.LoadAssetAtPath<GameObject>(Folder+Names[i-1]+".prefab");
+                var prefab=i==0?Resources.Load<GameObject>("ColonyWorker"):AssetDatabase.LoadAssetAtPath<GameObject>((i<4?Folder:MonsterBuilder.Folder)+Units[i]+".prefab");
                 var t=((GameObject)PrefabUtility.InstantiatePrefab(prefab,root.transform)).transform;
-                t.localPosition=P((i-1.5f)*4.86f,0.385f,0);
+                t.localPosition=Pad(i)+Vector3.up*0.385f;
                 t.localRotation=R(0,i==2?167:155);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(t);
                 show.units[i]=t;
