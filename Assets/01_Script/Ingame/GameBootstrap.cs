@@ -53,6 +53,7 @@ namespace DeepColony.Game
         Vector3 pan;
         Vector3 panTarget;
         Vector2Int? hover;
+        public Vector2Int? Hover => hover;
         Vector2? press;
 
         static float PixelScale => Screen.height / 720f;

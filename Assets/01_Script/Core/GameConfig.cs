@@ -56,7 +56,18 @@ namespace DeepColony.Core
         public float minerUpgradeCost = 60f;
         public int minerUpgradePower = 1;
         public float minerUpgradeOutputMul = 2f;
-        public float minerUpgradeNoiseMul = 1.5f;
+        public float minerUpgradeNoiseMul = 2f;
+        /// <summary>강화하면 깊이 파서 같은 땅에서 이만큼 더 얻는다.</summary>
+        public float minerUpgradeYieldMul = 1.5f;
+        /// <summary>강화한 채굴기가 깊은 층에서 결정을 하나씩 찾는 간격(초).</summary>
+        public float deepCrystalInterval = 30f;
+        /// <summary>강화하지 않은 채굴기가 한 자리를 다 캐는 시간(초). 매장량은 이 시간 × 그 자리의 생산 속도다.</summary>
+        public float groundTime = 120f;
+        public float veinGroundTime = 300f;
+        /// <summary>결정맥 한 자리에 묻힌 결정 수.</summary>
+        public float crystalGround = 40f;
+        /// <summary>자리마다 매장량이 이 비율까지 많거나 적다.</summary>
+        public float groundSpread = 0.3f;
         public float veinBonus = 1.5f;
         public float oreBeltBonus = 1.8f;
         public float ridgeNoiseScale = 0.75f;

@@ -27,6 +27,8 @@ namespace DeepColony.Core
             deposits = new Deposit[GridSide * GridSide];
             BuildRoutes();
             PlaceDeposits();
+            State.ground = new float[GridSide * GridSide];
+            for (int i = 0; i < State.ground.Length; i++) State.ground[i] = CapacityOf(i % GridSide, i / GridSide);
             PlaceRocks();
             State.regions[config.startRegion].claimed = true;
             State.crew = config.startCrew;
@@ -139,8 +141,77 @@ namespace DeepColony.Core
 
         Deposit[] deposits;
 
-        public Deposit DepositAt(int gx, int gy) => InGrid(gx, gy)
-            ? deposits[(gy - gy % MinerSize) * GridSide + gx - gx % MinerSize] : Deposit.None;
+        /// <summary>다 캔 매장물은 None이다.</summary>
+        public Deposit DepositAt(int gx, int gy)
+        {
+            if (!InGrid(gx, gy)) return Deposit.None;
+            int i = BlockOf(gx, gy);
+            return deposits[i] != Deposit.None && State.ground[i] > 0f ? deposits[i] : Deposit.None;
+        }
+
+        int BlockOf(int gx, int gy) => (gy - gy % MinerSize) * GridSide + gx - gx % MinerSize;
+
+        // 칸 하나에 처음 묻힌 양
+        float CapacityOf(int gx, int gy)
+        {
+            int block = BlockOf(gx, gy), region = RegionOfCell(gx, gy);
+            float rate = Config.tierRate[State.regions[region].tier];
+            float total = deposits[block] switch
+            {
+                Deposit.Crystal => Config.crystalGround,
+                Deposit.Vein => rate * VeinBonus(region) * Config.veinGroundTime,
+                _ => rate * Config.groundTime
+            };
+            // 시드 0은 고정 배치라 매장량도 고르게 둔다
+            if (Config.mapSeed != 0)
+            {
+                uint h = (Config.mapSeed + 1u) * 2654435761u ^ (uint)(block + 1) * 2246822519u;
+                h ^= h >> 15; h *= 3266489917u; h ^= h >> 13;
+                total *= 1f + Config.groundSpread * (h % 1000 / 499.5f - 1f);
+            }
+            return total / (MinerSize * MinerSize);
+        }
+
+        float SumBlock(int gx, int gy, Func<int, int, float> amount)
+        {
+            float sum = 0f;
+            for (int y = gy; y < gy + MinerSize; y++)
+            for (int x = gx; x < gx + MinerSize; x++)
+                if (InGrid(x, y)) sum += amount(x, y);
+            return sum;
+        }
+
+        /// <summary>이 자리에 채굴기를 놓으면 캘 수 있는 양. 결정맥이면 결정 개수다.</summary>
+        public float GroundAt(int gx, int gy)
+        {
+            (gx, gy) = MinerOrigin(gx, gy);
+            return SumBlock(gx, gy, (x, y) => State.ground[y * GridSide + x]);
+        }
+
+        public float ReserveOf(Miner m) => GroundAt(m.gx, m.gy) * YieldOf(m);
+        /// <summary>처음 묻혀 있던 양 가운데 캐낸 비율.</summary>
+        public float DugOf(Miner m) => 1f - GroundAt(m.gx, m.gy) / SumBlock(m.gx, m.gy, CapacityOf);
+
+        float YieldOf(Miner m) => m.level > 1 ? Config.minerUpgradeYieldMul : 1f;
+
+        // 네 칸이 같은 비율로 줄어 함께 바닥난다
+        void DigGround(Miner m, float amount)
+        {
+            float keep = Math.Max(0f, 1f - amount / GroundAt(m.gx, m.gy));
+            for (int y = m.gy; y < m.gy + MinerSize; y++)
+            for (int x = m.gx; x < m.gx + MinerSize; x++)
+                State.ground[y * GridSide + x] *= keep;
+        }
+
+        void Exhaust(Miner m)
+        {
+            for (int y = m.gy; y < m.gy + MinerSize; y++)
+            for (int x = m.gx; x < m.gx + MinerSize; x++)
+                State.ground[y * GridSide + x] = 0f;
+            State.pits.Add(m.gy * GridSide + m.gx);
+            Notices.Add($"{(m.crystal ? "결정맥" : m.onVein ? "광맥" : "땅")}을 다 캤습니다 — 채굴기 철거, 광물 +{Math.Floor(m.spent / 2f)}");
+            DemolishMiner(m);
+        }
 
         public (int x, int y) MinerOrigin(int gx, int gy) => DepositAt(gx, gy) == Deposit.None
             ? (gx, gy) : (gx - gx % MinerSize, gy - gy % MinerSize);
@@ -151,7 +222,7 @@ namespace DeepColony.Core
             int c = Config.cellsPerRegion, ox = region % Config.regionsPerSide * c, oy = region / Config.regionsPerSide * c;
             for (int ly = 0; ly < c; ly++)
             for (int lx = 0; lx < c; lx++)
-                if (deposits[(oy + ly) * GridSide + ox + lx] == kind) list.Add((ox + lx, oy + ly));
+                if (deposits[(oy + ly) * GridSide + ox + lx] == kind && DepositAt(ox + lx, oy + ly) == kind) list.Add((ox + lx, oy + ly));
             return list;
         }
 
@@ -328,7 +399,7 @@ namespace DeepColony.Core
         public bool CanPlaceMinerAt(int gx, int gy)
         {
             var origin = MinerOrigin(gx, gy);
-            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true);
+            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true) && GroundAt(gx, gy) >= 1f;
         }
 
         public bool IsClaimable(int region)
@@ -630,6 +701,7 @@ namespace DeepColony.Core
         {
             if (Over) return "게임이 끝났습니다";
             (gx, gy) = MinerOrigin(gx, gy);
+            if (GroundAt(gx, gy) < 1f) return "이미 다 캔 자리입니다";
             if (!CanPlaceMinerAt(gx, gy)) return "같은 구역 안에 2×2 평지가 필요합니다";
             int region = RegionOfCell(gx, gy);
             if (MinerCount(region) >= Config.minersPerDepth) return $"칸마다 채굴기는 {Config.minersPerDepth}대까지입니다";
@@ -1051,24 +1123,27 @@ namespace DeepColony.Core
                     Notices.Add(s.crewOff > off ? "작업 로봇 완성 — 전력 부족으로 대기" : "작업 로봇 완성");
                 }
             }
-            foreach (var m in s.miners)
+            // 다 캔 채굴기는 목록에서 빠지므로 뒤에서부터 돈다
+            for (int i = s.miners.Count - 1; i >= 0; i--)
             {
+                var m = s.miners[i];
                 if (!m.Active) continue;
-                if (m.crystal)
+                float interval = m.crystal ? Config.crystalInterval : Config.deepCrystalInterval;
+                if (m.crystal || m.level > 1) m.crystalProgress += dt;
+                if (m.crystalProgress >= interval - 1e-3f)
                 {
-                    m.crystalProgress += dt;
-                    while (m.crystalProgress >= Config.crystalInterval - 1e-3f)
-                    {
-                        m.crystalProgress -= Config.crystalInterval;
-                        s.crystals++;
-                    }
+                    m.crystalProgress -= interval;
+                    s.crystals++;
+                    if (m.crystal) DigGround(m, 1f);
                 }
-                else
+                if (!m.crystal)
                 {
-                    float o = OreRateOf(m) * dt;
+                    float o = Math.Min(OreRateOf(m) * dt, ReserveOf(m));
                     s.ore += o;
                     s.totalOreMined += o;
+                    DigGround(m, o / YieldOf(m));
                 }
+                if (ReserveOf(m) < (m.crystal ? 0.99f : 0.01f)) Exhaust(m);
             }
         }
 

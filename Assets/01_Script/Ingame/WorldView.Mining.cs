@@ -10,6 +10,11 @@ namespace DeepColony.Game
         static readonly Color StoneChip = new Color(0.8f, 0.74f, 0.62f);
         static readonly Color OreChip = new Color(1f, 0.74f, 0.2f);
         const float DigTime = 4f, UnloadTime = 0.6f;
+        static readonly Color PitColor = new Color(0.36f, 0.17f, 0.11f), PitDeepColor = new Color(0.15f, 0.07f, 0.05f);
+
+        readonly Dictionary<Miner, GameObject> spoilObjs = new Dictionary<Miner, GameObject>();
+        readonly Dictionary<Miner, float> crystalSeen = new Dictionary<Miner, float>();
+        readonly List<GameObject> pitObjs = new List<GameObject>();
 
         static bool Every(float period, float offset) => Mathf.Repeat(Time.time + offset, period) < Time.deltaTime;
 
@@ -102,15 +107,84 @@ namespace DeepColony.Game
             if (Every(0.45f, offset)) Puff(tip, 0.6f);
         }
 
-        // 드릴 머리가 돌면서 내리찍는다
+        Transform Rubble(string name, Vector3 at)
+        {
+            var holder = new GameObject(name).transform;
+            holder.SetParent(SurfaceRoot, false);
+            holder.position = at;
+            return holder;
+        }
+
+        void AddRock(Transform holder, Vector3 offset, float size, int hash)
+        {
+            var stone = Rock(art.rocksSmall, holder.position + offset, size, hash);
+            if (stone != null) stone.transform.SetParent(holder, true);
+        }
+
+        // 파낸 흙은 채굴기 앞 모서리에 쌓여 캔 만큼 커진다
+        GameObject CreateSpoil(Miner m)
+        {
+            var holder = Rubble("Spoil", AreaCenter(m.gx, m.gy, GameSession.MinerSize, GameSession.MinerSize) + V(-1.95f, -1.95f));
+            AddRock(holder, Vector3.zero, 1.3f, m.id * 7);
+            AddRock(holder, V(0.75f, -0.2f), 0.8f, m.id * 7 + 3);
+            AddRock(holder, V(-0.3f, 0.7f), 0.7f, m.id * 7 + 5);
+            return holder.gameObject;
+        }
+
+        void SyncPits()
+        {
+            var pits = s.State.pits;
+            for (int i = 0; i < pits.Count; i++)
+            {
+                int gx = pits[i] % s.GridSide, gy = pits[i] / s.GridSide;
+                if (i == pitObjs.Count) pitObjs.Add(CreatePit(gx, gy));
+                pitObjs[i].SetActive(!Occupied(gx, gy) && !Occupied(gx + 1, gy) && !Occupied(gx, gy + 1) && !Occupied(gx + 1, gy + 1));
+            }
+        }
+
+        GameObject CreatePit(int gx, int gy)
+        {
+            var holder = Rubble("Pit", AreaCenter(gx, gy, GameSession.MinerSize, GameSession.MinerSize));
+            Kill(Prim(PrimitiveType.Cylinder, holder, holder.position + Vector3.up * 0.02f, new Vector3(3.6f, 0.01f, 3.6f), PitColor).GetComponent<Collider>());
+            Kill(Prim(PrimitiveType.Cylinder, holder, holder.position + Vector3.up * 0.035f, new Vector3(2.3f, 0.01f, 2.3f), PitDeepColor).GetComponent<Collider>());
+            for (int i = 0; i < 11; i++)
+            {
+                int h = Hash(gx * 13 + i, gy * 7 + i);
+                float a = (i + h % 10 * 0.05f) / 11f * Mathf.PI * 2f, r = 1.75f + h % 7 * 0.05f;
+                AddRock(holder, V(Mathf.Cos(a) * r, Mathf.Sin(a) * r), 0.5f + h % 5 * 0.1f, h);
+            }
+            if (Application.isPlaying)
+            {
+                for (int i = 0; i < 5; i++) Puff(holder.position + V(Random.Range(-1.4f, 1.4f), Random.Range(-1.4f, 1.4f)) + Vector3.up * 0.2f, 0.8f);
+                Sparks(holder.position + Vector3.up * 0.4f, 14, 6f, DustColor);
+            }
+            return holder.gameObject;
+        }
+
+        // 드릴 머리가 돌면서 내리찍는다. 캘수록, 강화하면 더 깊이 들어간다
         void DrillOre(Miner m, GameObject go)
         {
             if (!m.Active || !Application.isPlaying) return;
             var head = go.transform.Find("drill_structure(Clone)/drill_module");
-            if (head != null) head.Rotate(Vector3.up, 260f * Time.deltaTime, Space.World);
+            if (head != null)
+            {
+                head.Rotate(Vector3.up, 260f * Time.deltaTime, Space.World);
+                // 1은 drill_structure 프리팹에서 드릴 머리가 달린 높이다
+                float depth = 0.1f + 0.3f * s.DugOf(m) + (m.level > 1 ? 0.25f : 0f);
+                head.localPosition = new Vector3(0f, 1f - depth + 0.08f * Mathf.Sin(Time.time * 6f + m.id), 0f);
+            }
             var foot = go.transform.position + Vector3.up * 0.3f;
             var side = Quaternion.Euler(0f, Time.time * 200f, 0f) * Vector3.forward;
             Chip(foot + side * 1.7f, side, m.crystal ? CrystalColor : OreChip, m.id * 0.13f);
+            if (m.level > 1 && Every(0.5f, m.id * 0.31f)) Sparks(foot - side * 1.7f, 4, 5f, CrystalColor);
+            // 진행도가 되감기면 결정을 하나 찾은 것이다
+            if (crystalSeen.TryGetValue(m, out float last) && m.crystalProgress < last)
+            {
+                var toHq = (Hq - foot).normalized;
+                Toss(foot + Vector3.up * 1.5f, foot + toHq * 3.6f, 3, CrystalColor);
+                Spawn(FxKind.Flash, foot + Vector3.up * 1.5f, 0.3f, 1.4f, CrystalColor);
+            }
+            crystalSeen[m] = m.crystalProgress;
         }
     }
 }

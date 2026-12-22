@@ -62,6 +62,7 @@ namespace DeepColony.Game
             lastHp = St.hp;
 
             DrawDragBox();
+            DrawGroundTip();
             DrawDirMarkers();
             DrawTopBar(w);
             DrawMiniMap();
@@ -253,8 +254,10 @@ namespace DeepColony.Game
                 var deposit = S.DepositAt(gx, gy);
                 string place = deposit == Deposit.Vein ? $"<b>광맥</b> — 채굴기 생산 ×{S.VeinBonus(region)}, 다른 시설은 못 지음"
                     : deposit == Deposit.Crystal ? $"<b>결정맥</b> — 결정 채굴기만 설치 (결정 1개/{C.crystalInterval}초)"
+                    : S.GroundAt(gx, gy) < 1f ? $"다 캔 자리 — 칸 {RegionName(region)}"
                     : $"빈 자리 — 칸 {RegionName(region)}";
                 GUILayout.Label($"{place} · 남은 전력 {S.PowerSupply - S.PowerCommitted()}", label);
+                if (S.CanPlaceMinerAt(gx, gy)) GUILayout.Label($"채굴기 매장량 <b>{GroundText(deposit == Deposit.Crystal, S.GroundAt(gx, gy))}</b>", label);
                 if (deposit == Deposit.None) GUILayout.Label("선택 칸에서 오른쪽과 위로 확장 · 버튼 위에서 부지 확인", label);
                 MinerButton(gx, gy, region, deposit);
                 if (deposit != Deposit.None) return;
@@ -370,23 +373,40 @@ namespace DeepColony.Game
             {
                 int tier = St.regions[region].tier;
                 float rate = C.tierRate[tier] * (deposit == Deposit.Vein ? S.VeinBonus(region) : 1f);
-                if (GUILayout.Button($"<b>채굴기</b> 2×2 · {C.minerCost} · ⚡{C.minerPower} — 광물 +{rate:0.#}/초, 진동 +{S.BaseNoise(region):0.##}/초, {count}")) Do(S.PlaceMiner(gx, gy));
+                if (GUILayout.Button($"<b>채굴기</b> {C.minerCost} · ⚡{C.minerPower} — 광물 +{rate:0.#}/초, 진동 +{S.BaseNoise(region):0.##}/초, {count}")) Do(S.PlaceMiner(gx, gy));
             }
             PreviewButton(gx, gy, GameSession.MinerSize, GameSession.MinerSize, fits);
             GUI.enabled = true;
             if (!fits && deposit != Deposit.None) GUILayout.Label("채굴기용 2×2 빈 부지가 필요합니다.", label);
         }
 
+        static string GroundText(bool crystal, float amount) => crystal ? $"결정 {amount:0}" : $"{amount:0}";
+
+        // 채굴기를 놓을 자리를 고르는 동안 커서 옆에 그 자리의 매장량을 보여 준다
+        void DrawGroundTip()
+        {
+            if (!(Game.Hover is Vector2Int h) || Game.AimingFire || Game.View.MechSelection.Count > 0) return;
+            var miner = S.MinerAt(h.x, h.y);
+            if (miner == null && !S.CanPlaceMinerAt(h.x, h.y)) return;
+            string text = miner != null ? $"남은 양 {GroundText(miner.crystal, S.ReserveOf(miner))}"
+                : $"매장량 {GroundText(S.DepositAt(h.x, h.y) == Deposit.Crystal, S.GroundAt(h.x, h.y))}";
+            var at = Event.current.mousePosition;
+            var r = new Rect(at.x + 14f, at.y + 10f, 110f, 22f);
+            GUI.Box(r, GUIContent.none);
+            GUI.Label(r, text, center);
+        }
+
         void MinerPanel(Miner m)
         {
             FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active, m.harm, C.minerHp);
             GUILayout.Label(m.crystal
-                ? $"결정 1개/{C.crystalInterval}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
-                : $"광물 +{S.OreRateOf(m):0.#}/초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);
+                ? $"남은 결정 {S.ReserveOf(m):0} · 결정 1개/{C.crystalInterval}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
+                : $"남은 양 {S.ReserveOf(m):0} · 광물 +{S.OreRateOf(m):0.#}/초{(m.level > 1 ? $" · 결정 1개/{C.deepCrystalInterval:0}초" : "")} · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);
             if (!m.crystal)
             {
+                if (m.level == 1) GUILayout.Label($"깊이 파면 생산 ×{C.minerUpgradeOutputMul}, 남은 양 ×{C.minerUpgradeYieldMul}, 결정 1개/{C.deepCrystalInterval:0}초, 대신 진동 ×{C.minerUpgradeNoiseMul}", label);
                 GUI.enabled = m.Built && m.level == 1;
-                if (GUILayout.Button($"강화  (광물 {C.minerUpgradeCost}, 전력 +{C.minerUpgradePower}, 생산 ×2 · 진동 ×1.5)")) Do(S.UpgradeMiner(m));
+                if (GUILayout.Button(m.level == 1 ? $"깊이 파기  (광물 {C.minerUpgradeCost}, 전력 +{C.minerUpgradePower})" : "깊이 파는 중")) Do(S.UpgradeMiner(m));
             }
             GUI.enabled = m.Built;
             if (GUILayout.Button(m.enabled ? "정지 (진동 멈춤)" : "가동")) Do(S.SetMinerEnabled(m, !m.enabled));

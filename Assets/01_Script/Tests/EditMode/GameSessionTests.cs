@@ -340,6 +340,96 @@ public class GameSessionTests
     }
 
     [Test]
+    public void Miner_DigsOutItsGround_ThenLeavesAPit()
+    {
+        s.State.ore = 1000f;
+        s.State.phase = Phase.Maintenance;
+        var (gx, gy) = s.DepositsIn(Start, Deposit.Vein)[0];
+        Assert.AreEqual(900f, s.GroundAt(gx, gy), 0.1f, "초당 3으로 300초");
+        Assert.AreEqual(240f, s.GroundAt(Gx(0), Gy(0)), 0.1f, "맨땅은 초당 2로 120초");
+        Assert.IsNull(s.PlaceMiner(gx, gy));
+        FinishSites();
+        var m = s.MinerAt(gx, gy);
+        KeepMining(100f);
+        Assert.AreEqual(600f, s.ReserveOf(m), 1f);
+        Assert.AreEqual(1f / 3f, s.DugOf(m), 0.01f);
+
+        s.DemolishMiner(m);
+        Assert.AreEqual(600f, s.GroundAt(gx, gy), 1f, "부수고 다시 지어도 매장량은 돌아오지 않는다");
+        s.PlaceMiner(gx, gy);
+        FinishSites();
+        int idle = s.IdleCrew;
+        KeepMining(205f);
+        Assert.IsNull(s.MinerAt(gx, gy), "다 캐면 저절로 철거");
+        Assert.AreEqual(idle + 1, s.IdleCrew);
+        Assert.AreEqual(1, s.State.pits.Count);
+        Assert.AreEqual(Deposit.None, s.DepositAt(gx, gy));
+        Assert.IsNotNull(s.PlaceMiner(gx, gy), "빈 땅은 다시 못 캔다");
+        Assert.IsNull(s.Build(gx, gy, BuildingType.Solar), "구덩이 위에는 지을 수 있다");
+    }
+
+    [Test]
+    public void UpgradedMiner_DigsDeeper_FindsCrystals_AndShakesMore()
+    {
+        s.State.ore = 1000f;
+        var (gx, gy) = s.DepositsIn(Start, Deposit.Vein)[0];
+        s.PlaceMiner(gx, gy);
+        FinishSites();
+        var m = s.MinerAt(gx, gy);
+        float before = s.ReserveOf(m), noise = s.NoiseOf(m);
+        s.Config.startPower = 99;
+        Assert.IsNull(s.UpgradeMiner(m));
+        FinishSites();
+        Assert.AreEqual(before * 1.5f, s.ReserveOf(m), 10f);
+        Assert.AreEqual(noise * 2f, s.NoiseOf(m), 0.001f);
+        int crystals = s.State.crystals;
+        KeepMining(61f);
+        Assert.AreEqual(crystals + 2, s.State.crystals, "30초마다 하나");
+    }
+
+    [Test]
+    public void CrystalVein_RunsOut()
+    {
+        s.State.ore = 5000f;
+        s.State.defenses = 3;
+        s.ClaimRegion(17);
+        s.ClaimRegion(22);
+        var (gx, gy) = s.DepositsIn(22, Deposit.Crystal)[0];
+        s.PlaceMiner(gx, gy);
+        FinishSites();
+        KeepMining(210f);
+        Assert.AreEqual(40, s.State.crystals);
+        Assert.IsNull(s.MinerAt(gx, gy));
+    }
+
+    [Test]
+    public void Ground_DiffersBySpot_WithinSpread()
+    {
+        var game = new GameSession(new GameConfig { mapSeed = 5 });
+        var seen = new System.Collections.Generic.HashSet<int>();
+        for (int ly = 0; ly < 16; ly += 2)
+        for (int lx = 0; lx < 16; lx += 2)
+        {
+            if (game.DepositAt(32 + lx, 32 + ly) != Deposit.None) continue;
+            float amount = game.GroundAt(32 + lx, 32 + ly);
+            Assert.That(amount, Is.InRange(240f * 0.7f - 0.1f, 240f * 1.3f + 0.1f));
+            seen.Add((int)amount);
+        }
+        Assert.Greater(seen.Count, 30);
+    }
+
+    // 침공이 끼어들지 않게 정비 단계에 묶어 두고 캐기만 한다
+    void KeepMining(float seconds)
+    {
+        for (float t = 0f; t < seconds - 0.05f; t += s.Config.tick)
+        {
+            s.State.phase = Phase.Maintenance;
+            s.State.phaseTimer = 0f;
+            s.Tick(s.Config.tick);
+        }
+    }
+
+    [Test]
     public void Monsters_LeaveCrystalsWhenKilled()
     {
         Monster(MonsterType.Nibbler, 24f, 0f, 5f);

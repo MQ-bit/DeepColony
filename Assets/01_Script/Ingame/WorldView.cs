@@ -572,8 +572,9 @@ namespace DeepColony.Game
             UpdateWorker();
             SyncHarvestRocks();
             ApplyDaylight();
-            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!Occupied(gx, gy));
-            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.MinerAt(gx, gy) == null);
+            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!Occupied(gx, gy) && st.ground[gy * s.GridSide + gx] > 0f);
+            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.MinerAt(gx, gy) == null && s.DepositAt(gx, gy) != Deposit.None);
+            SyncPits();
             foreach (var impact in impacts)
             {
                 int x = impact.bx * 2, y = impact.by * 2;
@@ -684,6 +685,7 @@ namespace DeepColony.Game
                 Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.Config.minerHp));
                 DrillOre(m, go);
             });
+            SyncSet(spoilObjs, st.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.DugOf(m)));
 
             RetireDeadMonsters();
             SpreadMonsters();
