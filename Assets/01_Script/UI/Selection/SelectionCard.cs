@@ -116,6 +116,14 @@ namespace DeepColony.Game
             Act(row, "remove", () => $"철거 <color=#a3adc8>{refund} 환급</color>", () => { remove(); Game.Sel = default; }).AddToClassList(toggle != null ? "half" : "whole");
         }
 
+        // 로봇을 기다리는 현장에만 보인다. 철거 버튼이 밀리지 않게 그보다 위에 둔다
+        void BuildFirst(Func<bool> waiting, Func<int> order, Action first)
+        {
+            var b = Act(actions, "crew", () => S.Construction.IsNext(order()) ? "다음 차례" : "먼저 짓기", first, () => !S.Construction.IsNext(order()));
+            Tip(b, () => S.Crew.Builders > 0 ? "다음에 손이 비는 로봇이 이곳부터 짓습니다" : "로봇이 모두 일하고 있습니다. 채굴기를 멈추거나 로봇을 더 만드세요");
+            Bind(() => Show(b, waiting()));
+        }
+
         static string SiteState(bool builder, float walk, float build) =>
             !builder ? "<color=#ffae3b>로봇 대기</color>"
             : walk > 0f ? $"<color=#f5d327>로봇 이동 {Mathf.CeilToInt(walk)}초</color>"
@@ -148,6 +156,9 @@ namespace DeepColony.Game
                 Card(null, () => rock ? "페라이트" : "암반 대지");
                 if (rock) Line(() => $"남은 광물 {S.Ore.RockAt(gx, gy) * S.Lab.BonusOf(Research.Mining):0}");
                 Line(() => rock ? "노는 로봇이 다 캐면 이 자리에 지을 수 있습니다" : "위에는 지을 수 없습니다");
+                if (!rock) return;
+                bool Digging() => S.Ore.HarvestCell == gy * S.Map.GridSide + gx;
+                Act(actions, "ore", () => Digging() ? "지금 캐는 돌" : "여기부터 캐기", () => Do(S.Mining.MineFirst(gx, gy)), () => !Digging());
                 return;
             }
             int region = S.Map.RegionOfCell(gx, gy);
@@ -210,6 +221,7 @@ namespace DeepColony.Game
                 var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul} · 남은 양 ×{C.miner.upgradeYieldMul} · 진동 ×{C.miner.upgradeNoiseMul}</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
                 Prices(dig, C.miner.upgradeOre, 0, C.miner.upgradePower);
             }
+            BuildFirst(() => !m.Built && !m.builder, () => m.order, () => S.Construction.BuildFirst(m));
             SwitchAndRemove(() => m.Built, () => m.enabled, () => Do(S.Construction.SetMinerEnabled(m, !m.enabled)), $"{Mathf.FloorToInt(m.spent / 2f)}", () => S.Construction.DemolishMiner(m));
         }
 
@@ -237,6 +249,7 @@ namespace DeepColony.Game
             if (b.type == BuildingType.RepairBay) Production(b);
             if (b.type == BuildingType.Hq) Command(() => b.Active);
             string crystals = S.Construction.CrystalRefundOf(b) > 0 ? $" · 결정 {S.Construction.CrystalRefundOf(b)}" : "";
+            BuildFirst(() => !b.Built && !b.builder, () => b.order, () => S.Construction.BuildFirst(b));
             SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{Mathf.FloorToInt(b.spent / 2f)}{crystals}", () => S.Construction.DemolishBuilding(b));
         }
 

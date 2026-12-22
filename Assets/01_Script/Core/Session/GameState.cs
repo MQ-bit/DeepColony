@@ -48,6 +48,8 @@ namespace DeepColony.Core
         public int goal;
         /// <summary>칸마다 남은 지표 암석 광물. 0이면 돌이 없다.</summary>
         public float[] rocks = new float[0];
+        /// <summary>플레이어가 먼저 캐라고 고른 돌의 칸 번호. 없으면 -1.</summary>
+        public int firstRock = -1;
         /// <summary>칸마다 채굴기가 캘 수 있는 남은 양. 결정맥 칸은 결정 개수다.</summary>
         public float[] ground = new float[0];
         /// <summary>채굴기가 다 캐서 구덩이가 남은 자리(2×2의 남서쪽 칸 번호).</summary>

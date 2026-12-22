@@ -239,6 +239,24 @@ namespace DeepColony.Core
             return Math.Max(0f, d) * 1.3f / config.workerSpeed;
         }
 
+        int FirstWaiting
+        {
+            get
+            {
+                int first = int.MaxValue;
+                foreach (var m in state.miners) if (!m.Built && !m.builder) first = Math.Min(first, m.order);
+                foreach (var b in state.buildings) if (!b.Built && !b.builder) first = Math.Min(first, b.order);
+                return first;
+            }
+        }
+
+        /// <summary>로봇을 기다리는 현장 중 다음 차례인지.</summary>
+        public bool IsNext(int order) => order <= FirstWaiting;
+
+        /// <summary>다음에 손이 비는 로봇이 이 현장부터 짓게 한다.</summary>
+        public void BuildFirst(Building b) => b.order = FirstWaiting - 1;
+        public void BuildFirst(Miner m) => m.order = FirstWaiting - 1;
+
         // 놀고 있는 로봇이 있는 동안 먼저 주문한 현장부터 한 기씩 보낸다
         void AssignBuilders()
         {

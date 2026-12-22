@@ -213,15 +213,17 @@ namespace DeepColony.Core
 
         public float RockAt(int gx, int gy) => map.InGrid(gx, gy) ? state.rocks[gy * map.GridSide + gx] : 0f;
 
-        /// <summary>지금 캐는 돌의 칸 번호(gy * GridSide + gx). 개척한 칸에 남은 돌이 없으면 -1.</summary>
+        /// <summary>지금 캐는 돌의 칸 번호(gy * GridSide + gx). 먼저 캐라고 고른 돌, 그다음은 본부에서 가까운 순이다. 개척한 칸에 남은 돌이 없으면 -1.</summary>
         public int HarvestCell
         {
             get
             {
-                foreach (int i in rockOrder)
-                    if (state.rocks[i] > 0f && state.regions[map.RegionOfCell(i % map.GridSide, i / map.GridSide)].claimed) return i;
+                if (CanHarvest(state.firstRock)) return state.firstRock;
+                foreach (int i in rockOrder) if (CanHarvest(i)) return i;
                 return -1;
             }
         }
+
+        internal bool CanHarvest(int i) => i >= 0 && state.rocks[i] > 0f && state.regions[map.RegionOfCell(i % map.GridSide, i / map.GridSide)].claimed;
     }
 }
