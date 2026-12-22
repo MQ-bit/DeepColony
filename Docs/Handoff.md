@@ -62,7 +62,7 @@ cd DeepColony
 | `UI/MiniMap.cs` | 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
 | `Ingame/Mech/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
 | `Editor/HudIconBuilder.cs` | `Tools/DeepColony/Rebuild HUD Icons` 메뉴로 건물·메카 모델을 찍어 `Assets/03_Sprite/Hud/`의 그림을 다시 만든다. 모델을 바꾼 뒤에 실행한다 |
-| `Editor/ColonyMechBuilder.cs` | `Assets/02_Prefab/Ingame/` 메카 프리팹과 `Assets/03_Model/ColonyMechs/` 메시·재질을 생성한다 |
+| `Editor/ColonyMechBuilder.cs` | `Assets/02_Prefab/Ingame/` 메카 프리팹과 `Assets/03_Model/ColonyMechs/` 메시·재질을 생성한다. 부위별 모양은 `MechParts`, 색과 재질은 `MechPalette`, 확인용 씬은 `UnitDemoScene`, 몬스터와 함께 쓰는 메시 도구는 `MeshPart`에 있다 |
 
 ### 지켜 온 원칙
 
