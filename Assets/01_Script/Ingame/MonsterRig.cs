@@ -21,6 +21,9 @@ namespace DeepColony.Game
         static readonly float[] Stride = { 0.7f, 0.75f, 1.6f, 2.4f };
         static readonly float[] Hop = { 0.16f, 0.1f, 0.06f, 0f };
         static readonly float[] Reach = { 0.24f, 0.14f, 0.3f, 0.3f };
+        // 맞았을 때 밀리는 정도와 죽을 때 날아가는 거리
+        static readonly float[] Lightness = { 1f, 0.6f, 0.2f, 0.9f };
+        static readonly float[] FlingReach = { 1.7f, 1f, 0.3f, 1.4f };
         const float StrikeAt = 0.55f;
         public const float DeathTime = 1.5f;
 
@@ -35,6 +38,10 @@ namespace DeepColony.Game
         Vector3[] feet;
         float cycle, elapsed, gait, flinch;
         bool struck, strike;
+        Spring knock;
+        Vector3 fling;
+        float hold;
+        int steps;
 
         void Awake()
         {
@@ -60,6 +67,28 @@ namespace DeepColony.Game
         /// <summary>맞았을 때 몸을 움찔한다. 다른 동작 위에 겹친다.</summary>
         public void Flinch() => flinch = 1f;
 
+        /// <summary>push(로컬) 쪽으로 밀렸다 돌아온다. 무거운 종은 덜 밀린다.</summary>
+        public void Knock(Vector3 push)
+        {
+            knock.Kick(push * (0.45f * Lightness[(int)kind]));
+            if (push.sqrMagnitude > 0.5f) Hold(0.05f);
+        }
+
+        /// <summary>이 개체의 동작만 잠깐 멈춰 충격을 강조한다.</summary>
+        public void Hold(float seconds) => hold = Mathf.Max(hold, seconds);
+
+        /// <summary>죽으면서 이 방향(로컬)으로 날아간다.</summary>
+        public void Fling(Vector3 direction) => fling = direction * FlingReach[(int)kind];
+
+        /// <summary>발을 디딘 순간 한 번만 true.</summary>
+        public bool TakeStep()
+        {
+            int now = (int)(odometer / Stride[(int)kind]);
+            bool landed = now != steps;
+            steps = now;
+            return landed && walking;
+        }
+
         /// <summary>공격이 닿는 순간 한 번만 true.</summary>
         public bool TakeStrike()
         {
@@ -72,8 +101,14 @@ namespace DeepColony.Game
 
         public void Step(float dt)
         {
+            if (hold > 0f && Current != Motion.Death)
+            {
+                hold -= dt;
+                return;
+            }
             cycle += dt;
             elapsed += dt;
+            knock.Step(dt);
             flinch = Mathf.MoveTowards(flinch, 0f, dt * 5f);
             gait = Mathf.MoveTowards(gait, walking && Current != Motion.Death ? 1f : 0f, dt * 6f);
             if (Current == Motion.Attack)
@@ -137,9 +172,16 @@ namespace DeepColony.Game
                     Stride[k] * 0.22f * Mathf.Max(0f, Mathf.Sin(a)), -Stride[k] * 0.25f * Mathf.Cos(a)) * gait;
                 legs[i].localRotation = Quaternion.identity;
             }
-            if (Current != Motion.Death) return;
+            if (Current != Motion.Death)
+            {
+                pivot.localPosition = new Vector3(knock.value.x, 0f, knock.value.z);
+                pivot.localRotation = Quaternion.Euler(45f * knock.value.z, 0f, -45f * knock.value.x);
+                return;
+            }
             if (kind == MonsterType.Flapper) Crash(elapsed / DeathTime);
             else Topple(elapsed / DeathTime);
+            float fly = 1f - Mathf.Clamp01(elapsed / 0.55f);
+            pivot.localPosition += fling * (1f - fly * fly);
         }
 
         // arms가 날개다. 날개를 내리칠 때 몸이 떠오르고, 나아갈 때는 앞으로 기운다

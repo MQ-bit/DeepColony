@@ -13,7 +13,7 @@ namespace DeepColony.Game
             public MechRig rig;
             public Transform ring;
             public Vector3 last;
-            public float lastHp, hitCooldown, fireCooldown;
+            public float fireCooldown, flash, pop;
             public int side;
             /// <summary>메카 공장 안에서 제자리까지 걸어 나오는 중.</summary>
             public bool emerging;
@@ -38,7 +38,9 @@ namespace DeepColony.Game
 
         public void MoveMarker(Vector3 point)
         {
-            if (Application.isPlaying) Spawn(FxKind.Flash, point + Vector3.up * 0.15f, 0.3f, 1.3f, Selected);
+            if (!Application.isPlaying) return;
+            Spawn(FxKind.Flash, point + Vector3.up * 0.15f, 0.3f, 1.3f, Selected);
+            Acknowledge();
         }
 
         /// <summary>화면 좌표에서 radius 픽셀 안의 가장 가까운 적. 적은 작고 빨라서 콜라이더 대신 화면 거리로 고른다.</summary>
@@ -68,12 +70,14 @@ namespace DeepColony.Game
 
         public void AttackMarker(Enemy e)
         {
-            if (Application.isPlaying) Spawn(FxKind.Flash, EnemyPos(e), 0.3f, 1.6f, AttackColor);
+            if (!Application.isPlaying) return;
+            Spawn(FxKind.Flash, EnemyPos(e), 0.3f, 1.6f, AttackColor);
+            Acknowledge();
         }
 
         MechView CreateMech(Mech m)
         {
-            var v = new MechView { lastHp = m.hp, last = MechPos(m) };
+            var v = new MechView { last = MechPos(m) };
             var prefab = (int)m.type < art.mechs.Length ? art.mechs[(int)m.type] : null;
             if (prefab != null)
             {
@@ -116,8 +120,8 @@ namespace DeepColony.Game
                 {
                     kv.Value.rig.walking = false;
                     kv.Value.rig.Play(MechRig.Motion.Death);
-                    Spawn(FxKind.Flash, kv.Value.go.transform.position + Vector3.up, 0.25f, 2.4f, ShellColor);
-                    Sparks(kv.Value.go.transform.position + Vector3.up, 12, 8f, ShellColor);
+                    ClearTint(kv.Value.go);
+                    KillMech(kv.Value.go.transform.position);
                     wrecks.Add((kv.Value.go, Time.time + 3f));
                 }
                 else Kill(kv.Value.go);
@@ -156,21 +160,21 @@ namespace DeepColony.Game
                 if (face.sqrMagnitude > 1e-8f)
                     t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 360f * dt);
                 v.ring.position = pos + Vector3.up * 0.06f;
-                v.ring.gameObject.SetActive(MechSelection.Contains(m));
-                v.hitCooldown -= dt;
+                bool selected = MechSelection.Contains(m);
+                if (selected && !v.ring.gameObject.activeSelf) v.pop = 1f;
+                v.ring.gameObject.SetActive(selected);
+                v.pop = Mathf.MoveTowards(v.pop, 0f, dt * 5f);
+                float ring = MechFootprint[(int)m.type] * (1.1f + 0.45f * v.pop * v.pop);
+                v.ring.localScale = new Vector3(ring, 0.02f, ring);
+                FlashMech(v);
                 v.fireCooldown -= dt;
                 if (v.rig != null)
                 {
                     v.rig.walking = walking;
                     v.rig.odometer += step.magnitude;
                     if (target != null && v.rig.Current == MechRig.Motion.Idle) v.rig.Play(MechRig.Motion.Attack);
-                    else if (target == null && m.hp < v.lastHp - 0.01f && v.hitCooldown <= 0f && v.rig.Current == MechRig.Motion.Idle)
-                    {
-                        v.rig.Play(MechRig.Motion.Hit);
-                        v.hitCooldown = 1.2f;
-                    }
+                    if (v.rig.TakeStep()) DustRing(pos, 0.9f, 0.6f, 3);
                 }
-                v.lastHp = m.hp;
                 if (target != null && v.fireCooldown <= 0f && Application.isPlaying) FireMech(m, v, target);
             }
         }
@@ -184,22 +188,29 @@ namespace DeepColony.Game
                 case MechType.Kestrel:
                     // 양팔 기관포를 번갈아 쏜다
                     v.fireCooldown = 0.18f;
-                    var arm = v.rig != null ? (v.side++ % 2 == 0 ? v.rig.port : v.rig.starboard) : t;
+                    int side = v.side++ % 2;
+                    var arm = v.rig != null ? (side == 0 ? v.rig.port : v.rig.starboard) : t;
+                    if (v.rig != null) v.rig.Recoil(side);
                     var muzzle = arm.position + t.forward * 0.7f;
                     Shoot(FxKind.Tracer, muzzle, to, TracerSpeed, target, TracerColor, 1f);
                     Spawn(FxKind.Flash, muzzle, 0.05f, 0.4f, FlashColor);
+                    if (fxLive.Count < BusyFx)
+                        Spawn(FxKind.Spark, arm.position, 0.45f, 0.13f, CasingColor).velocity = t.right * (side == 0 ? -2.5f : 2.5f) + Vector3.up * 4.5f - t.forward;
                     break;
                 case MechType.Bastion:
                     v.fireCooldown = 0.4f;
                     var gun = (v.rig != null ? v.rig.turret.position : t.position + Vector3.up) + t.forward * 0.9f;
-                    Shoot(FxKind.Tracer, gun, to, TracerSpeed, target, TracerColor, 1f);
-                    Spawn(FxKind.Flash, gun, 0.06f, 0.55f, FlashColor);
+                    // 느리게 쏘는 대신 한 발이 굵고 세다
+                    Shoot(FxKind.Tracer, gun, to, TracerSpeed, target, ShellColor, 2.2f);
+                    Spawn(FxKind.Flash, gun, 0.08f, 0.9f, FlashColor);
+                    Blow(smoke, gun, t.forward * 1.5f + Vector3.up, 0.6f, 0.5f, SteamColor);
+                    if (v.rig != null) v.rig.Recoil(0);
                     break;
                 default:
                     // 화염은 MechRig가 그리고, 맞는 자리에 불티만 뿌린다
                     v.fireCooldown = 0.12f;
                     Sparks(to, 2, 4f, FlameColor);
-                    if (enemyObjs.ContainsKey(target)) enemyFlash[target] = 0.04f;
+                    HitMonster(target, t.position, 0.22f);
                     break;
             }
         }

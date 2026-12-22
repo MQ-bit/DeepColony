@@ -104,18 +104,28 @@ namespace DeepColony.Game
             rig.odometer += step.magnitude;
             bool biting = target.HasValue || (e.type == MonsterType.Nibbler && s.ContactOf(e, out _) != null);
             if (biting && rig.Current == MonsterRig.Motion.Idle) rig.Play(MonsterRig.Motion.Attack);
+            if (e.type == MonsterType.Stomper && rig.TakeStep()) DustRing(at, 1.6f, 0.9f, 5);
             if (rig.TakeStrike()) Strike(e, rig, target);
         }
 
         void Strike(Enemy e, MonsterRig rig, GameSession.MonsterTarget? target)
         {
             var mouth = rig.mouth.position;
-            if (e.type == MonsterType.Nibbler) Sparks(mouth, 3, 4f, TracerColor);
+            var prey = target?.mech;
+            if (e.type == MonsterType.Nibbler)
+            {
+                Sparks(mouth, 3, 4f, TracerColor);
+                prey ??= s.ContactOf(e, out _);
+                if (prey != null) HitMech(prey, rig.transform.position, 0.35f);
+            }
             else if (e.type == MonsterType.Stomper)
             {
                 var at = rig.transform.position + rig.transform.forward * 2f;
                 Spawn(FxKind.Flash, at + Vector3.up * 0.2f, 0.16f, 1.6f, DustColor);
                 Sparks(at + Vector3.up * 0.2f, 12, 7f, DustColor);
+                DustRing(at, 4f, 1.3f, 10);
+                rig.Hold(0.07f);
+                if (prey != null) HitMech(prey, rig.transform.position, 1.3f);
             }
             else if (target.HasValue)
             {
@@ -123,7 +133,8 @@ namespace DeepColony.Game
                 bool hq = target.Value.mech == null && target.Value.building == null && target.Value.miner == null;
                 to.y = TopAt(to) + (hq ? 2.2f : 0.9f);
                 bool blade = e.type == MonsterType.Flapper;
-                Shoot(FxKind.Shell, mouth, to, blade ? 18f : 13f, null, blade ? BladeColor : AcidColor, blade ? 0.26f : 0.34f);
+                var shot = Shoot(FxKind.Shell, mouth, to, blade ? 18f : 13f, null, blade ? BladeColor : AcidColor, blade ? 0.26f : 0.34f);
+                shot.mech = prey;
                 Sparks(mouth, 3, 3f, blade ? BladeColor : AcidColor);
             }
         }
@@ -140,13 +151,8 @@ namespace DeepColony.Game
                 if (!Application.isPlaying || rig == null) continue;
                 enemyObjs.Remove(kv.Key);
                 ClearTint(kv.Value);
-                rig.Play(MonsterRig.Motion.Death);
                 wrecks.Add((kv.Value, Time.time + MonsterRig.DeathTime));
-                var p = kv.Value.transform.position + Vector3.up * MonsterAim[(int)kv.Key.type];
-                bool big = kv.Key.type == MonsterType.Stomper;
-                Spawn(FxKind.Flash, p, 0.16f, big ? 3f : 1.3f, FlashColor);
-                Sparks(p, big ? 20 : 7, big ? 9f : 6f, kv.Key.type == MonsterType.Spitter ? AcidColor : GooColor);
-                Sparks(p, 6 * s.Config.monsterCrystals[(int)kv.Key.type], 5f, CrystalColor);
+                KillMonster(kv.Key, kv.Value, rig);
             }
         }
 
@@ -161,8 +167,9 @@ namespace DeepColony.Game
                 Tint(go, HitColor);
                 return;
             }
-            enemyFlash.Remove(e);
-            ClearTint(go);
+            if (t + Time.deltaTime > 0f) ClearTint(go);
+            if (t > -FlashGap) enemyFlash[e] = t;
+            else enemyFlash.Remove(e);
         }
 
         static void ClearTint(GameObject go)
@@ -193,6 +200,7 @@ namespace DeepColony.Game
             Spawn(FxKind.Flash, at + Vector3.up, 0.25f, 3.2f, ShellColor);
             Sparks(at + Vector3.up, 18, 9f, ShellColor);
             Sparks(at + Vector3.up, 10, 6f, DustColor);
+            DustRing(at, 5f, 2f, 12);
         }
 
         static Color Worn(Color c, float harm, float maxHp) => c * Color.Lerp(Color.white, HurtTint, harm / maxHp);
