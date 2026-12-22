@@ -87,7 +87,8 @@ namespace DeepColony.Game
             var bounds = WorldBounds(v.go);
             var box = v.go.AddComponent<BoxCollider>();
             box.center = v.go.transform.InverseTransformPoint(bounds.center);
-            box.size = v.go.transform.InverseTransformVector(bounds.size);
+            var extent = v.go.transform.InverseTransformVector(bounds.size);
+            box.size = new Vector3(Mathf.Abs(extent.x), extent.y, Mathf.Abs(extent.z));
             var click = v.go.AddComponent<Clickable>();
             click.kind = ClickKind.Mech;
             click.id = m.id;
@@ -130,16 +131,20 @@ namespace DeepColony.Game
             foreach (var m in st.mechs)
             {
                 if (!mechViews.TryGetValue(m, out var v)) mechViews[m] = v = CreateMech(m);
-                var pos = MechPos(m);
-                var step = pos - v.last;
-                step.y = 0f;
-                bool walking = step.sqrMagnitude > 1e-6f;
+                // 시뮬레이션은 초당 10번만 움직여서 걷는 속도로 따라가며 이어 그린다. 많이 밀렸거나 멈출 때는 남은 거리에 맞춘다
+                Vector3 from = V(v.last.x, v.last.z), to = V(m.x, m.z);
+                bool ordered = m.Active && m.moving;
+                float pace = Mathf.Max(ordered ? s.Config.mechSpeed[(int)m.type] : 0f, Vector3.Distance(from, to) * 6f);
+                var pos = Vector3.MoveTowards(from, to, pace * dt);
+                var step = pos - from;
+                bool walking = ordered || step.magnitude > 0.2f * dt;
+                pos.y = TopAt(pos);
                 v.last = pos;
                 var t = v.go.transform;
                 t.position = pos;
                 var target = s.TargetOf(m);
-                var face = walking ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
-                if (face.sqrMagnitude > 1e-4f)
+                var face = ordered ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
+                if (face.sqrMagnitude > 1e-8f)
                     t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 360f * dt);
                 v.ring.position = pos + Vector3.up * 0.06f;
                 v.ring.gameObject.SetActive(MechSelection.Contains(m));
@@ -148,7 +153,7 @@ namespace DeepColony.Game
                 if (v.rig != null)
                 {
                     v.rig.walking = walking;
-                    if (walking) v.rig.odometer += step.magnitude;
+                    v.rig.odometer += step.magnitude;
                     if (target != null && v.rig.Current == MechRig.Motion.Idle) v.rig.Play(MechRig.Motion.Attack);
                     else if (target == null && m.hp < v.lastHp - 0.01f && v.hitCooldown <= 0f && v.rig.Current == MechRig.Motion.Idle)
                     {
