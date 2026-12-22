@@ -17,7 +17,7 @@ namespace DeepColony.Game
         const float GunInterval = 0.14f, GunUpInterval = 0.09f, HqInterval = 0.75f;
         const float TracerSpeed = 70f, ShellSpeed = 26f;
 
-        enum FxKind { Tracer, Shell, Flash, Spark }
+        enum FxKind { Tracer, Shell, Flash, Spark, Ore }
 
         sealed class Fx
         {
@@ -126,7 +126,7 @@ namespace DeepColony.Game
                 }
             if (f == null)
             {
-                var shape = kind == FxKind.Tracer || kind == FxKind.Spark ? PrimitiveType.Cube : PrimitiveType.Sphere;
+                var shape = kind == FxKind.Tracer || kind == FxKind.Spark || kind == FxKind.Ore ? PrimitiveType.Cube : PrimitiveType.Sphere;
                 var go = Prim(shape, SurfaceRoot, at, Vector3.one, color);
                 go.name = kind.ToString();
                 Kill(go.GetComponent<Collider>());
@@ -171,6 +171,7 @@ namespace DeepColony.Game
                         f.t.position = Vector3.Lerp(f.from, f.to, u);
                         break;
                     case FxKind.Shell:
+                    case FxKind.Ore:
                         // 포탄은 거리에 비례한 낮은 포물선을 그린다
                         f.t.position = Vector3.Lerp(f.from, f.to, u) + Vector3.up * (Vector3.Distance(f.from, f.to) * 0.32f * u * (1f - u));
                         break;
@@ -199,7 +200,11 @@ namespace DeepColony.Game
                 Spawn(FxKind.Flash, f.to, 0.18f, 1.5f, f.color);
                 Sparks(f.to, 6, 7f, f.color);
             }
-            else return;
+            else
+            {
+                if (f.kind == FxKind.Ore) Sparks(f.to, 2, 2.5f, f.color);
+                return;
+            }
             if (f.target != null && enemyObjs.ContainsKey(f.target)) enemyFlash[f.target] = 0.04f;
         }
     }

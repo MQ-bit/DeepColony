@@ -86,7 +86,7 @@ namespace DeepColony.Core
                 State.mechs.Add(m);
                 m.enabled = PowerCommitted() <= PowerSupply;
                 m.starved = !m.enabled;
-                Notices.Add(m.enabled ? $"{t} 출격" : $"{t} 출격 — 전력 부족으로 대기");
+                Notices.Add(m.enabled ? $"{NameOf(t)} 출격" : $"{NameOf(t)} 출격 — 전력 부족으로 대기");
             }
             foreach (var m in State.mechs)
             {
@@ -130,7 +130,63 @@ namespace DeepColony.Core
         public void OrderMove(Mech m, float x, float z)
         {
             m.attackId = 0;
+            m.displaced = false;
             PathTo(m, x, z);
+        }
+
+        // 가장 큰 메카 둘이 나란히 서는 간격
+        const float FormationGap = 2.6f;
+        const int FormationRow = 4;
+
+        /// <summary>대형을 지어 보낸다. 적을 붙잡는 메카가 앞줄, 사거리가 긴 메카일수록 뒷줄에 선다.</summary>
+        public void OrderMove(IReadOnlyCollection<Mech> group, float x, float z)
+        {
+            // 물러설 때도 앞줄이 적과 뒷줄 사이에 서도록, 적이 있으면 가는 쪽이 아니라 적 쪽이 앞이다
+            float fx = 0f, fz = 0f, nearest = float.PositiveInfinity;
+            foreach (var m in group)
+            {
+                fx += x - m.x;
+                fz += z - m.z;
+            }
+            foreach (var e in State.enemies)
+            {
+                float d = Dist(e.x, e.z, x, z);
+                if (e.hp <= 0f || d >= nearest) continue;
+                nearest = d;
+                (fx, fz) = (e.x - x, e.z - z);
+            }
+            float length = Dist(fx, fz, 0f, 0f);
+            (fx, fz) = length > 1e-3f ? (fx / length, fz / length) : (0f, 1f);
+
+            // 줄 안에서는 지금 서 있는 좌우 순서를 지켜 서로 엇갈리지 않게 한다
+            float Reach(Mech m) => Config.mechs[(int)m.type].block > 0f ? 0f : Config.mechs[(int)m.type].range;
+            var line = new List<Mech>(group);
+            line.Sort((a, b) => a.type != b.type ? Reach(a).CompareTo(Reach(b)) : (a.x * fz - a.z * fx).CompareTo(b.x * fz - b.z * fx));
+            var rows = new List<List<Mech>>();
+            foreach (var m in line)
+            {
+                if (rows.Count == 0 || rows[^1][0].type != m.type || rows[^1].Count == FormationRow) rows.Add(new List<Mech>());
+                rows[^1].Add(m);
+            }
+            for (int r = 0; r < rows.Count; r++)
+                for (int i = 0; i < rows[r].Count; i++)
+                {
+                    float ahead = ((rows.Count - 1) * 0.5f - r) * FormationGap, right = (i - (rows[r].Count - 1) * 0.5f) * FormationGap;
+                    var spot = SpotNear(x, z, fx * ahead + fz * right, fz * ahead - fx * right);
+                    OrderMove(rows[r][i], spot.x, spot.z);
+                }
+        }
+
+        // 자리가 시설 위나 다른 높이면 혼자 멀리 돌아가므로 찍은 지점 쪽으로 당긴다
+        (float x, float z) SpotNear(float x, float z, float dx, float dz)
+        {
+            for (float k = 1f; k > 0.2f; k -= 0.25f)
+            {
+                float sx = x + dx * k, sz = z + dz * k;
+                if (Math.Abs(sx) < HalfWorld && Math.Abs(sz) < HalfWorld && !IsBlocked(CellOf(sx, sz))
+                    && Terrain[EntryBlock(sx, sz)] == Terrain[EntryBlock(x, z)]) return (sx, sz);
+            }
+            return (x, z);
         }
 
         /// <summary>그 적을 쫓아가 먼저 쏜다. 쫓는 동안에는 사거리 안의 다른 적을 쏜다.</summary>
@@ -143,6 +199,7 @@ namespace DeepColony.Core
         void ChaseTo(Mech m, Enemy e)
         {
             m.chaseCell = CellOf(e.x, e.z);
+            m.displaced = false;
             // 적은 맵 밖에서 들어오므로 메카는 가장자리까지만 마중 나간다
             float lim = HalfWorld - Config.cellSize * 0.5f;
             PathTo(m, Math.Max(-lim, Math.Min(lim, e.x)), Math.Max(-lim, Math.Min(lim, e.z)));
@@ -292,6 +349,7 @@ namespace DeepColony.Core
                 float step = Config.mechs[(int)m.type].speed * dt;
                 while (step > 0f)
                 {
+                    if (GoesStraight(m)) m.path.RemoveAt(0);
                     bool waypoint = m.path.Count > 0;
                     var (tx, tz) = waypoint ? CellCenter(m.path[0]) : (m.tx, m.tz);
                     float remaining = Dist(m.x, m.z, tx, tz);
@@ -308,15 +366,68 @@ namespace DeepColony.Core
                     else
                     {
                         m.moving = false;
+                        m.displaced = false;
                         break;
                     }
                 }
             }
         }
 
-        // 멈춰 선 메카끼리만 걷는 속도로 밀어낸다. 걷는 메카까지 밀면 목적지가 막혔을 때 영영 도착하지 못한다
+        // 곧은 길에서도 칸 가운데를 꼭 밟으면 비켜 선 메카들이 칸마다 다시 겹친다. 꺾는 칸은 모서리를 스치지 않게 가운데를 지난다
+        bool GoesStraight(Mech m)
+        {
+            if (m.path.Count < 2 || CellOf(m.x, m.z) != m.path[0]) return false;
+            var a = CellCenter(m.path[0]);
+            var b = CellCenter(m.path[1]);
+            float dx = b.x - a.x, dz = b.z - a.z;
+            return (a.x - m.x) * dx + (a.z - m.z) * dz >= Math.Abs((a.x - m.x) * dz - (a.z - m.z) * dx);
+        }
+
+        // 걷는 메카는 걸음보다 느리게 옆으로만 비킨다. 앞을 막거나 더 세게 밀면 목적지에 영영 도착하지 못한다
+        void Sidestep(Mech m, float dt)
+        {
+            var (ux, uz) = Heading(m);
+            float side = 0f;
+            foreach (var o in State.mechs)
+            {
+                if (o == m || o.hp <= 0f) continue;
+                float dx = o.x - m.x, dz = o.z - m.z;
+                float ahead = dx * ux + dz * uz, right = dx * uz - dz * ux;
+                float gap = Config.mechs[(int)m.type].radius + Config.mechs[(int)o.type].radius;
+                float overlap = gap - Math.Abs(right);
+                var (vx, vz) = o.moving ? Heading(o) : (0f, 0f);
+                bool together = ux * vx + uz * vz > 0.5f;
+                // 마주 오거나 서 있는 메카는 닿기 전부터 비킨다
+                if (overlap <= 0f || ahead <= -gap || ahead >= (together ? gap : gap + 1.5f)) continue;
+                // 내가 멈출 자리 너머에 선 메카는 비킬 필요가 없다
+                if (m.path.Count == 0 && ahead >= gap + Dist(m.x, m.z, m.tx, m.tz)) continue;
+                float away = Math.Abs(right) > 0.05f ? -Math.Sign(right) : together && m.id > o.id ? -1f : 1f;
+                side += away * Math.Min(1f, overlap * 2f);
+                // 제자리로 돌아가는 메카까지 남을 밀면 서로 밀어내기가 끝나지 않는다
+                if (o.moving || m.displaced) continue;
+                // 공격 명령을 받은 메카의 자리는 StepMechChase가 정한다
+                if (!o.displaced && o.Active && o.attackId == 0) (o.displaced, o.tx, o.tz) = (true, o.x, o.z);
+                Push(o, -away * uz, away * ux, overlap, dt);
+            }
+            float step = Math.Max(-1f, Math.Min(1f, side)) * 0.6f * Config.mechs[(int)m.type].speed * dt;
+            // 칸을 벗어나면 다음 칸까지 곧게 갈 때 시설이나 절벽을 스칠 수 있다
+            if (step != 0f && CellOf(m.x + uz * step, m.z - ux * step) == CellOf(m.x, m.z))
+                Push(m, Math.Sign(step) * uz, -Math.Sign(step) * ux, Math.Abs(step), dt);
+        }
+
+        (float x, float z) Heading(Mech m)
+        {
+            var (tx, tz) = m.path.Count > 0 ? CellCenter(m.path[0]) : (m.tx, m.tz);
+            float d = Dist(m.x, m.z, tx, tz);
+            return d > 1e-3f ? ((tx - m.x) / d, (tz - m.z) / d) : (0f, 0f);
+        }
+
         void StepMechSeparation(float dt)
         {
+            foreach (var m in State.mechs)
+                if (m.moving && m.Active) Sidestep(m, dt);
+            foreach (var m in State.mechs)
+                if (m.displaced && !m.moving && !State.mechs.Exists(o => o.moving && !o.displaced && Dist(o.x, o.z, m.x, m.z) < 5f)) PathTo(m, m.tx, m.tz);
             for (int i = 0; i < State.mechs.Count; i++)
                 for (int j = i + 1; j < State.mechs.Count; j++)
                 {
@@ -375,6 +486,14 @@ namespace DeepColony.Core
             return touch;
         }
 
+        /// <summary>화면에 보이는 이름. 프리팹과 스펙 에셋은 MechType 이름을 그대로 쓴다.</summary>
+        public static string NameOf(MechType type) => type switch
+        {
+            MechType.Bastion => "가디언",
+            MechType.Cinder => "인페르노",
+            _ => "레인저"
+        };
+
         void StepMechLosses()
         {
             for (int i = State.mechs.Count - 1; i >= 0; i--)
@@ -382,7 +501,7 @@ namespace DeepColony.Core
                 var m = State.mechs[i];
                 if (m.hp > 0f) continue;
                 State.mechs.RemoveAt(i);
-                Notices.Add($"{m.type} 파괴 — 작업 로봇 {Config.mechs[(int)m.type].crew}기 손실");
+                Notices.Add($"{NameOf(m.type)} 파괴 — 작업 로봇 {Config.mechs[(int)m.type].crew}기 손실");
             }
         }
     }

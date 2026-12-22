@@ -15,13 +15,55 @@ namespace DeepColony.Game
         // 인덱스 = MonsterType. 탄이 겨누는 높이
         static readonly float[] MonsterAim = { 0.5f, 0.9f, 1.3f, 2.1f };
 
+        // 인덱스 = MonsterType. 화면에서 서로 겹치지 않게 두는 몸통 반지름
+        static readonly float[] MonsterGirth = { 0.6f, 1f, 1.5f, 1.2f };
+        const float MonsterDriftMax = 1.8f, RangedDriftMax = 3f;
+        readonly System.Collections.Generic.Dictionary<Enemy, Vector3> monsterDrift = new System.Collections.Generic.Dictionary<Enemy, Vector3>();
+
         // 규칙에서는 모두 블록 가운데 길로 걸어서, 겹쳐 보이지 않게 화면에서만 옆으로 흩어 놓는다
+        Vector3 DriftOf(Enemy e)
+        {
+            if (monsterDrift.TryGetValue(e, out var drift)) return drift;
+            float angle = e.id * 2.4f, spread = 0.5f + 0.7f * (e.id % 3) / 2f;
+            return V(Mathf.Cos(angle) * spread, Mathf.Sin(angle) * spread);
+        }
+
         Vector3 MonsterFoot(Enemy e)
         {
-            float angle = e.id * 2.4f, spread = 0.5f + 0.7f * (e.id % 3) / 2f;
-            var at = V(e.x + Mathf.Cos(angle) * spread, e.z + Mathf.Sin(angle) * spread);
+            var at = V(e.x, e.z) + DriftOf(e);
             at.y = TopAt(at);
             return at;
+        }
+
+        // 규칙 위치를 밀면 옆 시설에 걸려 멈추고 범위 피해도 약해져서 화면 위치만 벌린다
+        void SpreadMonsters()
+        {
+            var enemies = s.State.enemies;
+            float step = 2.5f * Time.deltaTime;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var a = enemies[i];
+                float girth = MonsterGirth[(int)a.type];
+                Vector3 before = DriftOf(a), drift = before;
+                for (int j = 0; j < enemies.Count; j++)
+                    if (j != i && Flies(enemies[j]) == Flies(a)) drift += Apart(a, drift, V(enemies[j].x, enemies[j].z) + DriftOf(enemies[j]), girth + MonsterGirth[(int)enemies[j].type], step);
+                foreach (var m in s.State.mechs)
+                    if (m.hp > 0f && !Flies(a)) drift += Apart(a, drift, V(m.x, m.z), girth + s.Config.mechs[(int)m.type].radius, step);
+                // 근접은 사방으로 벌어져 표적을 에워싸고, 원거리는 옆으로만 벌어져 한 줄로 선다
+                if (GameSession.IsRanged(a.type) && s.TargetOf(a) is GameSession.MonsterTarget t)
+                    drift = before + Vector3.ProjectOnPlane(drift - before, V(t.x - a.x, t.z - a.z).normalized);
+                monsterDrift[a] = Vector3.ClampMagnitude(drift, GameSession.IsRanged(a.type) ? RangedDriftMax : MonsterDriftMax);
+            }
+        }
+
+        // 나는 몬스터는 지상 유닛 위로 지나가므로 서로 비키지 않는다
+        static bool Flies(Enemy e) => e.type == MonsterType.Flapper;
+
+        static Vector3 Apart(Enemy e, Vector3 drift, Vector3 other, float gap, float step)
+        {
+            var away = V(e.x, e.z) + drift - other;
+            float overlap = gap - away.magnitude;
+            return overlap > 0f ? away.normalized * Mathf.Min(overlap * 0.5f, step) : Vector3.zero;
         }
 
         GameObject CreateMonster(Enemy e)
@@ -93,6 +135,7 @@ namespace DeepColony.Game
             {
                 if (s.State.enemies.Contains(kv.Key)) continue;
                 enemyFlash.Remove(kv.Key);
+                monsterDrift.Remove(kv.Key);
                 var rig = kv.Value.GetComponent<MonsterRig>();
                 if (!Application.isPlaying || rig == null) continue;
                 enemyObjs.Remove(kv.Key);

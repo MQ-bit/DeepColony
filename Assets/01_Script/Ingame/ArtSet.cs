@@ -28,7 +28,6 @@ namespace DeepColony.Game
         public GameObject landingPad;
         public GameObject drill;
         public GameObject lander;
-        public GameObject truck;
         public GameObject terrainTall;
         public GameObject terrainLow;
         public GameObject terrainSlope;

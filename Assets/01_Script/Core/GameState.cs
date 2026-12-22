@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace DeepColony.Core
 {
-    public enum Phase { Mining, Alarm, Combat, Maintenance, Final, Won, Lost }
+    public enum Phase { Mining, Alarm, Combat, Maintenance, Lost }
 
     /// <summary>지상 칸의 매장물. 광맥은 채굴기 생산 증가, 결정맥에는 결정 채굴기만 선다.</summary>
     public enum Deposit { None, Vein, Crystal }
@@ -94,6 +94,8 @@ namespace DeepColony.Core
         public List<int> path = new List<int>();
         public float tx, tz;
         public bool moving;
+        /// <summary>지나가는 메카에게 자리를 비켜 준 상태. 돌아갈 자리는 tx, tz에 둔다.</summary>
+        public bool displaced;
         /// <summary>공격 명령을 받은 적의 id(없으면 0)와, 마지막으로 길을 찾은 적의 칸.</summary>
         public int attackId;
         public int chaseCell;
@@ -147,11 +149,14 @@ namespace DeepColony.Core
         public int nextOrder = 1;
 
         public bool envClockStarted;
+        /// <summary>침공 시계가 돈 시간. 침공 세기와 최고 기록의 기준이다.</summary>
+        public float survived;
         public float sinceMaintenance;
         public float phaseTimer;
         public int defenses;
         public int waveNumber;
         public int[] waveDirs = new int[0];
+        /// <summary>다음 침공 방향 후보 넷. 앞에서부터 몇 개를 쓸지는 GameSession.NextDirs가 정한다.</summary>
         public int[] nextDirs = new int[0];
         public int crew;
         /// <summary>전력이 모자라 멈춘 작업 로봇 수. crew에 포함된다.</summary>
@@ -163,6 +168,7 @@ namespace DeepColony.Core
         public float[] rocks = new float[0];
         public float stored;
         public int waveSize;
+        public float waveHp;
 
         public float repairCooldown;
         public float emergencyCooldown;

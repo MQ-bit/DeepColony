@@ -24,5 +24,5 @@ MonoBehaviour:
     range: 7
     splash: 3.5
     block: 0
-    speed: 2.6
+    speed: 4.5
     radius: 1

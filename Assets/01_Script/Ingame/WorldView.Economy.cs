@@ -30,12 +30,24 @@ namespace DeepColony.Game
 
         void SyncHarvestRocks()
         {
+            int dug = bots.Exists(b => b.servicing && b.route.Count == 0 && !b.carrying && b.job is string) ? s.HarvestCell : -1;
             foreach (var kv in harvestRocks)
             {
                 float left = s.State.rocks[kv.Key];
                 bool show = left > 0f;
-                if (kv.Value.go.activeSelf != show) kv.Value.go.SetActive(show);
-                if (show) kv.Value.go.transform.localScale = kv.Value.scale * (0.45f + 0.55f * left / s.Config.rockOre);
+                var go = kv.Value.go;
+                if (go.activeSelf != show)
+                {
+                    go.SetActive(show);
+                    if (Application.isPlaying)
+                    {
+                        Sparks(go.transform.position + Vector3.up * 0.4f, 12, 5f, StoneChip);
+                        Puff(go.transform.position + Vector3.up * 0.3f, 1.4f);
+                    }
+                }
+                if (!show) continue;
+                float shake = kv.Key == dug ? 0.025f * Mathf.Sin(Time.time * 50f) : 0f;
+                go.transform.localScale = kv.Value.scale * (0.45f + 0.55f * left / s.Config.rockOre + shake);
             }
         }
 

@@ -244,15 +244,9 @@ namespace DeepColony.Game
             Sel = View.MechSelection.Count > 0 ? new Selection { kind = SelKind.Mech } : default;
         }
 
-        // 여러 기를 보내면 목적지 둘레에 나눠 세워 한 점에 겹치지 않게 한다
         void OrderMove(Vector3 point)
         {
-            int i = 0, n = View.MechSelection.Count;
-            foreach (var m in View.MechSelection)
-            {
-                float a = i++ * Mathf.PI * 2f / n, r = n > 1 ? 1.6f : 0f;
-                Session.OrderMove(m, point.x + Mathf.Cos(a) * r, point.z + Mathf.Sin(a) * r);
-            }
+            Session.OrderMove(View.MechSelection, point.x, point.z);
             View.MoveMarker(point);
         }
 

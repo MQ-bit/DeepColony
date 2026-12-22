@@ -173,10 +173,10 @@ public class GameSessionTests
     }
 
     [Test]
-    public void EnvironmentAlarm_After120sFromFirstMiner()
+    public void EnvironmentAlarm_After120sFromFirstOrder()
     {
         Run(50f);
-        Assert.AreEqual(Phase.Mining, s.State.phase, "첫 채굴기 전에는 시간을 세지 않음");
+        Assert.AreEqual(Phase.Mining, s.State.phase, "첫 주문 전에는 시간을 세지 않음");
         float placed = s.State.time;
         Mine(1, 3);
         FinishSites();
@@ -202,13 +202,32 @@ public class GameSessionTests
     }
 
     [Test]
-    public void LaterWaves_HaveMoreHp()
+    public void InvasionClock_StartsAtFirstOrder_OrAfterGrace()
     {
-        s.State.waveNumber = 1;
+        Run(59f);
+        Assert.AreEqual(0f, s.State.survived, "아무것도 안 지으면 60초까지는 멈춰 있다");
+        Run(11f);
+        Assert.AreEqual(10f, s.State.survived, 0.15f);
+
+        SetUp();
+        Run(5f);
+        Assert.IsNull(s.Build(Gx(0), Gy(0), BuildingType.Gun));
+        Run(10f);
+        Assert.AreEqual(10f, s.State.survived, 0.01f, "채굴기가 아닌 시설을 주문해도 돈다");
+    }
+
+    [TestCase(0f, 5, 12f)]
+    [TestCase(300f, 10, 24.14f)]
+    [TestCase(600f, 15, 48.55f)]
+    [TestCase(1800f, 20, 794.5f)]
+    public void Waves_GrowWithSurvivedTime_CountIsCapped(float survived, int count, float hp)
+    {
+        s.State.survived = survived;
         s.State.vibration = 100f;
         Run(15.2f);
-        Assert.AreEqual(2, s.State.waveNumber);
-        Assert.AreEqual(16f, s.State.enemies[0].maxHp, 0.01f);
+        Assert.AreEqual(Phase.Combat, s.State.phase);
+        Assert.AreEqual(count, s.State.enemies.Count + s.State.spawnQueue.Count);
+        Assert.AreEqual(hp, s.State.enemies[0].maxHp, hp * 0.001f, "첫 마리는 러너라 배율이 1이다");
     }
 
     [Test]
@@ -280,7 +299,8 @@ public class GameSessionTests
         float start = s.DistToHq(e);
         Assert.Greater(start, s.HalfWorld);
         Run(1f);
-        Assert.AreEqual(start - s.Config.approachSpeed, s.DistToHq(e), 0.3f);
+        // 첫 블록 중심까지는 최대 2.5만큼 옆으로 비껴 가서 조금 덜 다가온다
+        Assert.AreEqual(start - s.Config.approachSpeed, s.DistToHq(e), 0.5f);
     }
 
     [Test]
@@ -291,6 +311,21 @@ public class GameSessionTests
         Run(0.1f);
         Assert.AreEqual(2, s.State.waveDirs.Length);
         Assert.AreNotEqual(s.State.waveDirs[0], s.State.waveDirs[1]);
+    }
+
+    [Test]
+    public void WaveDirections_GrowToFour_KeepingAnnouncedOnes()
+    {
+        s.State.waveNumber = 3;
+        s.State.survived = 479f;
+        var two = s.NextDirs;
+        Assert.AreEqual(2, two.Length);
+        s.State.survived = 480f;
+        var three = s.NextDirs;
+        Assert.AreEqual(3, three.Length);
+        CollectionAssert.IsSubsetOf(two, three);
+        s.State.survived = 720f;
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, s.NextDirs);
     }
 
     [Test]
@@ -311,8 +346,8 @@ public class GameSessionTests
         Monster(MonsterType.Spitter, 25f, 0f, 5f);
         Monster(MonsterType.Stomper, 26f, 0f, 5f);
         Assert.IsNull(s.EmergencyFire(25f, 0f));
-        Assert.AreEqual(1 + 2, s.State.crystals, "침뱉이 1, 쿵쿵이 2, 깨물이는 없음");
-        Assert.Contains("쿵쿵이 처치 — 결정 +2", s.Notices);
+        Assert.AreEqual(1 + 2, s.State.crystals, "스피터 1, 브루트 2, 러너는 없음");
+        Assert.Contains("브루트 처치 — 결정 +2", s.Notices);
         Spawn(MechType.Kestrel, 12f, 0f);
         Monster(MonsterType.Spitter, 18f, 0f, 1f);
         Run(0.5f);
@@ -341,34 +376,16 @@ public class GameSessionTests
     }
 
     [Test]
-    public void Beacon_SurvivingFinalDefense_Wins()
+    public void HqDestroyed_InCombat_IsDefeat()
     {
-        s.State.crystals = 30;
-        s.State.hp = 1000f;
-        Assert.IsNull(s.ActivateBeacon());
-        Assert.AreEqual(Phase.Final, s.State.phase);
-        Run(45f);
-        Assert.AreEqual(Phase.Won, s.State.phase);
-    }
-
-    [Test]
-    public void Beacon_LockedDuringAlarm()
-    {
-        s.State.crystals = 30;
+        s.State.hp = 5f;
         s.State.vibration = 100f;
-        Run(0.1f);
-        Assert.IsNotNull(s.ActivateBeacon());
-    }
-
-    [Test]
-    public void HqDestroyed_DuringFinal_IsDefeat()
-    {
-        s.State.crystals = 30;
-        s.State.hp = 10f;
-        s.ActivateBeacon();
         Run(45f);
         Assert.AreEqual(Phase.Lost, s.State.phase);
         Assert.IsNotEmpty(s.State.lastDamageCause);
+        float survived = s.State.survived;
+        Run(5f);
+        Assert.AreEqual(survived, s.State.survived, "끝난 판은 기록이 늘지 않는다");
     }
 
     [Test]
@@ -439,7 +456,7 @@ public class GameSessionTests
         s.State.ore = 1000f;
         BuildAndFinish(0, 0, BuildingType.Radar);
         Assert.IsTrue(s.HasRadar);
-        var next = s.State.nextDirs;
+        var next = s.NextDirs;
         s.State.vibration = 100f;
         Run(0.1f);
         CollectionAssert.AreEqual(next, s.State.waveDirs);
@@ -460,12 +477,14 @@ public class GameSessionTests
     }
 
     [Test]
-    public void Depot_AddsBaseIncome()
+    public void Depot_AddsBaseIncome_WhilePowered()
     {
         s.State.ore = 1000f;
         BuildAndFinish(0, 0, BuildingType.Depot);
         Assert.AreEqual(1f, s.BaseIncome, 0.001f);
-        Assert.IsNotNull(s.SetBuildingEnabled(s.BuildingAt(Gx(0), Gy(0)), false), "끌 수 없음");
+        Assert.AreEqual(1, s.PowerUsed);
+        Assert.IsNull(s.SetBuildingEnabled(s.BuildingAt(Gx(0), Gy(0)), false));
+        Assert.AreEqual(0f, s.BaseIncome, 0.001f);
     }
 
     [Test]
@@ -572,6 +591,7 @@ public class GameSessionTests
 
         // 돌 위에 시설을 지으면 그 돌은 사라진다
         s.State.ore = 1000f;
+        s.Config.waveReward = 0f;
         int next = s.HarvestCell;
         Assert.IsNull(s.Build(next % s.GridSide, next / s.GridSide, BuildingType.Gun));
         Assert.AreEqual(0f, s.State.rocks[next]);
@@ -824,17 +844,18 @@ public class GameSessionTests
     public void Wave_MixesMonsterTypes_SwarmFirst()
     {
         s.State.waveNumber = 2;
+        s.State.survived = 300f;
         s.State.vibration = 100f;
         Run(15.1f);
+        float hp = s.State.waveHp;
         var q = new System.Collections.Generic.List<(MonsterType type, float hp)>();
         foreach (var e in s.State.enemies) q.Add((e.type, e.maxHp));
         foreach (var p in s.State.spawnQueue) q.Add((p.type, p.hp));
-        Assert.AreEqual(8, q.Count);
-        for (int i = 0; i < 3; i++) Assert.AreEqual((MonsterType.Nibbler, 20f), q[i]);
-        for (int i = 3; i < 5; i++) Assert.AreEqual((MonsterType.Flapper, 18f), q[i]);
-        Assert.AreEqual((MonsterType.Spitter, 25f), q[5]);
-        Assert.AreEqual((MonsterType.Spitter, 25f), q[6]);
-        Assert.AreEqual((MonsterType.Stomper, 100f), q[7]);
+        Assert.AreEqual(10, q.Count);
+        for (int i = 0; i < 4; i++) Assert.AreEqual((MonsterType.Nibbler, hp), q[i]);
+        for (int i = 4; i < 6; i++) Assert.AreEqual((MonsterType.Flapper, hp * 0.9f), q[i]);
+        for (int i = 6; i < 9; i++) Assert.AreEqual((MonsterType.Spitter, hp * 1.25f), q[i]);
+        Assert.AreEqual((MonsterType.Stomper, hp * 5f), q[9]);
     }
 
     [Test]
@@ -866,6 +887,21 @@ public class GameSessionTests
     }
 
     [Test]
+    public void Bastion_DrawsFireFromCloserStructures_OtherMechsDoNot()
+    {
+        var solar = BuiltAt(4, 7, BuildingType.Solar);
+        var c = s.BuildingCenter(solar);
+        var e = Monster(MonsterType.Spitter, c.x, c.z + 6f);
+        var kestrel = Spawn(MechType.Kestrel, c.x, c.z + 12.5f);
+        Assert.AreSame(solar, s.TargetOf(e).Value.building, "더 먼 레인저는 무시한다");
+        kestrel.hp = 0f;
+        var bastion = Spawn(MechType.Bastion, c.x, c.z + 12.5f);
+        Assert.AreSame(bastion, s.TargetOf(e).Value.mech);
+        bastion.z = c.z + 13.5f;
+        Assert.AreSame(solar, s.TargetOf(e).Value.building, "사거리 밖의 가디언은 끌어오지 못한다");
+    }
+
+    [Test]
     public void Stomper_And_Spitter_StopInsideHqCannonRange_AndKeepHitting()
     {
         foreach (var t in new[] { MonsterType.Spitter, MonsterType.Stomper, MonsterType.Flapper })
@@ -886,8 +922,9 @@ public class GameSessionTests
     public void Flapper_SpawnsWithoutPath_AndFliesStraightToHq()
     {
         s.State.waveNumber = 2;
+        s.State.survived = 300f;
         s.State.vibration = 100f;
-        Run(22f);
+        Run(24f);
         var spawned = s.State.enemies.FindAll(x => x.type == MonsterType.Flapper);
         Assert.AreEqual(2, spawned.Count);
         foreach (var f in spawned) Assert.AreEqual(-1, f.targetBlock, "길 블록을 받지 않는다");
@@ -956,8 +993,8 @@ public class GameSessionTests
         Assert.IsTrue(s.BuildingAt(mx, my) == null && !s.IsReservedCell(mx, my), "시설·본부 밖 빈 칸에서 나온다");
         var c = s.BuildingCenter(bay);
         Assert.Less(GameSession.Dist(m.x, m.z, c.x, c.z), 6f, "정비소 바로 옆");
-        Assert.Contains("Kestrel 출격", s.Notices);
-        Assert.AreEqual(2 + 1, s.PowerUsed, "정비소 2 + Kestrel 1");
+        Assert.Contains("레인저 출격", s.Notices);
+        Assert.AreEqual(2 + 1, s.PowerUsed, "정비소 2 + 레인저 1");
     }
 
     [Test]
@@ -1011,7 +1048,7 @@ public class GameSessionTests
         Run(1f);
         Assert.IsFalse(s.State.mechs.Contains(bastion));
         Assert.AreEqual(crew, s.State.crew, "파괴된 메카의 인원은 돌아오지 않는다");
-        Assert.Contains("Bastion 파괴 — 작업 로봇 2기 손실", s.Notices);
+        Assert.Contains("가디언 파괴 — 작업 로봇 2기 손실", s.Notices);
         Run(1f);
         Assert.Greater(e.z, -13f, "막던 메카가 사라지면 다시 움직인다");
     }
@@ -1163,6 +1200,135 @@ public class GameSessionTests
             Assert.IsFalse(s.BuildingAt((int)((mechs[i].x + s.HalfWorld) / s.Config.cellSize), (int)((mechs[i].z + s.HalfWorld) / s.Config.cellSize)) == gun, "포탑 안으로 밀리지 않는다");
             for (int j = i + 1; j < mechs.Count; j++)
                 Assert.Greater(GameSession.Dist(mechs[i].x, mechs[i].z, mechs[j].x, mechs[j].z), 1.5f, $"{i}-{j}");
+        }
+    }
+
+    [Test]
+    public void RangedMonster_LetsMeleeLead_ButDoesNotWaitAlone([Values(MonsterType.Spitter, MonsterType.Flapper)] MonsterType ranged,
+        [Values(MonsterType.Nibbler, MonsterType.Stomper)] MonsterType melee)
+    {
+        Enemy Ranged()
+        {
+            var e = Monster(ranged, 2.5f, -12.5f);
+            if (ranged == MonsterType.Flapper) e.targetBlock = -1;
+            return e;
+        }
+        var behind = Ranged();
+        var front = Monster(melee, 2.5f, -13.5f);
+        front.damage = 0;
+        Run(3f);
+        Assert.Less(s.DistToHq(front), s.DistToHq(behind), "근접이 앞질러 나간다");
+
+        s.State.enemies.Clear();
+        var alone = Ranged();
+        var elsewhere = Monster(melee, 12.5f, 2.5f);
+        elsewhere.dir = 1;
+        float d = s.DistToHq(alone);
+        Run(0.5f);
+        Assert.AreEqual(s.Config.monsterSpeed[(int)ranged] * 0.5f, d - s.DistToHq(alone), 0.1f, "같은 방향에 근접이 없으면 제 속도로 온다");
+    }
+
+    [Test]
+    public void Mechs_OrderedTogether_FormUp_WithBastionTowardTheEnemy()
+    {
+        var back = Spawn(MechType.Kestrel, 11f, -6f);
+        var back2 = Spawn(MechType.Kestrel, 14f, -6f);
+        var middle = Spawn(MechType.Cinder, 12f, -9f);
+        var front = Spawn(MechType.Bastion, 12f, -12f);
+        s.OrderMove(s.State.mechs, 12f, 6f);
+        Run(12f);
+        Assert.IsFalse(s.State.mechs.Exists(m => m.moving));
+        Assert.Greater(front.z, middle.z + 1.5f, "적이 없으면 가는 쪽이 앞이다");
+        Assert.Greater(middle.z, back.z + 1.5f);
+        Assert.AreEqual(back.z, back2.z, 0.6f, "같은 메카는 한 줄에 선다");
+        Assert.Less(back.x, back2.x, "좌우 순서를 지킨다");
+
+        Scout(12f, 13f, 9999f);
+        s.OrderMove(s.State.mechs, 12f, -6f);
+        Run(12f);
+        Assert.Greater(front.z, middle.z + 1.5f, "물러서도 가디언이 적 쪽에 선다");
+        Assert.Greater(middle.z, back.z + 1.5f);
+    }
+
+    [Test]
+    public void Mechs_OrderedToAttackTogether_MeleeClosesIn_RangedKeepsDistance()
+    {
+        // 원거리가 앞에 있어도 가디언이 지나쳐 파고든다
+        var ranger = Spawn(MechType.Kestrel, 12f, 0f);
+        var inferno = Spawn(MechType.Cinder, 14f, -1f);
+        var guardian = Spawn(MechType.Bastion, 12f, -4f);
+        var e = Scout(8f, 11f, 9999f);
+        foreach (var m in s.State.mechs) s.OrderAttack(m, e);
+        Run(15f);
+        float D(Mech m) => GameSession.Dist(m.x, m.z, e.x, e.z);
+        Assert.LessOrEqual(D(guardian), s.Config.mechs[(int)MechType.Bastion].block);
+        Assert.Greater(D(inferno), D(guardian) + 1.5f);
+        Assert.Greater(D(ranger), D(inferno) + 0.5f);
+        foreach (var m in s.State.mechs) Assert.AreSame(e, s.TargetOf(m), $"{m.type}");
+    }
+
+    [Test]
+    public void Mech_ShootingUnderOrders_MakesWay_WithoutWalkingInPlace()
+    {
+        var shooter = Spawn(MechType.Kestrel, 11.25f, 0f);
+        s.OrderAttack(shooter, Scout(11.25f, 7f, 9999f));
+        Run(0.5f);
+        var walker = Spawn(MechType.Kestrel, 11.25f, -6f);
+        s.OrderMove(walker, 11.25f, 5f);
+        Run(6f);
+        Assert.IsFalse(walker.moving);
+        Assert.IsFalse(shooter.moving);
+    }
+
+    [Test]
+    public void Mechs_HaveOneSpeed_SoFormationHoldsWhileWalking()
+    {
+        foreach (var stats in s.Config.mechs) Assert.AreEqual(s.Config.mechs[0].speed, stats.speed);
+    }
+
+    // 서로 가장 깊이 겹친 비율(0 = 닿지 않음, 1 = 완전히 겹침)
+    float DeepestOverlap(Mech a, Mech b, float seconds)
+    {
+        float gap = s.Config.mechs[(int)a.type].radius + s.Config.mechs[(int)b.type].radius, worst = 0f;
+        for (float t = 0f; t < seconds; t += s.Config.tick)
+        {
+            s.Tick(s.Config.tick);
+            worst = System.Math.Max(worst, 1f - GameSession.Dist(a.x, a.z, b.x, b.z) / gap);
+        }
+        return worst;
+    }
+
+    [Test]
+    public void Mechs_WalkingIntoEachOther_StepAside_AndStillArrive([Values] MechType type, [Values] bool standing)
+    {
+        var a = Spawn(type, 11.25f, -11.25f);
+        var b = Spawn(MechType.Bastion, 11.25f, standing ? 1.25f : 11.25f);
+        s.OrderMove(a, 11.25f, 11.25f);
+        if (!standing) s.OrderMove(b, 11.25f, -11.25f);
+        float worst = DeepestOverlap(a, b, 12f);
+        Assert.Less(worst, 0.4f, "어깨가 스치는 정도까지만 겹친다");
+        Assert.IsFalse(a.moving || b.moving);
+        Assert.AreEqual(11.25f, a.z, 0.01f);
+        if (standing) Assert.AreEqual(1.25f, b.z, 0.01f, "비켜 준 메카는 제자리로 돌아온다");
+        Assert.AreEqual(11.25f, b.x, 0.01f);
+    }
+
+    [Test]
+    public void Mechs_CrowdOrders_NeverGetStuck()
+    {
+        for (uint seed = 1; seed <= 20; seed++)
+        {
+            s = new GameSession(new GameConfig { mapSeed = seed, clockGrace = 9999f, startPower = 99 });
+            for (int i = 0; i < 8; i++) Spawn((MechType)(i % 3), -6f + i * 1.5f, -8f);
+            for (int order = 0; order < 3; order++)
+            {
+                var half = s.State.mechs.GetRange(0, 4);
+                s.OrderMove(half, (seed * 7 + order * 11) % 40 - 20f, (seed * 13 + order * 17) % 40 - 20f);
+                s.OrderMove(s.State.mechs.GetRange(4, 4), (seed * 5 + order * 19) % 40 - 20f, (seed * 3 + order * 23) % 40 - 20f);
+                Run(4f);
+            }
+            Run(60f);
+            Assert.IsFalse(s.State.mechs.Exists(m => m.moving), $"시드 {seed}");
         }
     }
 

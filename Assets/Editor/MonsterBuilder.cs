@@ -13,7 +13,7 @@ public static class MonsterBuilder
 
     // Ink, Bone, White, Black, Dust는 메카 팔레트와 같은 색이다.
     // 모두 같은 배색을 쓴다: 등딱지는 Shell·Plate, 몸과 팔은 Skin, 뒤로 물러나 보여야 할 다리는 Shade.
-    // 침뱉이만 한눈에 구분되도록 Lilac·LilacShade를 쓴다
+    // 스피터만 한눈에 구분되도록 Lilac·LilacShade를 쓴다
     const int Ink = 0, Skin = 1, Shade = 2, Shell = 3, Plate = 4, Bone = 5, White = 6, Belly = 7, Mouth = 8, Tongue = 9, Acid = 10, Dust = 11, Black = 12, Lilac = 13, LilacShade = 14;
     static readonly string[] Colors =
     {

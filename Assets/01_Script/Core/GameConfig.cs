@@ -19,6 +19,7 @@ namespace DeepColony.Core
         public float splash;
         /// <summary>이 거리 안의 적을 붙잡아 세운다. 0이면 붙잡지 않는다.</summary>
         public float block;
+        /// <summary>모든 메카가 같아야 함께 걷는 동안 대형이 유지된다.</summary>
         public float speed;
         /// <summary>몸통 반지름. 시설과 다른 메카에서 이만큼 떨어져 선다. 칸 폭의 절반(1.25)보다 작아야 한다.</summary>
         public float radius;
@@ -89,6 +90,7 @@ namespace DeepColony.Core
         public float repairBayHps = 0.5f;
 
         public float depotCost = 100f;
+        public int depotPower = 1;
         public float depotIncome = 1f;
 
         public float landingPadCost = 120f;
@@ -114,9 +116,9 @@ namespace DeepColony.Core
         // 메카. 인덱스 = MechType (Kestrel, Bastion, Cinder). 게임에서는 GameBootstrap이 MechSpec 에셋 값으로 바꾸고, 이 값은 테스트가 쓴다
         public MechStats[] mechs =
         {
-            new MechStats { ore = 70f, crew = 1, power = 1, buildTime = 8f, hp = 40f, dps = 6f, range = 9f, speed = 3f, radius = 0.85f },
-            new MechStats { ore = 100f, crew = 2, power = 2, buildTime = 12f, hp = 240f, dps = 6f, range = 4f, block = 3f, speed = 2.5f, radius = 1.2f },
-            new MechStats { ore = 130f, crystal = 3, crew = 2, power = 2, buildTime = 12f, hp = 80f, dps = 14f, range = 7f, splash = 3.5f, speed = 2.6f, radius = 1f },
+            new MechStats { ore = 70f, crew = 1, power = 1, buildTime = 8f, hp = 40f, dps = 6f, range = 9f, speed = 4.5f, radius = 0.85f },
+            new MechStats { ore = 100f, crew = 2, power = 2, buildTime = 12f, hp = 240f, dps = 6f, range = 4f, block = 3f, speed = 4.5f, radius = 1.2f },
+            new MechStats { ore = 130f, crystal = 3, crew = 2, power = 2, buildTime = 12f, hp = 80f, dps = 14f, range = 7f, splash = 3.5f, speed = 4.5f, radius = 1f },
         };
         public int mechQueueMax = 3;
         public float mechRepairHps = 4f;
@@ -142,7 +144,7 @@ namespace DeepColony.Core
 
         public float buildTime = 4f;
         // 작업 로봇이 본부에서 현장까지 걷는 속도(칸 단위 맨해튼 거리 기준)
-        public float workerSpeed = 2.6f;
+        public float workerSpeed = 4.2f;
 
         // 인덱스 = 칸 등급(시작 칸에서 떨어진 거리, 마지막 값에서 멈춤)
         public float[] tierRate = { 2f, 4f, 8f };
@@ -158,7 +160,7 @@ namespace DeepColony.Core
         public float extraScoutMinActive = 5f;
         public float waveReward = 30f;
 
-        // 몬스터. 인덱스 = MonsterType (Nibbler, Spitter, Stomper, Flapper). 체력은 waveHp·finalHp에 곱한다
+        // 몬스터. 인덱스 = MonsterType (Nibbler, Spitter, Stomper, Flapper). 체력은 침공 체력에 곱한다
         public float[] monsterHpMul = { 1f, 1.25f, 5f, 0.9f };
         public float[] monsterSpeed = { 2f, 1.6f, 1.2f, 2.4f };
         public float[] monsterDps = { 2f, 3f, 8f, 2.5f };
@@ -180,23 +182,20 @@ namespace DeepColony.Core
         public float spawnSpread = 10f;
         public int scoutDamage = 5;
         public float spawnInterval = 1.5f;
-        // 인덱스 = 일반 침공 차수 - 1, 마지막 값은 이후 차수에 반복 적용
-        public float[] waveHp = { 12f, 16f, 20f, 24f };
-        public int[] waveCount = { 5, 8, 8, 10 };
-        // waveCount 가운데 몇 마리인지. 나머지는 Nibbler
-        public int[] waveSpitters = { 0, 2, 2, 3 };
-        public int[] waveStompers = { 0, 0, 1, 1 };
-        public int[] waveFlappers = { 0, 0, 2, 2 };
-
-        public int crystalGoal = 30;
-        public float finalDuration = 45f;
-        public float[] finalGroupTimes = { 0f, 15f, 30f };
-        public int finalGroupCount = 7;
-        public int finalSpitters = 2;
-        public int finalStompers = 1;
-        public int finalFlappers = 1;
-        public float finalHp = 24f;
-        public float finalSpawnInterval = 1f;
+        // 침공은 GameState.survived(침공 시계가 돈 시간)가 길수록 세진다. 시계는 첫 건설 주문이나 clockGrace초에 돌기 시작한다
+        public float clockGrace = 60f;
+        public float waveHp = 12f;
+        /// <summary>1분마다 체력에 곱하는 값.</summary>
+        public float waveHpGrowth = 1.15f;
+        public int waveCount = 5;
+        public float waveCountPerMinute = 1f;
+        // 웹 빌드에서 적이 끝없이 늘어 느려지지 않게 막는다. 채굴 소음으로 느는 몬스터는 따로 더한다
+        public int waveCountMax = 20;
+        /// <summary>침공 방향이 셋, 넷으로 느는 시각(초).</summary>
+        public float[] waveDirTimes = { 480f, 720f };
+        // 인덱스 = MonsterType. waveShareFrom차 침공부터 이 비율만큼 섞이고 나머지는 Nibbler
+        public float[] waveShare = { 0f, 0.3f, 0.1f, 0.2f };
+        public int[] waveShareFrom = { 1, 2, 3, 3 };
 
         public int disasterFromDefense = 2;
         public float disasterDelay = 25f;

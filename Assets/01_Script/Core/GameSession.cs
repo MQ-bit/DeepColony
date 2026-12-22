@@ -31,10 +31,10 @@ namespace DeepColony.Core
             State.regions[config.startRegion].claimed = true;
             State.crew = config.startCrew;
             if (config.mapSeed != 0) State.rng = unchecked(config.mapSeed * 2654435761u);
-            State.nextDirs = DirsForWave(1);
+            State.nextDirs = ShuffledDirs();
         }
 
-        public bool Over => State.phase == Phase.Won || State.phase == Phase.Lost;
+        public bool Over => State.phase == Phase.Lost;
 
         // ───── 격자 ─────
 
@@ -421,6 +421,7 @@ namespace DeepColony.Core
                 case BuildingType.Cooler: return Config.coolerPower;
                 case BuildingType.Radar: return Config.radarPower;
                 case BuildingType.RepairBay: return Config.repairBayPower;
+                case BuildingType.Depot: return Config.depotPower;
                 default: return 0;
             }
         }
@@ -599,14 +600,10 @@ namespace DeepColony.Core
                 {
                     case Phase.Alarm: return AlarmDuration - State.phaseTimer;
                     case Phase.Maintenance: return Config.maintenanceDuration - State.phaseTimer;
-                    case Phase.Final: return Config.finalDuration - State.phaseTimer;
                     default: return 0f;
                 }
             }
         }
-
-        public bool CanActivateBeacon =>
-            (State.phase == Phase.Mining || State.phase == Phase.Maintenance) && State.crystals >= Config.crystalGoal;
 
         public Miner MinerAt(int gx, int gy)
         {
@@ -647,7 +644,6 @@ namespace DeepColony.Core
                 onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost, order = State.nextOrder++,
             });
             ClearRocks(gx, gy, MinerSize, MinerSize);
-            // 환경 경보 시계는 첫 채굴기를 놓을 때부터 돈다
             BuildRoutes();
             State.envClockStarted = true;
             return null;
@@ -668,6 +664,7 @@ namespace DeepColony.Core
             var size = SizeOf(type);
             ClearRocks(gx, gy, size.w, size.h);
             BuildRoutes();
+            State.envClockStarted = true;
             return null;
         }
 
@@ -827,24 +824,6 @@ namespace DeepColony.Core
             }
         }
 
-        public string ActivateBeacon()
-        {
-            if (Over) return "게임이 끝났습니다";
-            if (State.phase != Phase.Mining && State.phase != Phase.Maintenance) return "경보·침공 중에는 가동할 수 없습니다";
-            if (State.crystals < Config.crystalGoal) return $"결정 {Config.crystalGoal - State.crystals}개 부족";
-            State.crystals -= Config.crystalGoal;
-            State.phase = Phase.Final;
-            State.phaseTimer = 0f;
-            State.spawnQueue.Clear();
-            int i = 0;
-            foreach (float start in Config.finalGroupTimes)
-                for (int k = 0; k < Config.finalGroupCount; k++, i++)
-                    QueueSpawn(TypeAt(k, Config.finalGroupCount, Config.finalSpitters, Config.finalStompers, Config.finalFlappers),
-                        i % Dirs.Count, Config.finalHp, start + k * Config.finalSpawnInterval);
-            Notices.Add("구조 신호기 가동! 45초를 버티세요");
-            return null;
-        }
-
         // ───── 시뮬레이션: 전력 → 생산 → 경보·스폰 → 공격 → 이동·피해 → 승패 ─────
 
         public void Tick(float dt)
@@ -855,6 +834,9 @@ namespace DeepColony.Core
             float warnAt = Config.dayLength - Config.nightWarn;
             bool beforeWarn = s.time % CycleLength < warnAt;
             s.time += dt;
+            // 짓지 않고 기다리면 침공 없이 돌을 다 캘 수 있어서 시계를 늦어도 이때 돌린다
+            if (s.time >= Config.clockGrace) s.envClockStarted = true;
+            if (s.envClockStarted) s.survived += dt;
             if (IsNight != wasNight) Notices.Add(IsNight ? "밤이 되었습니다 — 태양광 출력 감소" : "해가 떴습니다 — 태양광 출력 회복");
             else if (!IsNight && beforeWarn && s.time % CycleLength >= warnAt) Notices.Add($"{Config.nightWarn:0}초 뒤 밤이 됩니다");
             s.repairCooldown = Math.Max(0f, s.repairCooldown - dt);
@@ -1110,7 +1092,6 @@ namespace DeepColony.Core
                     break;
 
                 case Phase.Combat:
-                case Phase.Final:
                     s.phaseTimer += dt;
                     float now = s.phaseTimer + 1e-3f;
                     for (int i = 0; i < s.spawnQueue.Count && s.enemies.Count < Config.maxMonsters; i++)
@@ -1139,29 +1120,48 @@ namespace DeepColony.Core
             }
         }
 
-        // 첫 침공은 한 방향, 이후는 서로 다른 두 방향
-        int[] DirsForWave(int wave)
+        // 방향 수가 시간에 따라 늘어도 레이더가 이미 알려 준 방향은 바뀌지 않게 네 방향을 미리 섞어 둔다
+        int[] ShuffledDirs()
         {
-            int a = (int)(NextRandom() * Dirs.Count) % Dirs.Count;
-            if (wave <= 1) return new[] { a };
-            int b = (a + 1 + (int)(NextRandom() * (Dirs.Count - 1)) % (Dirs.Count - 1)) % Dirs.Count;
-            return new[] { a, b };
+            var dirs = new[] { 0, 1, 2, 3 };
+            for (int i = dirs.Length - 1; i > 0; i--)
+            {
+                int j = (int)(NextRandom() * (i + 1)) % (i + 1);
+                (dirs[i], dirs[j]) = (dirs[j], dirs[i]);
+            }
+            return dirs;
         }
 
-        static T Pick<T>(T[] arr, int wave) => arr[Math.Min(wave - 1, arr.Length - 1)];
+        /// <summary>지금 경보가 울리면 침공이 올 방향. 첫 침공은 하나, 이후는 둘에서 시작해 시간이 지나면 넷까지 는다.</summary>
+        public int[] NextDirs
+        {
+            get
+            {
+                int n = 1;
+                if (State.waveNumber > 0)
+                {
+                    n = 2;
+                    foreach (float t in Config.waveDirTimes) if (State.survived >= t) n++;
+                }
+                var dirs = new int[Math.Min(n, State.nextDirs.Length)];
+                Array.Copy(State.nextDirs, dirs, dirs.Length);
+                return dirs;
+            }
+        }
 
         void StartAlarm()
         {
             var s = State;
             s.phase = Phase.Alarm;
             s.phaseTimer = 0f;
+            s.waveDirs = NextDirs;
+            s.nextDirs = ShuffledDirs();
             s.waveNumber++;
-            int want = s.waveNumber <= 1 ? 1 : 2;
-            s.waveDirs = s.nextDirs.Length == want ? s.nextDirs : DirsForWave(s.waveNumber);
-            s.nextDirs = DirsForWave(s.waveNumber + 1);
-            s.waveSize = Pick(Config.waveCount, s.waveNumber);
+            float minutes = s.survived / 60f;
+            s.waveSize = Math.Min(Config.waveCountMax, Config.waveCount + (int)(minutes * Config.waveCountPerMinute));
+            s.waveHp = Config.waveHp * (float)Math.Pow(Config.waveHpGrowth, minutes);
             foreach (var m in s.miners) m.alarmActive = 0f;
-            Notices.Add($"경보! {DirText(s.waveDirs)}쪽에서 {s.waveSize}마리 접근{WaveMix(s.waveNumber)}");
+            Notices.Add($"경보! {DirText(s.waveDirs)}쪽에서 {s.waveSize}마리 접근{WaveMix()}");
         }
 
         public static string DirText(int[] dirs)
@@ -1178,12 +1178,10 @@ namespace DeepColony.Core
             foreach (var m in s.miners) if (m.alarmActive >= Config.extraScoutMinActive - 1e-3f) extra++;
             extra = Math.Min(extra, Config.maxExtraScouts);
             int total = s.waveSize + extra;
-            float hp = Pick(Config.waveHp, s.waveNumber);
             s.spawnQueue.Clear();
             for (int i = 0; i < total; i++)
-                QueueSpawn(TypeAt(i, total, Pick(Config.waveSpitters, s.waveNumber), Pick(Config.waveStompers, s.waveNumber),
-                        Pick(Config.waveFlappers, s.waveNumber)),
-                    s.waveDirs[i % s.waveDirs.Length], hp, i * Config.spawnInterval);
+                QueueSpawn(TypeAt(i, total, CountInWave(MonsterType.Spitter), CountInWave(MonsterType.Stomper), CountInWave(MonsterType.Flapper)),
+                    s.waveDirs[i % s.waveDirs.Length], s.waveHp, i * Config.spawnInterval);
             s.phase = Phase.Combat;
             s.phaseTimer = 0f;
             if (extra > 0) Notices.Add($"채굴 소음으로 {NameOf(MonsterType.Nibbler)} {extra}마리 추가");
@@ -1248,7 +1246,7 @@ namespace DeepColony.Core
                 if (d > Config.hqRadius)
                 {
                     // 블록 중심에 도착하고 남은 거리는 같은 틱의 다음 구간으로 넘긴다.
-                    float step = (d > 14f ? Config.approachSpeed * Config.monsterSpeed[(int)e.type] / Config.monsterSpeed[0] : e.speed) * dt;
+                    float step = (d > 14f ? Config.approachSpeed * Config.monsterSpeed[(int)e.type] / Config.monsterSpeed[0] : e.speed) * PaceOf(e) * dt;
                     while (step > 0 && Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius)
                     {
                         float tx = hq.x, tz = hq.z;
@@ -1299,10 +1297,6 @@ namespace DeepColony.Core
                 s.phase = Phase.Maintenance;
                 s.phaseTimer = 0f;
                 Notices.Add($"방어 성공! 광물 +{Config.waveReward}");
-            }
-            else if (s.phase == Phase.Final && s.phaseTimer >= Config.finalDuration - 1e-3f)
-            {
-                s.phase = Phase.Won;
             }
         }
     }
