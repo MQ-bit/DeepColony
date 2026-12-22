@@ -120,7 +120,7 @@ namespace DeepColony.Core
         // 시설이 덮은 자리에 서 있던 메카는 빠져나올 수 있게 막힌 칸끼리는 지나게 둔다
         bool CanWalk(int from, int dir, int to)
         {
-            if (IsBlocked(to) && !IsBlocked(from)) return false;
+            if (solid[to] && !solid[from]) return false;
             int n = BlocksPerSide;
             int Block(int cell) => cell / GridSide / 2 * n + cell % GridSide / 2;
             return Block(from) == Block(to) || TerrainGen.CanStep(Terrain, RampDirs, n, Block(from), dir);
@@ -241,36 +241,64 @@ namespace DeepColony.Core
             }
         }
 
+        int[] pathPrev, pathDepth;
+        bool[] solid;
+        readonly Stack<int> pathNear = new Stack<int>(), pathFar = new Stack<int>();
+
+        void MarkSolid()
+        {
+            int n = GridSide, c = Config.cellsPerRegion;
+            solid ??= new bool[n * n];
+            Array.Clear(solid, 0, solid.Length);
+            void Mark(int gx, int gy, int w, int h)
+            {
+                for (int y = gy; y < gy + h; y++)
+                for (int x = gx; x < gx + w; x++) solid[y * n + x] = true;
+            }
+            var start = State.regions[State.startRegion];
+            if (!State.hqLost) Mark(start.x * c + (c - HqSize) / 2, start.y * c + (c - HqSize) / 2, HqSize, HqSize);
+            foreach (var b in State.buildings) Mark(b.gx, b.gy, SizeOf(b.type).w, SizeOf(b.type).h);
+            foreach (var m in State.miners) Mark(m.gx, m.gy, MinerSize, MinerSize);
+        }
+
+        // A*. 한 칸 옮길 때 (걸은 칸 + 남은 칸)은 그대로거나 2만 늘어서, 우선순위 큐 대신 두 묶음을 번갈아 쓴다
         void PathTo(Mech m, float x, float z)
         {
             int n = GridSide, from = CellOf(m.x, m.z), goal = CellOf(x, z);
             int Gap(int i) => Math.Abs(i % n - goal % n) + Math.Abs(i / n - goal / n);
             // 긴 능선 위를 찍으면 맵을 한 바퀴 돌 수 있어서 직선 거리의 몇 배까지만 찾는다
             int limit = Gap(from) * 3 + 16;
-            var prev = new int[n * n];
-            var depth = new int[n * n];
+            MarkSolid();
+            var prev = pathPrev ??= new int[n * n];
+            var depth = pathDepth ??= new int[n * n];
             Array.Fill(prev, -1);
             prev[from] = from;
-            var queue = new Queue<int>();
-            queue.Enqueue(from);
+            depth[from] = 0;
+            var (near, far) = (pathNear, pathFar);
+            near.Clear();
+            far.Clear();
+            near.Push(from);
             int best = -1;
-            while (queue.Count > 0)
+            while (near.Count > 0 || far.Count > 0)
             {
-                int i = queue.Dequeue();
-                if ((best < 0 || Gap(i) < Gap(best)) && !IsBlocked(i)) best = i;
+                if (near.Count == 0) (near, far) = (far, near);
+                int i = near.Pop(), gap = Gap(i);
+                if (!solid[i] && (best < 0 || gap < Gap(best) || (gap == Gap(best) && depth[i] < depth[best]))) best = i;
                 if (best == goal) break;
+                if (depth[i] >= limit) continue;
                 for (int d = 0; d < 4; d++)
                 {
                     int j = TerrainGen.Neighbor(i, d, n);
-                    if (j < 0 || prev[j] >= 0 || depth[i] >= limit || !CanWalk(i, d, j)) continue;
+                    if (j < 0 || (prev[j] >= 0 && depth[j] <= depth[i] + 1) || !CanWalk(i, d, j)) continue;
                     prev[j] = i;
                     depth[j] = depth[i] + 1;
-                    queue.Enqueue(j);
+                    (Gap(j) < gap ? near : far).Push(j);
                 }
             }
             if (best < 0) best = from;
             m.path.Clear();
-            for (int i = best; i != from; i = prev[i]) m.path.Insert(0, i);
+            for (int i = best; i != from; i = prev[i]) m.path.Add(i);
+            m.path.Reverse();
             (m.tx, m.tz) = best == goal ? KeepClear(m, goal, x, z) : CellCenter(best);
             m.moving = true;
         }

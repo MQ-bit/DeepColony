@@ -176,37 +176,16 @@ namespace DeepColony.Game
             return Mathf.Abs(dx) + Mathf.Abs(dy) == 1;
         }
 
-        void PlanRoute(Bot bot)
+        // 평지의 빈 칸을 걸어서 가까운 순서로 훑는다
+        IEnumerable<Vector2Int> Spread(Vector2Int from, Dictionary<Vector2Int, Vector2Int> previous)
         {
-            bot.route.Clear();
-            bot.servicing = false;
-            bot.planned = true;
-            bool job = bot.job != null;
             var frontier = new Queue<Vector2Int>();
-            var previous = new Dictionary<Vector2Int, Vector2Int>();
-            frontier.Enqueue(bot.cell);
-            previous[bot.cell] = bot.cell;
-            var end = bot.cell;
-            int best = int.MaxValue;
+            frontier.Enqueue(from);
+            previous[from] = from;
             while (frontier.Count > 0)
             {
                 var p = frontier.Dequeue();
-                if (Standable(p))
-                {
-                    if (job && BesideSite(bot, p) && !bots.Exists(o => o != bot && o.servicing && o.end == p))
-                    {
-                        bot.servicing = true;
-                        end = p;
-                        break;
-                    }
-                    int distance = (p - workerHome).sqrMagnitude;
-                    if (distance < best && (job || !bots.Exists(o => o != bot && o.job == null && o.planned && o.end == p)))
-                    {
-                        best = distance;
-                        end = p;
-                        if (!job && distance == 0) break;
-                    }
-                }
+                yield return p;
                 for (int d = 0; d < 4; d++)
                 {
                     var q = p + new Vector2Int((int)Dirs.X[d], (int)Dirs.Z[d]);
@@ -214,6 +193,43 @@ namespace DeepColony.Game
                     previous[q] = p;
                     frontier.Enqueue(q);
                 }
+            }
+        }
+
+        bool Parked(Bot bot, Vector2Int p) => bots.Exists(o => o != bot && o.job == null && o.planned && o.end == p);
+
+        // 쉬는 로봇은 0.5초마다 자리를 다시 고르므로, 로봇 쪽이 아니라 본부 앞에서부터 훑어 몇 칸 만에 끝낸다
+        Vector2Int RestSpot(Bot bot)
+        {
+            foreach (var p in Spread(workerHome, new Dictionary<Vector2Int, Vector2Int>()))
+                if (Standable(p) && !Parked(bot, p)) return p;
+            return workerHome;
+        }
+
+        void PlanRoute(Bot bot)
+        {
+            bot.route.Clear();
+            bot.servicing = false;
+            bot.planned = true;
+            bool job = bot.job != null;
+            var rest = job ? workerHome : RestSpot(bot);
+            var previous = new Dictionary<Vector2Int, Vector2Int>();
+            var end = bot.cell;
+            int best = int.MaxValue;
+            foreach (var p in Spread(bot.cell, previous))
+            {
+                if (!Standable(p)) continue;
+                if (job && BesideSite(bot, p) && !bots.Exists(o => o != bot && o.servicing && o.end == p))
+                {
+                    bot.servicing = true;
+                    end = p;
+                    break;
+                }
+                int distance = (p - rest).sqrMagnitude;
+                if (distance >= best || (!job && Parked(bot, p))) continue;
+                best = distance;
+                end = p;
+                if (!job && distance == 0) break;
             }
             bot.end = end;
             var steps = new Stack<Vector2Int>();

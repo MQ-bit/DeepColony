@@ -1546,6 +1546,54 @@ public class GameSessionTests
         }
     }
 
+    [Test]
+    public void Mech_OrderMove_TakesTheShortestWayAroundBuildings()
+    {
+        for (uint seed = 1; seed <= 20; seed++)
+        {
+            var game = new GameSession(new GameConfig { mapSeed = seed });
+            game.State.ore = 1e6f;
+            int n = game.GridSide, blocks = game.BlocksPerSide, checks = 0;
+            var random = new System.Random((int)seed);
+            for (int k = 0; k < 4000 && game.State.buildings.Count < 40; k++)
+                game.Build(n / 2 + random.Next(-8, 8), n / 2 + random.Next(-8, 8), k % 3 == 0 ? BuildingType.Solar : BuildingType.Relay);
+            bool Solid(int i) => game.IsReservedCell(i % n, i / n) || game.BuildingAt(i % n, i / n) != null || game.MinerAt(i % n, i / n) != null;
+            int Block(int i) => i / n / 2 * blocks + i % n / 2;
+            for (int trial = 0; trial < 12; trial++)
+            {
+                int from = random.Next(n * n), goal = random.Next(n * n);
+                if (Solid(from) || Solid(goal)) continue;
+                var steps = new int[n * n];
+                System.Array.Fill(steps, -1);
+                steps[from] = 0;
+                var queue = new System.Collections.Generic.Queue<int>();
+                queue.Enqueue(from);
+                while (queue.Count > 0)
+                {
+                    int i = queue.Dequeue();
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int j = TerrainGen.Neighbor(i, d, n);
+                        if (j < 0 || steps[j] >= 0 || Solid(j)) continue;
+                        if (Block(i) != Block(j) && !TerrainGen.CanStep(game.Terrain, game.RampDirs, blocks, Block(i), d)) continue;
+                        steps[j] = steps[i] + 1;
+                        queue.Enqueue(j);
+                    }
+                }
+                int gap = System.Math.Abs(from % n - goal % n) + System.Math.Abs(from / n - goal / n);
+                if (steps[goal] < 0 || steps[goal] > gap * 3 + 16) continue;
+                var (x, z) = game.CellCenter(from % n, from / n);
+                var (tx, tz) = game.CellCenter(goal % n, goal / n);
+                var m = new Mech { id = 1, type = MechType.Kestrel, x = x, z = z, hp = 40f, maxHp = 40f };
+                game.OrderMove(m, tx, tz);
+                Assert.AreEqual(steps[goal], m.path.Count, $"시드 {seed}: 가장 짧은 길");
+                foreach (int cell in m.path) Assert.IsFalse(Solid(cell), $"시드 {seed}: 시설을 지나지 않는다");
+                checks++;
+            }
+            Assert.Greater(checks, 0, $"시드 {seed}");
+        }
+    }
+
     void RunOutsideBuildings(Mech m, float seconds)
     {
         float r = s.Config.mechs[(int)m.type].radius - 0.01f;

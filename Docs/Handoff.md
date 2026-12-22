@@ -14,7 +14,7 @@
   - `feature/endless-defense`: 무한 막기, 채굴기 매장량과 깊이 파기, 본부 연구. 규칙은 [EndlessDefense.md](EndlessDefense.md)에 있다
   - `feature/building-fx`: 시설 작동·화재 연출, 시야와 레이더에 잡힌 적만 나오는 미니맵
   - `feature/mech-assembly`: 작업 로봇이 메카 공장으로 들어가 메카로 나오는 연출
-- EditMode 테스트는 108개다.
+- EditMode 테스트는 109개다.
 - 그 전까지의 내용은 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 로봇 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법
@@ -37,7 +37,7 @@ cd DeepColony
 |---|---|
 | `Core/GameSession.cs` | 고정 틱 시뮬레이션(순수 C#). 명령은 실패하면 이유 문자열을, 성공하면 null을 돌려준다 |
 | `Core/GameSession.Research.cs` | 본부 연구의 가격과 배수. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
-| `Core/GameSession.Mechs.cs` | 메카 생산 대기열, 이동 길찾기, 표적 선택, 공격, 파괴 |
+| `Core/GameSession.Mechs.cs` | 메카 생산 대기열, 이동 길찾기(A*. 몬스터는 `GameSession.cs`의 길 지도를 함께 쓴다), 표적 선택, 공격, 파괴 |
 | `Core/GameState.cs`, `GameConfig.cs` | 저장되는 상태와 모든 수치 |
 | `Assets/07_Data/Mech/*.asset` (`Ingame/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
 | `Assets/07_Data/Building/*.asset` (`Ingame/HqSpec.cs`, `MinerSpec.cs`, `BuildingSpec.cs`) | 본부, 채굴기 두 종, 건물 9종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `GameSession.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
