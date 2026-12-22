@@ -52,7 +52,7 @@ namespace DeepColony.Core
             Mining = new Mining(config, State, Notices, Map, Ore, Crew, Lab, Construction);
             Invasion = new InvasionClock(config, State, Notices, Map);
             movement = new MechMovement(config, State, Map);
-            Squad = new MechSquad(config, State, Notices, Map, Lab, movement);
+            Squad = new MechSquad(config, State, Notices, Map, Lab, movement, Factory);
             Battle = new MonsterBattle(config, State, Notices, Map, Lab, Construction);
             Goals = new Goals(config, State, Notices, Crew);
             State.nextDirs = Invasion.ShuffledDirs();
@@ -102,6 +102,7 @@ namespace DeepColony.Core
             movement.StepMechSeparation(dt);
             Battle.StepMovement(dt);
             Squad.StepMechLosses();
+            Squad.StepDismantle();
             Battle.StepStructures(dt);
             StepOutcome();
             Goals.StepGoals();

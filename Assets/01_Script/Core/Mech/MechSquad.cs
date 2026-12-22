@@ -4,7 +4,7 @@ using static DeepColony.Core.ColonyMap;
 
 namespace DeepColony.Core
 {
-    // 메카에게 내리는 이동·공격 명령과 사격.
+    // 메카에게 내리는 이동·공격·해체 명령과 사격.
     public class MechSquad
     {
         readonly GameConfig config;
@@ -13,8 +13,9 @@ namespace DeepColony.Core
         readonly ColonyMap map;
         readonly ResearchLab lab;
         readonly MechMovement movement;
+        readonly MechFactory factory;
 
-        internal MechSquad(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab, MechMovement movement)
+        internal MechSquad(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab, MechMovement movement, MechFactory factory)
         {
             this.config = config;
             this.state = state;
@@ -22,12 +23,14 @@ namespace DeepColony.Core
             this.map = map;
             this.lab = lab;
             this.movement = movement;
+            this.factory = factory;
         }
 
         /// <summary>그 지점으로 보낸다. 시설은 돌아가고 언덕은 경사로로만 오르며, 닿을 수 없거나 크게 돌아가야 하면 가장 가까이 닿는 칸까지만 간다.</summary>
         public void OrderMove(Mech m, float x, float z)
         {
             m.attackId = 0;
+            m.dismantling = false;
             m.displaced = false;
             movement.PathTo(m, x, z);
         }
@@ -91,7 +94,38 @@ namespace DeepColony.Core
         public void OrderAttack(Mech m, Enemy e)
         {
             m.attackId = e.id;
+            m.dismantling = false;
             ChaseTo(m, e);
+        }
+
+        /// <summary>가장 가까운 켜진 메카 공장으로 보내, 범위에 들어서면 해체한다. 다른 명령을 내리면 취소된다.</summary>
+        // 어디서나 바로 되면 부서지기 직전에 해체해 인원을 살릴 수 있다
+        public string OrderDismantle(Mech m)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            var bay = factory.NearestBay(m);
+            if (bay == null) return "켜진 메카 공장이 없습니다";
+            var c = map.BuildingCenter(bay);
+            OrderMove(m, c.x, c.z);
+            m.dismantling = true;
+            return null;
+        }
+
+        internal void StepDismantle()
+        {
+            for (int i = state.mechs.Count - 1; i >= 0; i--)
+            {
+                var m = state.mechs[i];
+                if (!m.dismantling) continue;
+                if (factory.BayFor(m) != null) { factory.Dismantle(m); continue; }
+                bool open = factory.NearestBay(m) != null;
+                if (open && m.moving) continue;
+                // 가던 공장이 사라졌으면 다른 공장으로 돌린다. 더 다가갈 길이 없으면 path가 빈다
+                if (open && OrderDismantle(m) == null && m.path.Count > 0) continue;
+                m.dismantling = m.moving = false;
+                m.path.Clear();
+                notices.Add($"{Names.Of(m.type)} 해체 취소 — {(open ? "메카 공장까지 길이 없습니다" : "켜진 메카 공장이 없습니다")}");
+            }
         }
 
         void ChaseTo(Mech m, Enemy e)

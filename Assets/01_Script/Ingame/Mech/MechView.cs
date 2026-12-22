@@ -58,7 +58,7 @@ namespace DeepColony.Game
 
         public void Sync()
         {
-            RetireLost();
+            RetireGone();
             wrecks.Update();
             foreach (var m in s.State.mechs)
             {
@@ -77,8 +77,17 @@ namespace DeepColony.Game
             }
         }
 
-        // 부서진 메카는 목록에서 떼고 쓰러지는 동작을 끝까지 보여 준다
-        void RetireLost()
+        /// <summary>해체돼서 이번 Sync에 화면에서 사라질 메카.</summary>
+        public IEnumerable<Mech> Dismantled
+        {
+            get
+            {
+                foreach (var m in units.Keys) if (m.hp > 0f && !s.State.mechs.Contains(m)) yield return m;
+            }
+        }
+
+        // 부서진 메카는 목록에서 떼고 쓰러지는 동작을 끝까지 보여 준다. 해체한 메카는 불꽃 속에서 바로 사라진다
+        void RetireGone()
         {
             foreach (var kv in new List<KeyValuePair<Mech, Unit>>(units))
             {
@@ -87,7 +96,12 @@ namespace DeepColony.Game
                 Picked.Remove(kv.Key);
                 Kill(kv.Value.ring.gameObject);
                 foreach (var c in kv.Value.go.GetComponentsInChildren<Collider>()) Kill(c);
-                if (kv.Value.rig != null && Application.isPlaying)
+                if (kv.Key.hp > 0f)
+                {
+                    WeldBurst(kv.Value.go.transform.position + Vector3.up * 1.2f);
+                    Kill(kv.Value.go);
+                }
+                else if (kv.Value.rig != null && Application.isPlaying)
                 {
                     kv.Value.rig.walking = false;
                     kv.Value.rig.Play(MechRig.Motion.Death);
@@ -239,11 +253,15 @@ namespace DeepColony.Game
             launching.Remove(m);
             v.last = stage.CenterOf(bay);
             v.emerging = true;
-            var door = Vector3.Lerp(v.last, V(m.x, m.z), 0.6f) + Vector3.up * 1.2f;
-            air.Glow(door, Vector3.zero, 7f, 0.5f, WeldColor);
-            air.Glow(door, Vector3.zero, 4f, 0.7f, FlashColor);
-            fx.Sparks(door, 16, 7f, FlashColor);
-            for (int i = 0; i < 6; i++) air.Smoke(door + Vector3.down, Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward * 2f, 1.6f, 1.1f, SteamColor);
+            WeldBurst(Vector3.Lerp(v.last, V(m.x, m.z), 0.6f) + Vector3.up * 1.2f);
+        }
+
+        void WeldBurst(Vector3 at)
+        {
+            air.Glow(at, Vector3.zero, 7f, 0.5f, WeldColor);
+            air.Glow(at, Vector3.zero, 4f, 0.7f, FlashColor);
+            fx.Sparks(at, 16, 7f, FlashColor);
+            for (int i = 0; i < 6; i++) air.Smoke(at + Vector3.down, Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward * 2f, 1.6f, 1.1f, SteamColor);
         }
 
         Vector3 MechPos(Mech m) => new Vector3(m.x, stage.TopAt(V(m.x, m.z)), m.z);

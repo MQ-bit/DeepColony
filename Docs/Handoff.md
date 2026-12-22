@@ -58,7 +58,7 @@ cd DeepColony
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
 | `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
 | `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`)과 일시정지·끝 화면(`GameScreens`) |
-| `UI/Selection/SelectionCard.cs`, `UI/Building/BuildMenu.cs` | 선택 정보 카드와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
+| `UI/Selection/`, `UI/Building/BuildMenu.cs` | 선택 정보 카드(`SelectionCard`, 메카 부대는 `SquadCard`)와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
 | `UI/Map/` | `WorldMarkers`는 침공 방향 표시와 선택 상자, `MiniMap`은 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
 | `Ingame/Mech/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
 | `Editor/HudIconBuilder.cs` | `Tools/DeepColony/Rebuild HUD Icons` 메뉴로 건물·메카 모델을 찍어 `Assets/03_Sprite/Hud/`의 그림을 다시 만든다. 모델을 바꾼 뒤에 실행한다 |
@@ -116,6 +116,7 @@ cd DeepColony
 - **메카**
   - 메카 공장(`RepairBay`)에서 버튼으로 생산한다. 걸 때 광물과 작업 로봇이 바로 빠지고, 대기열은 3기까지다.
   - 파괴되면 거기에 탔던 로봇도 잃는다.
+  - 메카를 고르고 해체를 누르면 가까운 켜진 메카 공장으로 걸어가, 수리 범위에 들어서면 작업 로봇으로 돌아온다. 로봇은 전부, 광물과 결정은 절반을 돌려준다. 가는 동안 다른 명령을 내리면 취소된다.
   - 가까이 있는 메카는 공장이 초당 4씩 고친다. 본부는 고치지 않는다. 본부 체력은 수리 버튼과 내구도 연구로만 오른다.
 
 | 메카 | 광물 | 로봇 | 전력 | 생산 | HP | 초당 피해 | 사거리 | 특징 |

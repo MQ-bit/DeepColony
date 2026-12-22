@@ -5,7 +5,7 @@ using static DeepColony.Game.ViewKit;
 
 namespace DeepColony.Game
 {
-    // 작업 로봇이 메카 공장으로 걸어 들어가 메카가 되어 나오는 연출.
+    // 작업 로봇이 메카 공장으로 걸어 들어가 메카가 되어 나오고, 해체하면 다시 걸어 나오는 연출.
     // 인원은 주문하는 순간 GameSession이 빼므로, 로봇이 늦게 닿아도 생산은 기다리지 않는다
     public class WorkerTransit
     {
@@ -48,6 +48,8 @@ namespace DeepColony.Game
                 aboard[home] -= crew;
                 mechs.LaunchFrom(m, home);
             }
+            foreach (var m in mechs.Dismantled)
+                if (s.Factory.BayFor(m) is Building bay) WalkOut(bay, s.Config.mechs[(int)m.type].crew);
             foreach (var b in new List<Building>(aboard.Keys))
                 if (!s.State.buildings.Contains(b))
                 {
@@ -111,14 +113,20 @@ namespace DeepColony.Game
                 Release(bot);
                 count--;
             }
+            WalkOut(b, count);
+        }
+
+        void WalkOut(Building b, int count)
+        {
             int room = Mathf.Min(s.State.crew, WorkerRoster.MaxBots) - roster.Bots.Count - roster.Leaving;
             for (int i = 0; i < Mathf.Min(count, room); i++)
             {
+                var end = DoorCell(b, roster.Leaving);
                 var bot = roster.Add();
                 roster.Bots.Remove(bot);
                 roster.Transit.Add(bot);
                 bot.leaving = true;
-                bot.end = DoorCell(b, i);
+                bot.end = end;
                 bot.t.position = bot.pos = stage.CenterOf(b);
             }
         }
