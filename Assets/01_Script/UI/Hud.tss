@@ -469,6 +469,7 @@
 }
 
 .queue {
+    min-height: 44px;
     margin-top: 5px;
     flex-direction: row;
 }
@@ -545,6 +546,11 @@
     align-items: flex-start;
 }
 
+/* 위로 옮긴 방향 표시가 침공 알림 글과 겹치지 않게 한다 */
+.toasts-low {
+    margin-top: 100px;
+}
+
 .tabs {
     margin: 0 0 -5px 12px;
     flex-direction: row;
@@ -564,7 +570,9 @@
     white-space: nowrap;
 }
 
+/* 탭마다 항목 수가 달라도 가운데 정렬된 탭이 옆으로 움직이지 않게 한다 */
 .items {
+    min-width: 526px;
     padding: 10px 8px 12px 8px;
     flex-direction: row;
 }
@@ -669,6 +677,10 @@
     top: 40px;
     font-size: 14px;
     text-shadow: 1px 1px 0 var(--ink);
+}
+
+.marker-south .marker-text {
+    top: -8px;
 }
 
 .marker-turn {

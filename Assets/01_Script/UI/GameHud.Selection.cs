@@ -229,7 +229,7 @@ namespace DeepColony.Game
 
         void Queue(int count, Func<int, string> thumb, Func<float> progress, Action<int> cancel)
         {
-            if (count == 0) return;
+            // 대기열이 비어도 줄을 남긴다. 줄이 생겼다 없어지면 연달아 누르는 생산 버튼이 밀려난다
             var row = Box(actions, "queue");
             for (int i = 0; i < count; i++)
             {
@@ -264,6 +264,7 @@ namespace DeepColony.Game
             Card(p.thumb, () => p.name, () => $"<color=#a3adc8>{p.w}×{p.h}칸 · {p.time:0.#}초</color>");
             Line(() => p.effect);
             Line(() => !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p.power));
+            Line(() => S.HasPowerAt(Game.Sel.a, Game.Sel.b, p.w, p.h) ? "" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>");
         }
 
         string PowerAfter(int extra)
@@ -386,7 +387,8 @@ namespace DeepColony.Game
                 Tip(make, () => $"{MechInfo[(int)t]}\nHP {S.MaxHpOf(t):0} · 초당 피해 {m.dps * S.BonusOf(Research.Mech):0.#} · 사거리 {m.range} · 전력 {m.power} · {m.buildTime:0.#}초");
             }
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.CancelMech(b, i));
-            if (b.queue.Count > 0) Text(actions, "section", () => b.Active ? "" : "<color=#ffae3b>공장이 멈춰 생산도 멈췄습니다</color>");
+            var stopped = Text(actions, "section", () => "<color=#ffae3b>공장이 멈춰 생산도 멈췄습니다</color>");
+            Bind(() => Show(stopped, b.queue.Count > 0 && !b.Active));
         }
 
         void HqCard()
@@ -407,6 +409,7 @@ namespace DeepColony.Game
             float cost = S.WorkerCost;
             var worker = Act(actions, "crew", () => $"작업 로봇 생산  <color=#a3adc8>{S.CrewTotal}/{S.CrewCap}기</color>", () => Do(S.QueueWorker()));
             Prices(worker, cost);
+            Tip(worker, () => $"한 기에 {C.crewTime:0.#}초. {C.freeCrew}기를 넘으면 한 기마다 전력 {C.crewPower}을 씁니다");
             Queue(St.crewQueue.Count, _ => null, () => St.crewProgress / C.crewTime, i => S.CancelWorker(i));
 
             Text(actions, "section", () => "연구 · 사는 즉시 적용");

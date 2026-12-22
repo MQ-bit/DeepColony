@@ -14,9 +14,11 @@ namespace DeepColony.Game
         const int MaxToasts = 4;
         // 매 프레임 글자를 새로 만들면 웹 빌드에서 GC가 잦아진다
         const float RefreshSeconds = 0.1f;
+        // 방향 표시의 중심에서 글자 아래까지의 길이
+        const float MarkerRoom = 40f;
 
         GameBootstrap Game;
-        VisualElement root, markers, dragBox, map, topBar, threat, threatFill, toasts, tooltip, endScreen, pauseScreen, hqCell;
+        VisualElement root, markers, dragBox, map, mapPanel, combat, topBar, threat, threatFill, toasts, tooltip, endScreen, pauseScreen, hqCell;
         Label groundTip, goal, hint, threatText, threatValue, endStats, endTip;
 
         readonly MiniMap miniMap = new MiniMap();
@@ -47,6 +49,8 @@ namespace DeepColony.Game
             dragBox = root.Q("dragBox");
             groundTip = root.Q<Label>("groundTip");
             map = root.Q("map");
+            mapPanel = root.Q("mapPanel");
+            combat = root.Q("combat");
             topBar = root.Q("topBar");
             threat = root.Q("threat");
             threatFill = root.Q("threatFill");
@@ -56,6 +60,8 @@ namespace DeepColony.Game
             toasts = root.Q("toasts");
             hint = root.Q<Label>("hint");
             tooltip = root.Q("tooltip");
+            // 글자가 바뀐 말풍선의 크기는 배치가 끝난 뒤에야 알 수 있다
+            tooltip.RegisterCallback<GeometryChangedEvent>(_ => PlaceTooltip());
             pauseScreen = root.Q("pauseScreen");
             endScreen = root.Q("endScreen");
             endStats = root.Q<Label>("endStats");
@@ -173,7 +179,9 @@ namespace DeepColony.Game
 
         Button Slot(VisualElement parent, string classes, Action click, Func<bool> can = null)
         {
-            var b = new Button(() => { click(); Refresh(); });
+            var b = new Button();
+            // Button.clicked는 보조키가 눌려 있으면 오지 않는다. Shift는 메카 추가 선택에 쓰는 키다
+            b.RegisterCallback<ClickEvent>(_ => { click(); Refresh(); });
             // 포커스가 남으면 카메라용 Space 키가 방금 누른 버튼을 다시 누른다
             b.focusable = false;
             b.ClearClassList();
@@ -218,9 +226,16 @@ namespace DeepColony.Game
             Show(tooltip, text != null);
             if (text == null) return;
             ((Label)tooltip).text = text;
-            var at = tipAt.worldBound;
-            tooltip.style.left = Mathf.Min(at.x, root.worldBound.width - 290f);
-            tooltip.style.top = at.yMax + 4f;
+            PlaceTooltip();
+        }
+
+        void PlaceTooltip()
+        {
+            if (tipAt == null) return;
+            Rect at = tipAt.worldBound, area = root.worldBound;
+            Vector2 size = tooltip.layout.size;
+            tooltip.style.left = Mathf.Min(at.x, area.width - size.x - 8f);
+            tooltip.style.top = at.yMax + 4f + size.y > area.height ? at.y - size.y - 4f : at.yMax + 4f;
         }
 
         // ───── 상단 바 ─────
@@ -266,6 +281,7 @@ namespace DeepColony.Game
         void RefreshThreat()
         {
             threat.EnableInClassList("danger", Threatened);
+            toasts.EnableInClassList("toasts-low", Threatened);
             float fill = Mathf.Clamp01(St.vibration / C.alarmThreshold);
             threatFill.style.width = Length.Percent(100f * fill);
             threatFill.style.backgroundColor = Color.Lerp(new Color(0.25f, 0.75f, 0.36f), new Color(1f, 0.33f, 0.27f), fill);
@@ -358,8 +374,7 @@ namespace DeepColony.Game
 
         void BuildCombat()
         {
-            var panel = root.Q("combat");
-            var fire = Slot(panel, "act", () => Game.AimingFire = !Game.AimingFire, () => St.emergencyCooldown <= 0f);
+            var fire = Slot(combat, "act", () => Game.AimingFire = !Game.AimingFire, () => St.emergencyCooldown <= 0f);
             var cooldown = Box(fire, "cooldown");
             Bind(() => cooldown.style.width = Length.Percent(96f * Mathf.Clamp01(St.emergencyCooldown / C.emergencyCooldown)));
             Bind(() => fire.EnableInClassList("on", Game.AimingFire));
@@ -367,7 +382,7 @@ namespace DeepColony.Game
             var lines = Box(fire, "card-lines");
             Text(lines, "line", () => Game.AimingFire ? "목표 지점을 클릭" : "긴급 사격");
             Text(lines, "sub", () => St.emergencyCooldown > 0f ? $"{Mathf.CeilToInt(St.emergencyCooldown)}초 뒤 다시 사용" : $"반경 {C.emergencyRadius} · 피해 {S.EmergencyDamage:0}");
-            var guard = Slot(panel, "act", () => S.DefensePriority());
+            var guard = Slot(combat, "act", () => S.DefensePriority());
             Icon(guard, "turret");
             lines = Box(guard, "card-lines");
             Text(lines, "line", () => "방어 우선");
@@ -383,6 +398,7 @@ namespace DeepColony.Game
                 var box = Box(markers, "marker hidden");
                 var turn = Box(box, "marker-turn");
                 turn.style.rotate = new Rotate(90f * i);
+                box.EnableInClassList("marker-south", i == 2);
                 Icon(turn, "arrow");
                 Icon(box, "skull");
                 var text = new Label { pickingMode = PickingMode.Ignore };
@@ -408,11 +424,24 @@ namespace DeepColony.Game
                 if (sp.z < 0f) p = area.size - p;
                 var at = new Vector2(Mathf.Clamp(p.x, 40f, area.width - 40f), Mathf.Clamp(p.y, 130f, area.height - 80f));
                 Show(turn, sp.z < 0f || at != p);
+                at.y = ClearOfPanels(at);
                 box.style.translate = new Translate(at.x, at.y);
                 int count = 0;
                 foreach (var e in St.enemies) if (e.dir == i) count++;
                 text.text = count > 0 ? $"{Dirs.Names[i]} {count}" : Dirs.Names[i];
             }
+        }
+
+        // 패널에 가리는 표시는 그 패널의 위나 아래로 비켜 놓는다
+        float ClearOfPanels(Vector2 at)
+        {
+            var map = mapPanel.worldBound;
+            if (Near(map)) return map.yMax + MarkerRoom;
+            foreach (var panel in new[] { card, menu, combat })
+                if (panel.resolvedStyle.display == DisplayStyle.Flex && Near(panel.worldBound)) return panel.worldBound.y - MarkerRoom;
+            return at.y;
+
+            bool Near(Rect r) => at.x > r.x - 30f && at.x < r.xMax + 30f && at.y > r.y - MarkerRoom && at.y < r.yMax + 30f;
         }
 
         void DrawDragBox()
