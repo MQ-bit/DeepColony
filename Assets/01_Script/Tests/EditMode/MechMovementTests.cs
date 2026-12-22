@@ -1,0 +1,225 @@
+using DeepColony.Core;
+using NUnit.Framework;
+
+public class MechMovementTests : SessionTestBase
+{
+    [Test]
+    public void Mech_OrderMove_FollowsWalkableCellsToTheTarget()
+    {
+        for (uint seed = 1; seed <= 30; seed++)
+        {
+            var game = new GameSession(new GameConfig { mapSeed = seed });
+            var m = new Mech { id = 1, type = MechType.Kestrel, x = 0f, z = -7.5f, hp = 40f, maxHp = 40f };
+            game.State.mechs.Add(m);
+            float tx = (seed % 7) * 9f - 30f, tz = (seed % 5) * 9f - 20f;
+            game.Squad.OrderMove(m, tx, tz);
+            int n = game.Map.GridSide, blocks = game.Map.BlocksPerSide;
+            int Block(int cell) => cell / n / 2 * blocks + cell % n / 2;
+            int prev = (int)((m.z + game.Map.HalfWorld) / 2.5f) * n + (int)((m.x + game.Map.HalfWorld) / 2.5f);
+            int goal = (int)((tz + game.Map.HalfWorld) / 2.5f) * n + (int)((tx + game.Map.HalfWorld) / 2.5f);
+            int gap = System.Math.Abs(prev % n - goal % n) + System.Math.Abs(prev / n - goal / n);
+            Assert.LessOrEqual(m.path.Count, gap * 3 + 16, $"시드 {seed}: 크게 돌아가지 않는다");
+            foreach (int cell in m.path)
+            {
+                int dir = -1;
+                for (int d = 0; d < 4; d++) if (TerrainGen.Neighbor(prev, d, n) == cell) dir = d;
+                Assert.GreaterOrEqual(dir, 0, $"시드 {seed}: 이웃 칸으로만 간다");
+                Assert.IsTrue(Block(prev) == Block(cell) || TerrainGen.CanStep(game.Map.Terrain, game.Map.RampDirs, blocks, Block(prev), dir), $"시드 {seed}: 절벽을 넘지 않는다");
+                prev = cell;
+            }
+            for (int i = 0; i < 1000 && m.moving; i++)
+            {
+                game.Tick(0.1f);
+                Assert.GreaterOrEqual(System.Math.Max(System.Math.Abs(m.x), System.Math.Abs(m.z)), 5f, $"시드 {seed}: 본부를 뚫지 않는다");
+            }
+            Assert.IsFalse(m.moving, $"시드 {seed}: 도착");
+            Assert.AreEqual(m.tx, m.x, 0.01f);
+            Assert.AreEqual(m.tz, m.z, 0.01f);
+        }
+    }
+
+    [Test]
+    public void Mech_OrderMove_TakesTheShortestWayAroundBuildings()
+    {
+        for (uint seed = 1; seed <= 20; seed++)
+        {
+            var game = new GameSession(new GameConfig { mapSeed = seed });
+            game.State.ore = 1e6f;
+            int n = game.Map.GridSide, blocks = game.Map.BlocksPerSide, checks = 0;
+            var random = new System.Random((int)seed);
+            for (int k = 0; k < 4000 && game.State.buildings.Count < 40; k++)
+                game.Construction.Build(n / 2 + random.Next(-8, 8), n / 2 + random.Next(-8, 8), k % 3 == 0 ? BuildingType.Solar : BuildingType.Relay);
+            bool Solid(int i) => game.Map.IsReservedCell(i % n, i / n) || game.Map.BuildingAt(i % n, i / n) != null || game.Map.MinerAt(i % n, i / n) != null;
+            int Block(int i) => i / n / 2 * blocks + i % n / 2;
+            for (int trial = 0; trial < 12; trial++)
+            {
+                int from = random.Next(n * n), goal = random.Next(n * n);
+                if (Solid(from) || Solid(goal)) continue;
+                var steps = new int[n * n];
+                System.Array.Fill(steps, -1);
+                steps[from] = 0;
+                var queue = new System.Collections.Generic.Queue<int>();
+                queue.Enqueue(from);
+                while (queue.Count > 0)
+                {
+                    int i = queue.Dequeue();
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int j = TerrainGen.Neighbor(i, d, n);
+                        if (j < 0 || steps[j] >= 0 || Solid(j)) continue;
+                        if (Block(i) != Block(j) && !TerrainGen.CanStep(game.Map.Terrain, game.Map.RampDirs, blocks, Block(i), d)) continue;
+                        steps[j] = steps[i] + 1;
+                        queue.Enqueue(j);
+                    }
+                }
+                int gap = System.Math.Abs(from % n - goal % n) + System.Math.Abs(from / n - goal / n);
+                if (steps[goal] < 0 || steps[goal] > gap * 3 + 16) continue;
+                var (x, z) = game.Map.CellCenter(from % n, from / n);
+                var (tx, tz) = game.Map.CellCenter(goal % n, goal / n);
+                var m = new Mech { id = 1, type = MechType.Kestrel, x = x, z = z, hp = 40f, maxHp = 40f };
+                game.Squad.OrderMove(m, tx, tz);
+                Assert.AreEqual(steps[goal], m.path.Count, $"시드 {seed}: 가장 짧은 길");
+                foreach (int cell in m.path) Assert.IsFalse(Solid(cell), $"시드 {seed}: 시설을 지나지 않는다");
+                checks++;
+            }
+            Assert.Greater(checks, 0, $"시드 {seed}");
+        }
+    }
+
+    void RunOutsideBuildings(Mech m, float seconds)
+    {
+        float r = s.Config.mechs[(int)m.type].radius - 0.01f;
+        for (float t = 0f; t < seconds; t += s.Config.tick)
+        {
+            s.Tick(s.Config.tick);
+            foreach (var (dx, dz) in new[] { (r, 0f), (-r, 0f), (0f, r), (0f, -r) })
+            {
+                int gx = (int)((m.x + dx + s.Map.HalfWorld) / s.Config.cellSize), gy = (int)((m.z + dz + s.Map.HalfWorld) / s.Config.cellSize);
+                Assert.IsFalse(s.Map.IsReservedCell(gx, gy) || s.Map.BuildingAt(gx, gy) != null || s.Map.MinerAt(gx, gy) != null, $"({m.x}, {m.z})에서 시설과 겹침");
+            }
+        }
+    }
+
+    [Test]
+    public void Mech_WalksAroundHq_AndStopsBesideItWhenOrderedInside([Values] MechType type)
+    {
+        var m = Spawn(type, 1f, -8.75f);
+        s.Squad.OrderMove(m, 1f, 8.75f);
+        RunOutsideBuildings(m, 25f);
+        Assert.IsFalse(m.moving);
+        Assert.AreEqual(8.75f, m.z, 0.01f, "본부 반대편에 도착");
+
+        s.Squad.OrderMove(m, 1f, 4.9f);
+        RunOutsideBuildings(m, 5f);
+        Assert.IsFalse(m.moving);
+        Assert.Less(m.z, 7.5f, "본부를 찍으면 바로 옆까지 간다");
+
+        s.Squad.OrderMove(m, 1f, 5.1f);
+        RunOutsideBuildings(m, 5f);
+        Assert.AreEqual(5f + s.Config.mechs[(int)type].radius, m.z, 0.01f, "본부에 바짝 찍어도 몸통이 박히지 않는다");
+    }
+
+    [Test]
+    public void Mech_BuildingPlacedOnThePath_OrOnTheMech_IsAvoided()
+    {
+        s.State.ore = 5000f;
+        var c = s.Map.CellCenter(Gx(1), Gy(1));
+        var end = s.Map.CellCenter(Gx(1), Gy(4));
+        var m = Spawn(MechType.Kestrel, c.x, c.z);
+        s.Squad.OrderMove(m, end.x, end.z);
+        Run(0.1f);
+        Assert.IsNull(s.Construction.Build(Gx(1), Gy(2), BuildingType.Gun));
+        RunOutsideBuildings(m, 10f);
+        Assert.IsFalse(m.moving);
+        Assert.AreEqual(end.z, m.z, 0.01f, "걷는 사이 생긴 시설을 돌아간다");
+
+        Assert.IsNull(s.Construction.Build(Gx(1), Gy(4), BuildingType.Gun));
+        Run(3f);
+        Assert.IsFalse(m.moving);
+        RunOutsideBuildings(m, 0.5f);
+    }
+
+    [Test]
+    public void Mechs_StoppedTogether_SpreadApart_WithoutEnteringBuildings()
+    {
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Gun);
+        var gun = s.Map.BuildingAt(Gx(0), Gy(0));
+        var c = s.Map.CellCenter(gun.gx, gun.gy);
+        float edge = c.x + s.Config.cellSize * 0.5f;
+        for (int i = 0; i < 4; i++) Spawn(MechType.Kestrel, edge + 0.1f, c.z);
+        Run(6f);
+        var mechs = s.State.mechs;
+        for (int i = 0; i < mechs.Count; i++)
+        {
+            Assert.IsFalse(s.Map.BuildingAt((int)((mechs[i].x + s.Map.HalfWorld) / s.Config.cellSize), (int)((mechs[i].z + s.Map.HalfWorld) / s.Config.cellSize)) == gun, "포탑 안으로 밀리지 않는다");
+            for (int j = i + 1; j < mechs.Count; j++)
+                Assert.Greater(ColonyMap.Dist(mechs[i].x, mechs[i].z, mechs[j].x, mechs[j].z), 1.5f, $"{i}-{j}");
+        }
+    }
+
+    [Test]
+    public void Mech_ShootingUnderOrders_MakesWay_WithoutWalkingInPlace()
+    {
+        var shooter = Spawn(MechType.Kestrel, 11.25f, 0f);
+        s.Squad.OrderAttack(shooter, Scout(11.25f, 7f, 9999f));
+        Run(0.5f);
+        var walker = Spawn(MechType.Kestrel, 11.25f, -6f);
+        s.Squad.OrderMove(walker, 11.25f, 5f);
+        Run(6f);
+        Assert.IsFalse(walker.moving);
+        Assert.IsFalse(shooter.moving);
+    }
+
+    [Test]
+    public void Mechs_HaveOneSpeed_SoFormationHoldsWhileWalking()
+    {
+        foreach (var stats in s.Config.mechs) Assert.AreEqual(s.Config.mechs[0].speed, stats.speed);
+    }
+
+    // 서로 가장 깊이 겹친 비율(0 = 닿지 않음, 1 = 완전히 겹침)
+    float DeepestOverlap(Mech a, Mech b, float seconds)
+    {
+        float gap = s.Config.mechs[(int)a.type].radius + s.Config.mechs[(int)b.type].radius, worst = 0f;
+        for (float t = 0f; t < seconds; t += s.Config.tick)
+        {
+            s.Tick(s.Config.tick);
+            worst = System.Math.Max(worst, 1f - ColonyMap.Dist(a.x, a.z, b.x, b.z) / gap);
+        }
+        return worst;
+    }
+
+    [Test]
+    public void Mechs_WalkingIntoEachOther_StepAside_AndStillArrive([Values] MechType type, [Values] bool standing)
+    {
+        var a = Spawn(type, 11.25f, -11.25f);
+        var b = Spawn(MechType.Bastion, 11.25f, standing ? 1.25f : 11.25f);
+        s.Squad.OrderMove(a, 11.25f, 11.25f);
+        if (!standing) s.Squad.OrderMove(b, 11.25f, -11.25f);
+        float worst = DeepestOverlap(a, b, 12f);
+        Assert.Less(worst, 0.4f, "어깨가 스치는 정도까지만 겹친다");
+        Assert.IsFalse(a.moving || b.moving);
+        Assert.AreEqual(11.25f, a.z, 0.01f);
+        if (standing) Assert.AreEqual(1.25f, b.z, 0.01f, "비켜 준 메카는 제자리로 돌아온다");
+        Assert.AreEqual(11.25f, b.x, 0.01f);
+    }
+
+    [Test]
+    public void Mechs_CrowdOrders_NeverGetStuck()
+    {
+        for (uint seed = 1; seed <= 20; seed++)
+        {
+            s = new GameSession(new GameConfig { mapSeed = seed, clockGrace = 9999f, hq = { power = 99 } });
+            for (int i = 0; i < 8; i++) Spawn((MechType)(i % 3), -6f + i * 1.5f, -8f);
+            for (int order = 0; order < 3; order++)
+            {
+                var half = s.State.mechs.GetRange(0, 4);
+                s.Squad.OrderMove(half, (seed * 7 + order * 11) % 40 - 20f, (seed * 13 + order * 17) % 40 - 20f);
+                s.Squad.OrderMove(s.State.mechs.GetRange(4, 4), (seed * 5 + order * 19) % 40 - 20f, (seed * 3 + order * 23) % 40 - 20f);
+                Run(4f);
+            }
+            Run(60f);
+            Assert.IsFalse(s.State.mechs.Exists(m => m.moving), $"시드 {seed}");
+        }
+    }
+}

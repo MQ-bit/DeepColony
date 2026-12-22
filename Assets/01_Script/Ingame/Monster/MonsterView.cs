@@ -1,0 +1,249 @@
+using System.Collections.Generic;
+using DeepColony.Core;
+using UnityEngine;
+using static DeepColony.Game.ViewColors;
+using static DeepColony.Game.ViewKit;
+using static DeepColony.Game.ViewPaint;
+
+namespace DeepColony.Game
+{
+    // 몬스터의 표시. 위치·피해는 GameSession이 정하고, 여기서는 MonsterRig 동작과 타격 효과만 맞춘다
+    public class MonsterView
+    {
+        static readonly Color PuddleColor = new Color(0.3f, 0.13f, 0.27f);
+        static readonly Color AcidPuddle = new Color(0.38f, 0.42f, 0.13f);
+        static readonly Color AcidColor = new Color(0.71f, 0.95f, 0.24f);
+        static readonly Color BladeColor = new Color(0.96f, 0.93f, 0.8f);
+
+        readonly GameSession s;
+        readonly ArtSet art;
+        readonly ViewStage stage;
+        readonly FxPool fx;
+        readonly Bursts bursts;
+        readonly Wrecks wrecks;
+
+        // 인덱스 = MonsterType. 탄이 겨누는 높이
+        static readonly float[] Aim = { 0.5f, 0.9f, 1.3f, 2.1f };
+
+        // 인덱스 = MonsterType. 화면에서 서로 겹치지 않게 두는 몸통 반지름
+        public static readonly float[] Girth = { 0.6f, 1f, 1.5f, 1.2f };
+        const float MonsterDriftMax = 1.8f, RangedDriftMax = 3f;
+
+        readonly Dictionary<Enemy, GameObject> enemyObjs = new Dictionary<Enemy, GameObject>();
+        readonly Dictionary<Enemy, Vector3> monsterDrift = new Dictionary<Enemy, Vector3>();
+        readonly Dictionary<Enemy, Vector3> lastHitFrom = new Dictionary<Enemy, Vector3>();
+        readonly Dictionary<Enemy, float> enemyFlash = new Dictionary<Enemy, float>();
+
+        public MonsterView(ViewStage stage, FxPool fx, Bursts bursts, Wrecks wrecks)
+        {
+            this.stage = stage;
+            s = stage.Session;
+            art = stage.Art;
+            this.fx = fx;
+            this.bursts = bursts;
+            this.wrecks = wrecks;
+            fx.HitMonster = Hit;
+        }
+
+        public void Sync()
+        {
+            RetireDead();
+            SpreadOut();
+            SyncSet(enemyObjs, s.State.enemies, Create, SyncOne);
+        }
+
+        // 규칙에서는 모두 블록 가운데 길로 걸어서, 겹쳐 보이지 않게 화면에서만 옆으로 흩어 놓는다
+        Vector3 DriftOf(Enemy e)
+        {
+            if (monsterDrift.TryGetValue(e, out var drift)) return drift;
+            float angle = e.id * 2.4f, spread = 0.5f + 0.7f * (e.id % 3) / 2f;
+            return V(Mathf.Cos(angle) * spread, Mathf.Sin(angle) * spread);
+        }
+
+        public Vector3 FootOf(Enemy e)
+        {
+            var at = V(e.x, e.z) + DriftOf(e);
+            at.y = stage.TopAt(at);
+            return at;
+        }
+
+        public Vector3 AimPoint(Enemy e) => FootOf(e) + Vector3.up * Aim[(int)e.type];
+
+        /// <summary>화면 좌표에서 radius 픽셀 안의 가장 가까운 적. 적은 작고 빨라서 콜라이더 대신 화면 거리로 고른다.</summary>
+        public Enemy At(Camera cam, Vector2 screen, float radius)
+        {
+            Enemy best = null;
+            foreach (var e in s.State.enemies)
+            {
+                var p = cam.WorldToScreenPoint(AimPoint(e));
+                float d = Vector2.Distance(p, screen);
+                if (p.z <= 0f || d > radius) continue;
+                best = e;
+                radius = d;
+            }
+            return best;
+        }
+
+        // 규칙 위치를 밀면 옆 시설에 걸려 멈추고 범위 피해도 약해져서 화면 위치만 벌린다
+        void SpreadOut()
+        {
+            var enemies = s.State.enemies;
+            float step = 2.5f * Time.deltaTime;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var a = enemies[i];
+                float girth = Girth[(int)a.type];
+                Vector3 before = DriftOf(a), drift = before;
+                for (int j = 0; j < enemies.Count; j++)
+                    if (j != i && Flies(enemies[j]) == Flies(a)) drift += Apart(a, drift, V(enemies[j].x, enemies[j].z) + DriftOf(enemies[j]), girth + Girth[(int)enemies[j].type], step);
+                foreach (var m in s.State.mechs)
+                    if (m.hp > 0f && !Flies(a)) drift += Apart(a, drift, V(m.x, m.z), girth + s.Config.mechs[(int)m.type].radius, step);
+                // 근접은 사방으로 벌어져 표적을 에워싸고, 원거리는 옆으로만 벌어져 한 줄로 선다
+                if (MonsterBattle.IsRanged(a.type) && s.Battle.TargetOf(a) is MonsterTarget t)
+                    drift = before + Vector3.ProjectOnPlane(drift - before, V(t.x - a.x, t.z - a.z).normalized);
+                monsterDrift[a] = Vector3.ClampMagnitude(drift, MonsterBattle.IsRanged(a.type) ? RangedDriftMax : MonsterDriftMax);
+            }
+        }
+
+        // 나는 몬스터는 지상 유닛 위로 지나가므로 서로 비키지 않는다
+        public static bool Flies(Enemy e) => e.type == MonsterType.Flapper;
+
+        static Vector3 Apart(Enemy e, Vector3 drift, Vector3 other, float gap, float step)
+        {
+            var away = V(e.x, e.z) + drift - other;
+            float overlap = gap - away.magnitude;
+            return overlap > 0f ? away.normalized * Mathf.Min(overlap * 0.5f, step) : Vector3.zero;
+        }
+
+        GameObject Create(Enemy e)
+        {
+            var at = FootOf(e);
+            var prefab = (int)e.type < art.monsters.Length ? art.monsters[(int)e.type] : null;
+            GameObject go;
+            if (prefab != null) go = Object.Instantiate(prefab, at, Quaternion.LookRotation(stage.Hq - V(e.x, e.z)), stage.Surface);
+            else
+            {
+                float size = 0.7f + 0.6f * (int)e.type;
+                go = Prim(PrimitiveType.Capsule, stage.Surface, at, Vector3.one * size, GooColor);
+                Kill(go.GetComponent<Collider>());
+            }
+            go.name = $"{e.type}#{e.id}";
+            return go;
+        }
+
+        void SyncOne(Enemy e, GameObject go)
+        {
+            float dt = Time.deltaTime;
+            var t = go.transform;
+            // 시뮬레이션은 초당 10번만 움직여서 그대로 옮기면 뚝뚝 끊긴다
+            var at = Vector3.Lerp(t.position, FootOf(e), 1f - Mathf.Exp(-12f * dt));
+            var step = at - t.position;
+            step.y = 0f;
+            t.position = at;
+
+            var target = s.Battle.TargetOf(e);
+            var face = target.HasValue ? V(target.Value.x - e.x, target.Value.z - e.z) : step;
+            if (face.sqrMagnitude > 1e-5f)
+                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 420f * dt);
+
+            var rig = go.GetComponent<MonsterRig>();
+            if (rig == null) return;
+            FlashOnHit(e, go, rig);
+            rig.walking = step.magnitude > 0.2f * dt;
+            rig.odometer += step.magnitude;
+            bool biting = target.HasValue || (e.type == MonsterType.Nibbler && s.Battle.ContactOf(e, out _) != null);
+            if (biting && rig.Current == MonsterRig.Motion.Idle) rig.Play(MonsterRig.Motion.Attack);
+            if (e.type == MonsterType.Stomper && rig.TakeStep()) bursts.DustRing(at, 1.6f, 0.9f, 5);
+            if (rig.TakeStrike()) Strike(e, rig, target);
+        }
+
+        void Strike(Enemy e, MonsterRig rig, MonsterTarget? target)
+        {
+            var mouth = rig.mouth.position;
+            var prey = target?.mech;
+            if (e.type == MonsterType.Nibbler)
+            {
+                fx.Sparks(mouth, 3, 4f, TracerColor);
+                prey ??= s.Battle.ContactOf(e, out _);
+                if (prey != null) fx.HitMech(prey, rig.transform.position, 0.35f);
+            }
+            else if (e.type == MonsterType.Stomper)
+            {
+                var at = rig.transform.position + rig.transform.forward * 2f;
+                fx.Spawn(FxKind.Flash, at + Vector3.up * 0.2f, 0.16f, 1.6f, DustColor);
+                fx.Sparks(at + Vector3.up * 0.2f, 12, 7f, DustColor);
+                bursts.DustRing(at, 4f, 1.3f, 10);
+                rig.Hold(0.07f);
+                if (prey != null) fx.HitMech(prey, rig.transform.position, 1.3f);
+            }
+            else if (target.HasValue)
+            {
+                var to = V(target.Value.x, target.Value.z);
+                bool hq = target.Value.mech == null && target.Value.building == null && target.Value.miner == null;
+                to.y = stage.TopAt(to) + (hq ? 2.2f : 0.9f);
+                bool blade = e.type == MonsterType.Flapper;
+                var shot = fx.Shoot(FxKind.Shell, mouth, to, blade ? 18f : 13f, null, blade ? BladeColor : AcidColor, blade ? 0.26f : 0.34f);
+                shot.mech = prey;
+                fx.Sparks(mouth, 3, 3f, blade ? BladeColor : AcidColor);
+            }
+        }
+
+        void Hit(Enemy e, Vector3 from, float power)
+        {
+            if (!enemyObjs.TryGetValue(e, out var go)) return;
+            // 연사에 맞는 동안 하얗게 켜져 있기만 하면 맞는 박자가 보이지 않는다
+            if (!enemyFlash.ContainsKey(e)) enemyFlash[e] = FlashTime;
+            lastHitFrom[e] = from;
+            if (go.TryGetComponent<MonsterRig>(out var rig)) rig.Knock(go.transform.InverseTransformDirection(Away(go.transform.position, from)) * power);
+        }
+
+        void FlashOnHit(Enemy e, GameObject go, MonsterRig rig)
+        {
+            if (!enemyFlash.TryGetValue(e, out float t)) return;
+            t -= Time.deltaTime;
+            if (t > 0f)
+            {
+                enemyFlash[e] = t;
+                rig.Flinch();
+                Tint(go, HitColor);
+                return;
+            }
+            if (t + Time.deltaTime > 0f) ClearTint(go);
+            if (t > -FlashGap) enemyFlash[e] = t;
+            else enemyFlash.Remove(e);
+        }
+
+        // 죽은 몬스터는 목록에서 떼어 뒤집히는 동작을 끝까지 보여 준 뒤 치운다
+        void RetireDead()
+        {
+            foreach (var kv in new List<KeyValuePair<Enemy, GameObject>>(enemyObjs))
+            {
+                if (s.State.enemies.Contains(kv.Key)) continue;
+                enemyFlash.Remove(kv.Key);
+                monsterDrift.Remove(kv.Key);
+                var rig = kv.Value.GetComponent<MonsterRig>();
+                if (!Application.isPlaying || rig == null) continue;
+                enemyObjs.Remove(kv.Key);
+                ClearTint(kv.Value);
+                wrecks.Add(kv.Value, MonsterRig.DeathTime);
+                Die(kv.Key, kv.Value, rig);
+            }
+        }
+
+        void Die(Enemy e, GameObject go, MonsterRig rig)
+        {
+            var at = go.transform.position;
+            bool big = e.type == MonsterType.Stomper, acid = e.type == MonsterType.Spitter;
+            var push = lastHitFrom.TryGetValue(e, out var from) ? Away(at, from) : Vector3.zero;
+            lastHitFrom.Remove(e);
+            rig.Play(MonsterRig.Motion.Death);
+            rig.Fling(go.transform.InverseTransformDirection(push));
+            var p = at + Vector3.up * Aim[(int)e.type];
+            fx.Spawn(FxKind.Flash, p, 0.16f, big ? 3f : 1.3f, FlashColor);
+            fx.Sparks(p, big ? 24 : 8, big ? 9f : 6f, acid ? AcidColor : GooColor, push * (big ? 2f : 4f));
+            fx.Sparks(p, 6 * s.Config.monsterCrystals[(int)e.type], 5f, CrystalColor);
+            if (!Flies(e)) bursts.Splat(at + push * 0.5f, big ? 5f : 3f, big ? 2.6f : 1.1f, acid ? AcidPuddle : PuddleColor);
+            if (big) bursts.DustRing(at, 5f, 1.8f, 12);
+        }
+    }
+}
