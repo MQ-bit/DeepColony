@@ -55,4 +55,5 @@
 | `Ingame/MonsterRig.cs` | 절차적 동작 (걷기, 공격, 움찔, 뒤집혀 죽기) |
 | `Ingame/WorldView.Monsters.cs` | 프리팹 표시, 산성 침·내려치기 효과 |
 | `Editor/MonsterBuilder.cs` | 모델 생성. 메뉴 `Tools/DeepColony/Rebuild Monster Assets` |
-| `00_Scene/MonsterDemo.unity` | 세 종의 동작을 되풀이해 보여 주는 확인용 씬 |
+| `00_Scene/UnitDemo.unity` | 메카와 나란히 놓고 동작을 확인하는 씬. 몬스터는 숫자 키 5~7. `Rebuild Mech Assets`가 생성한다 |
+| `00_Scene/MonsterDemo.unity` | 세 종의 동작만 되풀이해 보여 주는 확인용 씬 |

@@ -381,6 +381,10 @@ public static class ColonyMechBuilder
         renderer.receiveShadows=false;
     }
 
+    static readonly string[] Units={"Worker","Kestrel","Bastion","Cinder","Nibbler","Spitter","Stomper"};
+    // 아군은 갑판 위 한 줄, 몬스터는 갑판 앞 땅 위 한 줄
+    static Vector3 Pad(int i)=>i<4?P((i-1.5f)*4.86f,0,0):P((i-5)*4.86f,-0.15f,-10.4f);
+
     static void Deck(Transform parent)
     {
         var stage=new Part(parent,"Service deck",Vector3.zero);
@@ -406,23 +410,23 @@ public static class ColonyMechBuilder
             stage.Box(Edge,P(x,0.36f,6.45f),2.38f,0.12f,0.72f,0.041f);
             stage.Box(Gold,P(x,0.159f,6.099f),0.66f,0.139f,0.069f);
         }
-        for(int i=0;i<4;i++)
+        for(int i=0;i<Units.Length;i++)
         {
-            float x=(i-1.5f)*4.86f;
-            stage.Y(Black,x,-0.026f,0,0.18f,2.204f,2.19f,12);
-            stage.Y(i==3?Heat:Sky,x,0.155f,0,0.056f,2.133f,2.112f,12);
-            stage.Y(Ink,x,0.211f,0,0.108f,2.065f,2.005f,12);
-            stage.Y(Steel,x,0.319f,0,0.066f,1.84f,1.81f,12);
+            var o=Pad(i);
+            stage.Y(Black,o.x,o.y-0.026f,o.z,0.18f,2.204f,2.19f,12);
+            stage.Y(i>2?Heat:Sky,o.x,o.y+0.155f,o.z,0.056f,2.133f,2.112f,12);
+            stage.Y(Ink,o.x,o.y+0.211f,o.z,0.108f,2.065f,2.005f,12);
+            stage.Y(Steel,o.x,o.y+0.319f,o.z,0.066f,1.84f,1.81f,12);
             for(int j=0;j<12;j++)
             {
                 var rot=R(0,j*30);
-                stage.Box(j%3==0?Gold:Edge,P(x,0.327f,0)+rot*P(0,0,1.878f),j%3==0?0.43f:0.079f,0.018f,0.095f,0,rot);
+                stage.Box(j%3==0?Gold:Edge,o+P(0,0.327f,0)+rot*P(0,0,1.878f),j%3==0?0.43f:0.079f,0.018f,0.095f,0,rot);
             }
-            stage.Box(Ink,P(x,0.207f,-2.96f),4.17f,0.66f,0.249f,0.091f,R(32));
-            var at=P(x,0.207f,-2.96f)+R(32)*P(0,0,-0.14f);
-            var accent=i==3?new Color(1,0.54f,0.24f):new Color(0.48f,0.85f,1);
+            stage.Box(Ink,o+P(0,0.207f,-2.96f),4.17f,0.66f,0.249f,0.091f,R(32));
+            var at=o+P(0,0.207f,-2.96f)+R(32)*P(0,0,-0.14f);
+            var accent=i>2?new Color(1,0.54f,0.24f):new Color(0.48f,0.85f,1);
             Sign(parent,"0"+(i+1),at+Vector3.left*1.56f,0.302f,accent);
-            Sign(parent,new[]{"WORKER","KESTREL","BASTION","CINDER"}[i],at+Vector3.right*0.27f,0.366f,Color.white);
+            Sign(parent,Units[i].ToUpperInvariant(),at+Vector3.right*0.27f,0.366f,Color.white);
         }
         stage.Save("ServiceDeck");
     }
@@ -449,15 +453,15 @@ public static class ColonyMechBuilder
             cam.backgroundColor=new Color(0.13f,0.17f,0.24f);
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.transform.rotation=R(24);
-            cam.transform.position=Vector3.up*0.97f-cam.transform.forward*20f;
+            cam.transform.position=P(0,0.97f,-4.6f)-cam.transform.forward*20f;
             show.showcaseCamera=cam;
             Deck(root.transform);
-            show.units=new Transform[4];
-            for(int i=0;i<4;i++)
+            show.units=new Transform[Units.Length];
+            for(int i=0;i<Units.Length;i++)
             {
-                var prefab=i==0?Resources.Load<GameObject>("ColonyWorker"):AssetDatabase.LoadAssetAtPath<GameObject>(Folder+Names[i-1]+".prefab");
+                var prefab=i==0?Resources.Load<GameObject>("ColonyWorker"):AssetDatabase.LoadAssetAtPath<GameObject>((i<4?Folder:MonsterBuilder.Folder)+Units[i]+".prefab");
                 var t=((GameObject)PrefabUtility.InstantiatePrefab(prefab,root.transform)).transform;
-                t.localPosition=P((i-1.5f)*4.86f,0.385f,0);
+                t.localPosition=Pad(i)+Vector3.up*0.385f;
                 t.localRotation=R(0,i==2?167:155);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(t);
                 show.units[i]=t;

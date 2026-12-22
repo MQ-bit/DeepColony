@@ -9,7 +9,7 @@ using UnityEngine;
 // 외곽선은 면을 뒤집은 검은 껍질이라 새 셰이더가 필요 없다.
 public static class MonsterBuilder
 {
-    const string Folder = "Assets/03_Model/Monsters/";
+    public const string Folder = "Assets/03_Model/Monsters/";
     const string ScenePath = "Assets/00_Scene/MonsterDemo.unity";
 
     const int Ink = 0, Flesh = 1, Belly = 2, Shell = 3, Plate = 4, Bone = 5, White = 6, Mouth = 7, Tongue = 8, Acid = 9, Hide = 10, Moss = 11, Dust = 12;

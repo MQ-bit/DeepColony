@@ -24,7 +24,7 @@ git checkout feature/mech-controls
 - Unity **6000.3.22f1**로 연다. 처음 열 때는 Library를 새로 만드느라 오래 걸린다.
 - 게임은 `Assets/00_Scene/SampleScene.unity`에서 Play로 실행한다.
   - `BuildingDemo.unity`는 시설 모델을 확인하는 씬이다.
-  - `UnitDemo.unity`는 메카 동작을 확인하는 씬이다.
+  - `UnitDemo.unity`는 작업 로봇, 메카, 몬스터의 동작을 확인하는 씬이다. 숫자 키 1~7로 하나씩 보고 0으로 전체를 본다.
 - 테스트는 Test Runner의 EditMode 탭에서 돌린다. 테스트 코드는 `Assets/01_Script/Tests/EditMode/GameSessionTests.cs`에 있다.
 
 ## 3. 코드 구조
