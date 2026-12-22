@@ -224,6 +224,10 @@ MonoBehaviour:
     cliffMaterial: {fileID: 2100000, guid: 3aa900b4d060b45428755afa2a23b5b8, type: 2}
     rockMaterial: {fileID: 2100000, guid: 273dd0e534d98864e89d41b1437a154d, type: 2}
     depositMaterial: {fileID: 2100000, guid: 18ec5123ab1b37446998bf1b1228a0c0, type: 2}
+  mechSpecs:
+  - {fileID: 11400000, guid: 33869c0a4720421439520c409cc0f56c, type: 2}
+  - {fileID: 11400000, guid: eb39b9d165f8ef1488655ccdd3bb0fb8, type: 2}
+  - {fileID: 11400000, guid: b29d996f60a119d42a357bb53d528303, type: 2}
   camPitch: 58
   camFov: 38
   surfaceDistance: 43

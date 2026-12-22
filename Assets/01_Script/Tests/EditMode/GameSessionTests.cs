@@ -581,7 +581,7 @@ public class GameSessionTests
         Assert.AreEqual(4, s.State.crew);
         Assert.AreEqual(6, s.CrewTotal, "생산 중인 메카에 들어간 로봇");
         Assert.IsNotNull(s.QueueWorker());
-        Run(s.Config.mechBuildTime[1] + 0.1f);
+        Run(s.Config.mechs[1].buildTime + 0.1f);
         Assert.AreEqual(6, s.CrewTotal, "출격한 메카에 탄 로봇");
         Assert.IsNotNull(s.QueueWorker());
         s.State.mechs[0].hp = -100f;
@@ -737,7 +737,7 @@ public class GameSessionTests
 
     Mech Spawn(MechType t, float x, float z)
     {
-        var m = new Mech { id = s.State.nextId++, type = t, x = x, z = z, hp = s.Config.mechHp[(int)t], maxHp = s.Config.mechHp[(int)t] };
+        var m = new Mech { id = s.State.nextId++, type = t, x = x, z = z, hp = s.Config.mechs[(int)t].hp, maxHp = s.Config.mechs[(int)t].hp };
         s.State.mechs.Add(m);
         return m;
     }
@@ -868,13 +868,13 @@ public class GameSessionTests
         float ore = s.State.ore;
         Assert.IsNull(s.QueueMech(bay, MechType.Kestrel));
         Assert.IsNull(s.QueueMech(bay, MechType.Bastion));
-        Assert.AreEqual(ore - 180f, s.State.ore);
+        Assert.AreEqual(ore - s.Config.mechs[0].ore - s.Config.mechs[1].ore, s.State.ore);
         Assert.AreEqual(0, s.State.crew, "인원은 생산을 걸 때 메카로 넘어간다");
         Assert.AreEqual("작업 로봇 2기 부족", s.QueueMech(bay, MechType.Cinder));
         s.CancelMech(bay, 1);
-        Assert.AreEqual(ore - 70f, s.State.ore);
+        Assert.AreEqual(ore - s.Config.mechs[0].ore, s.State.ore);
         Assert.AreEqual(2, s.State.crew);
-        Run(s.Config.mechBuildTime[0] + 0.1f);
+        Run(s.Config.mechs[0].buildTime + 0.1f);
         Assert.AreEqual(1, s.State.mechs.Count);
         var m = s.State.mechs[0];
         Assert.AreEqual(MechType.Kestrel, m.type);
@@ -913,7 +913,7 @@ public class GameSessionTests
     {
         var kestrel = Spawn(MechType.Kestrel, 12f, 0f);
         Spawn(MechType.Cinder, -12f, 0f);
-        var far = Scout(12f, 8f, 14f);
+        var far = Scout(12f, 8f, 2f * s.Config.mechs[0].dps);
         var a = Scout(-12f, 4f, 10f);
         var b = Scout(-11f, 5.5f, 10f);
         var c = Scout(-13f, 4.5f, 10f);
@@ -931,7 +931,7 @@ public class GameSessionTests
         var e = Scout(0f, -13f, 999f, 2f);
         Run(3f);
         Assert.AreEqual(-13f, e.z, 0.001f, "막힌 정찰병은 제자리");
-        Assert.AreEqual(120f - 3f * s.Config.monsterDps[0], bastion.hp, 0.01f);
+        Assert.AreEqual(s.Config.mechs[1].hp - 3f * s.Config.monsterDps[0], bastion.hp, 0.01f);
         int crew = s.State.crew;
         bastion.hp = 1f;
         Run(1f);
@@ -943,7 +943,7 @@ public class GameSessionTests
     }
 
     [Test]
-    public void Mech_OrderMove_FollowsWalkableBlocksToTheTarget()
+    public void Mech_OrderMove_FollowsWalkableCellsToTheTarget()
     {
         for (uint seed = 1; seed <= 30; seed++)
         {
@@ -952,24 +952,82 @@ public class GameSessionTests
             game.State.mechs.Add(m);
             float tx = (seed % 7) * 9f - 30f, tz = (seed % 5) * 9f - 20f;
             game.OrderMove(m, tx, tz);
-            int n = game.BlocksPerSide;
-            int prev = (int)((m.z + game.HalfWorld) / 5f) * n + (int)((m.x + game.HalfWorld) / 5f);
-            int goal = (int)((tz + game.HalfWorld) / 5f) * n + (int)((tx + game.HalfWorld) / 5f);
+            int n = game.GridSide, blocks = game.BlocksPerSide;
+            int Block(int cell) => cell / n / 2 * blocks + cell % n / 2;
+            int prev = (int)((m.z + game.HalfWorld) / 2.5f) * n + (int)((m.x + game.HalfWorld) / 2.5f);
+            int goal = (int)((tz + game.HalfWorld) / 2.5f) * n + (int)((tx + game.HalfWorld) / 2.5f);
             int gap = System.Math.Abs(prev % n - goal % n) + System.Math.Abs(prev / n - goal / n);
-            Assert.LessOrEqual(m.path.Count, gap * 3 + 8, $"시드 {seed}: 크게 돌아가지 않는다");
-            foreach (int block in m.path)
+            Assert.LessOrEqual(m.path.Count, gap * 3 + 16, $"시드 {seed}: 크게 돌아가지 않는다");
+            foreach (int cell in m.path)
             {
                 int dir = -1;
-                for (int d = 0; d < 4; d++) if (TerrainGen.Neighbor(prev, d, n) == block) dir = d;
-                Assert.GreaterOrEqual(dir, 0, $"시드 {seed}: 이웃 블록으로만 간다");
-                Assert.IsTrue(TerrainGen.CanStep(game.Terrain, game.RampDirs, n, prev, dir), $"시드 {seed}: 절벽을 넘지 않는다");
-                prev = block;
+                for (int d = 0; d < 4; d++) if (TerrainGen.Neighbor(prev, d, n) == cell) dir = d;
+                Assert.GreaterOrEqual(dir, 0, $"시드 {seed}: 이웃 칸으로만 간다");
+                Assert.IsTrue(Block(prev) == Block(cell) || TerrainGen.CanStep(game.Terrain, game.RampDirs, blocks, Block(prev), dir), $"시드 {seed}: 절벽을 넘지 않는다");
+                prev = cell;
             }
-            for (int i = 0; i < 1000 && m.moving; i++) game.Tick(0.1f);
+            for (int i = 0; i < 1000 && m.moving; i++)
+            {
+                game.Tick(0.1f);
+                Assert.GreaterOrEqual(System.Math.Max(System.Math.Abs(m.x), System.Math.Abs(m.z)), 5f, $"시드 {seed}: 본부를 뚫지 않는다");
+            }
             Assert.IsFalse(m.moving, $"시드 {seed}: 도착");
             Assert.AreEqual(m.tx, m.x, 0.01f);
             Assert.AreEqual(m.tz, m.z, 0.01f);
         }
+    }
+
+    void RunOutsideBuildings(Mech m, float seconds)
+    {
+        float r = s.Config.mechs[(int)m.type].radius - 0.01f;
+        for (float t = 0f; t < seconds; t += s.Config.tick)
+        {
+            s.Tick(s.Config.tick);
+            foreach (var (dx, dz) in new[] { (r, 0f), (-r, 0f), (0f, r), (0f, -r) })
+            {
+                int gx = (int)((m.x + dx + s.HalfWorld) / s.Config.cellSize), gy = (int)((m.z + dz + s.HalfWorld) / s.Config.cellSize);
+                Assert.IsFalse(s.IsReservedCell(gx, gy) || s.BuildingAt(gx, gy) != null || s.MinerAt(gx, gy) != null, $"({m.x}, {m.z})에서 시설과 겹침");
+            }
+        }
+    }
+
+    [Test]
+    public void Mech_WalksAroundHq_AndStopsBesideItWhenOrderedInside([Values] MechType type)
+    {
+        var m = Spawn(type, 1f, -8.75f);
+        s.OrderMove(m, 1f, 8.75f);
+        RunOutsideBuildings(m, 25f);
+        Assert.IsFalse(m.moving);
+        Assert.AreEqual(8.75f, m.z, 0.01f, "본부 반대편에 도착");
+
+        s.OrderMove(m, 1f, 4.9f);
+        RunOutsideBuildings(m, 5f);
+        Assert.IsFalse(m.moving);
+        Assert.Less(m.z, 7.5f, "본부를 찍으면 바로 옆까지 간다");
+
+        s.OrderMove(m, 1f, 5.1f);
+        RunOutsideBuildings(m, 5f);
+        Assert.AreEqual(5f + s.Config.mechs[(int)type].radius, m.z, 0.01f, "본부에 바짝 찍어도 몸통이 박히지 않는다");
+    }
+
+    [Test]
+    public void Mech_BuildingPlacedOnThePath_OrOnTheMech_IsAvoided()
+    {
+        s.State.ore = 5000f;
+        var c = s.CellCenter(Gx(1), Gy(1));
+        var end = s.CellCenter(Gx(1), Gy(4));
+        var m = Spawn(MechType.Kestrel, c.x, c.z);
+        s.OrderMove(m, end.x, end.z);
+        Run(0.1f);
+        Assert.IsNull(s.Build(Gx(1), Gy(2), BuildingType.Gun));
+        RunOutsideBuildings(m, 10f);
+        Assert.IsFalse(m.moving);
+        Assert.AreEqual(end.z, m.z, 0.01f, "걷는 사이 생긴 시설을 돌아간다");
+
+        Assert.IsNull(s.Build(Gx(1), Gy(4), BuildingType.Gun));
+        Run(3f);
+        Assert.IsFalse(m.moving);
+        RunOutsideBuildings(m, 0.5f);
     }
 
     [Test]
