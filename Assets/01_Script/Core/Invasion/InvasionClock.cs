@@ -114,27 +114,7 @@ namespace DeepColony.Core
 
                 case Phase.Combat:
                     s.phaseTimer += dt;
-                    float now = s.phaseTimer + 1e-3f;
-                    for (int i = 0; i < s.spawnQueue.Count && s.enemies.Count < config.maxMonsters; i++)
-                    {
-                        var p = s.spawnQueue[i];
-                        if (p.at > now) continue;
-                        s.spawnQueue.RemoveAt(i--);
-                        var at = map.SpawnPoint(p.dir, p.offset);
-                        s.enemies.Add(new Enemy
-                        {
-                            id = s.nextId++,
-                            type = p.type,
-                            dir = p.dir,
-                            x = at.x,
-                            z = at.z,
-                            targetBlock = FirstBlock(p.type, at.x, at.z),
-                            hp = p.hp,
-                            maxHp = p.hp,
-                            speed = config.monsterSpeed[(int)p.type],
-                            damage = config.scoutDamage,
-                        });
-                    }
+                    SpawnDue(s.phaseTimer + 1e-3f);
                     if (s.phaseTimer >= config.combatLimit && s.spawnQueue.Count == 0 && s.enemies.Count > 0) StartAlarm();
                     break;
 
@@ -147,6 +127,31 @@ namespace DeepColony.Core
                         s.sinceMaintenance = 0f;
                     }
                     break;
+            }
+        }
+
+        void SpawnDue(float now)
+        {
+            var s = state;
+            for (int i = 0; i < s.spawnQueue.Count && s.enemies.Count < config.maxMonsters; i++)
+            {
+                var p = s.spawnQueue[i];
+                if (p.at > now) continue;
+                s.spawnQueue.RemoveAt(i--);
+                var at = map.SpawnPoint(p.dir, p.offset);
+                s.enemies.Add(new Enemy
+                {
+                    id = s.nextId++,
+                    type = p.type,
+                    dir = p.dir,
+                    x = at.x,
+                    z = at.z,
+                    targetBlock = FirstBlock(p.type, at.x, at.z),
+                    hp = p.hp,
+                    maxHp = p.hp,
+                    speed = config.monsterSpeed[(int)p.type],
+                    damage = config.scoutDamage,
+                });
             }
         }
 
