@@ -1,0 +1,23 @@
+#!/bin/sh
+# 새 worktree에는 husky가 만드는 _ 폴더가 없어서, 없어도 검사는 돌게 한다.
+husky_sh="$(dirname "$0")/_/husky.sh"
+if [ -f "$husky_sh" ]; then . "$husky_sh"; fi
+
+if git diff --cached --quiet --diff-filter=d -- 'Assets/01_Script/*.cs'; then
+    exit 0
+fi
+
+# Git GUI 프로그램은 dotnet 경로를 물려받지 못할 수 있다.
+export PATH="$PATH:/c/Program Files/dotnet:/usr/local/share/dotnet"
+
+if ! command -v dotnet >/dev/null 2>&1; then
+    echo "[Warning] dotnet SDK 경로를 찾을 수 없어 포맷 검사를 건너뜁니다."
+    exit 0
+fi
+
+# .sln은 git에 없어 worktree에서 쓸 수 없으므로 폴더 단위로 검사한다.
+if ! dotnet format whitespace Assets/01_Script --folder --verify-no-changes; then
+    echo "[Git Hook Error] C# 포맷 위반이 있습니다. 아래 명령을 실행한 뒤 다시 커밋해 주세요."
+    echo "dotnet format whitespace Assets/01_Script --folder"
+    exit 1
+fi

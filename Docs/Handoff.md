@@ -23,8 +23,10 @@
 ```bash
 git clone https://github.com/MQ-bit/DeepColony.git
 cd DeepColony
+./setup.bat
 ```
 
+- `setup.bat`은 커밋 검사 훅(`.husky/`)을 켠다. 클론마다 한 번만 실행하면 되고 .NET SDK가 있어야 한다.
 - Unity **6000.3.22f1**로 연다. 처음 열 때는 Library를 새로 만드느라 오래 걸린다.
 - 게임은 `Assets/00_Scene/SampleScene.unity`에서 Play로 실행한다.
   - `BuildingDemo.unity`는 시설 모델을 확인하는 씬이다.
@@ -60,6 +62,7 @@ cd DeepColony
 - **Web 빌드를 고려한다.** 새 셰이더를 만들지 않는다. 기본 도형의 URP Lit 재질을 다시 쓰고, 색은 MaterialPropertyBlock으로 바꾼다. 효과 오브젝트는 풀링해서 다시 쓴다.
 - **메카 동작은 절차적 방식을 유지한다.** 사용자가 직접 정한 사항이다.
 - **주석은 코드로 알 수 없는 '왜'만 한 줄로 쓴다.** 고친 경위는 커밋 메시지에 쓴다. 한계를 알고 택한 지름길에는 `shortcut:` 주석을 단다.
+- **커밋 제목은 `feat: 설명`처럼 타입으로 시작하고 본문을 1줄 이상 쓴다.** 병합 커밋은 예외다. `Assets/01_Script`의 C# 공백 서식도 커밋할 때 검사한다.
 - 이 레포의 커밋에는 `Co-Authored-By` 트레일러를 넣지 않았다.
 
 ## 4. 정해진 게임 규칙

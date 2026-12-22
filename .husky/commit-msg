@@ -1,0 +1,32 @@
+#!/bin/sh
+# 새 worktree에는 husky가 만드는 _ 폴더가 없어서, 없어도 검사는 돌게 한다.
+husky_sh="$(dirname "$0")/_/husky.sh"
+if [ -f "$husky_sh" ]; then . "$husky_sh"; fi
+
+# merge / rebase / cherry-pick / revert 진행 중이면 검사 생략
+git_dir=$(git rev-parse --git-dir)
+if [ -f "$git_dir/MERGE_HEAD" ] \
+   || [ -d "$git_dir/rebase-merge" ] || [ -d "$git_dir/rebase-apply" ] \
+   || [ -f "$git_dir/CHERRY_PICK_HEAD" ] || [ -f "$git_dir/REVERT_HEAD" ]; then
+    exit 0
+fi
+
+# Git이 자동 생성한 메시지면 검사 생략
+first_line=$(head -n 1 "$1")
+case "$first_line" in
+    "Merge "*|"Revert \""*|"fixup! "*|"squash! "*|"amend! "*)
+        exit 0
+        ;;
+esac
+
+if ! printf '%s\n' "$first_line" | grep -qE '^(asset|design|build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\(.+\))?!?: .+'; then
+    echo "[Git Hook Error] 커밋 메시지 제목은 'type: 설명' 또는 'type(scope): 설명' 형식이어야 합니다."
+    echo "허용 타입: asset, design, build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test"
+    exit 1
+fi
+
+# 본문은 빈 줄과 주석을 빼고 1줄 이상
+if ! tail -n +2 "$1" | grep -qE '^[[:space:]]*[^#[:space:]]'; then
+    echo "[Git Hook Error] 커밋 메시지 본문은 빈 줄과 주석을 제외하고 최소 1줄 이상 작성해야 합니다."
+    exit 1
+fi
