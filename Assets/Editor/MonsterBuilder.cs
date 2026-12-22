@@ -403,7 +403,7 @@ public static class MonsterBuilder
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.55f, 0.32f, 0.24f);
         cam.transform.rotation = Quaternion.Euler(20, 0, 0);
-        cam.transform.position = P(0.1f, 1f, 0) - cam.transform.forward * 11f;
+        cam.transform.position = P(0.1f, 1f, 0) - cam.transform.forward * 12f;
         EditorSceneManager.SaveScene(scene, ScenePath);
     }
 
