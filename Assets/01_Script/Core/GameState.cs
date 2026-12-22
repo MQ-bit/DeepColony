@@ -81,6 +81,8 @@ namespace DeepColony.Core
 
     public enum MechType { Kestrel, Bastion, Cinder }
 
+    public enum Research { Mining, Turret, Mech, Armor }
+
     [Serializable]
     public class Mech
     {
@@ -164,6 +166,8 @@ namespace DeepColony.Core
         /// <summary>작업 로봇 생산 대기열. 취소하면 돌려줄 광물을 담고, 맨 앞을 crewProgress초째 만드는 중이다.</summary>
         public List<float> crewQueue = new List<float>();
         public float crewProgress;
+        /// <summary>본부 연구 단계. 인덱스 = Research.</summary>
+        public int[] research = new int[4];
         /// <summary>칸마다 남은 지표 암석 광물. 0이면 돌이 없다.</summary>
         public float[] rocks = new float[0];
         /// <summary>칸마다 채굴기가 캘 수 있는 남은 양. 결정맥 칸은 결정 개수다.</summary>

@@ -34,8 +34,6 @@ namespace DeepColony.Core
             State.enemies.RemoveAll(e => e.hp <= 0f);
         }
 
-        public float MaxHpOf(Building b) => Config.buildingHp[(int)b.type];
-
         // 느린 놈이 떼보다 먼저 나와 길에서 추월당하지 않게 뒤에서부터 채운다
         static MonsterType TypeAt(int i, int total, int spitters, int stompers, int flappers) =>
             i >= total - stompers ? MonsterType.Stomper :
@@ -167,7 +165,7 @@ namespace DeepColony.Core
             for (int i = State.miners.Count - 1; i >= 0; i--)
             {
                 var m = State.miners[i];
-                if (m.harm < Config.minerHp)
+                if (m.harm < MinerMaxHp)
                 {
                     m.harm = Math.Max(0f, m.harm - heal);
                     continue;

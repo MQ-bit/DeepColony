@@ -430,6 +430,73 @@ public class GameSessionTests
     }
 
     [Test]
+    public void Research_CostGrows_AndNeedsCrystalsFromFourthLevel()
+    {
+        s.State.ore = 5000f;
+        s.State.crystals = 14;
+        foreach (float cost in new[] { 80f, 120f, 180f })
+        {
+            Assert.AreEqual(cost, s.CostOf(Research.Turret));
+            Assert.AreEqual(0, s.CrystalsOf(Research.Turret));
+            Assert.IsNull(s.BuyResearch(Research.Turret));
+        }
+        Assert.AreEqual(270f, s.CostOf(Research.Turret));
+        Assert.AreEqual(5, s.CrystalsOf(Research.Turret));
+        Assert.IsNull(s.BuyResearch(Research.Turret));
+        Assert.AreEqual(9, s.State.crystals);
+        float ore = s.State.ore;
+        Assert.IsNotNull(s.BuyResearch(Research.Turret), "5단계는 결정 10개");
+        Assert.AreEqual(ore, s.State.ore);
+        Assert.AreEqual(4, s.LevelOf(Research.Turret));
+        Assert.AreEqual(80f, s.CostOf(Research.Mining), "항목마다 가격이 따로 오른다");
+        s.State.ore = 0f;
+        Assert.IsNotNull(s.BuyResearch(Research.Mining));
+    }
+
+    [Test]
+    public void Research_AppliesAtOnce()
+    {
+        s.State.ore = 5000f;
+        var (gx, gy) = s.DepositsIn(Start, Deposit.Vein)[0];
+        s.PlaceMiner(gx, gy);
+        s.Build(Gx(0), Gy(0), BuildingType.Gun);
+        FinishSites();
+        var miner = s.MinerAt(gx, gy);
+        var gun = s.BuildingAt(Gx(0), Gy(0));
+        float rocks = s.RockIncome, reserve = s.ReserveOf(miner), gunHp = s.MaxHpOf(gun);
+        var mech = new Mech { id = 900, type = MechType.Bastion, hp = 100f, maxHp = 240f, enabled = true };
+        s.State.mechs.Add(mech);
+        s.State.hp = 50f;
+        foreach (Research r in System.Enum.GetValues(typeof(Research))) Assert.IsNull(s.BuyResearch(r));
+
+        Assert.AreEqual(3.6f, s.OreRateOf(miner), 0.001f);
+        Assert.AreEqual(rocks * 1.2f, s.RockIncome, 0.001f);
+        Assert.AreEqual(reserve * 1.2f, s.ReserveOf(miner), 0.1f, "빨리 마르지 않고 얻는 양이 는다");
+        Assert.AreEqual(7.2f, s.GunDps(1), 0.001f);
+        Assert.AreEqual(120f, s.HqMaxHp);
+        Assert.AreEqual(70f, s.State.hp);
+        Assert.AreEqual(gunHp * 1.2f, s.MaxHpOf(gun), 0.001f);
+        Assert.AreEqual(288f, mech.maxHp);
+        Assert.AreEqual(148f, mech.hp);
+
+        var target = Scout(0f, -10f, 100f);
+        s.EmergencyFire(target.x, target.z);
+        Assert.AreEqual(100f - 14.4f, target.hp, 0.001f);
+    }
+
+    [Test]
+    public void MiningResearch_GetsMoreFromTheSameRock()
+    {
+        s.State.ore = 80f;
+        s.BuyResearch(Research.Mining);
+        int first = s.HarvestCell;
+        float seconds = s.Config.rockOre / (s.IdleCrew * s.Config.rockRate);
+        Run(seconds + 0.2f);
+        Assert.AreNotEqual(first, s.HarvestCell, "돌이 마르는 시간은 그대로");
+        Assert.AreEqual(s.Config.rockOre * 1.2f, s.State.ore, 1.5f);
+    }
+
+    [Test]
     public void Monsters_LeaveCrystalsWhenKilled()
     {
         Monster(MonsterType.Nibbler, 24f, 0f, 5f);

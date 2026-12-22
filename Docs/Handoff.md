@@ -11,7 +11,7 @@
   - `feature/mech-economy`: 자원 체계(`8b832c2`), 메카 시뮬레이션(`5492a7c`), 메카 화면 연결(`d10527a`), SCV식 건설(`c8adafe`), 이 문서
   - `feature/mech-controls`: 드래그 선택, 공격 대상 지정, 메카 밀어내기, 건설 주문 순서, 좁은 화면 HUD, 작업 로봇 생산
   - `feature/monsters`: 몬스터 3종과 시설 내구도. 규칙은 [Monsters.md](Monsters.md)에 있다
-- `feature/endless-defense`에서 무한 막기를 구현했다(아직 합치지 않음). EditMode 테스트는 92개다.
+- `feature/endless-defense`에서 무한 막기를 구현했다(아직 합치지 않음). EditMode 테스트는 95개다.
 - 그 전까지의 내용은 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 로봇 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법
@@ -33,6 +33,7 @@ cd DeepColony
 | 위치 | 하는 일 |
 |---|---|
 | `Core/GameSession.cs` | 고정 틱 시뮬레이션(순수 C#). 명령은 실패하면 이유 문자열을, 성공하면 null을 돌려준다 |
+| `Core/GameSession.Research.cs` | 본부 연구의 가격과 배수. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
 | `Core/GameSession.Mechs.cs` | 메카 생산 대기열, 이동 길찾기, 표적 선택, 공격, 파괴 |
 | `Core/GameState.cs`, `GameConfig.cs` | 저장되는 상태와 모든 수치 |
 | `Assets/07_Data/Mech/*.asset` (`Ingame/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |

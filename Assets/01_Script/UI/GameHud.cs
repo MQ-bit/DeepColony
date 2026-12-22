@@ -88,7 +88,7 @@ namespace DeepColony.Game
             int left = Mathf.CeilToInt(S.SecondsToSwitch);
             string day = S.IsNight ? $"<color=#8fb4ff>밤</color> {left / 60}:{left % 60:00}" : $"<color=#ffd76a>낮</color> {left / 60}:{left % 60:00}";
             GUI.Label(new Rect(12f, 6f, w, 24f),
-                $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp}</b></color>     생존 <b>{Clock(St.survived)}</b>     " +
+                $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{S.HqMaxHp}</b></color>     생존 <b>{Clock(St.survived)}</b>     " +
                 $"광물 <b>{Mathf.FloorToInt(St.ore)}</b> (+{S.OreIncome:0.#}/초)     " +
                 $"결정 <b>{St.crystals}</b>     ⚡ 전력 {power}{stored}     {day}     로봇 {S.CrewTotal}/{S.CrewCap} (돌 {S.IdleCrew}, 채굴기 {S.CrewUsed}, 건설 {S.Builders}, 메카 {S.CrewInMechs}{(St.crewOff > 0 ? $", <color=#ffb040>전력 부족 정지 {St.crewOff}</color>" : "")})     방어 {St.defenses}회", label);
 
@@ -187,7 +187,7 @@ namespace DeepColony.Game
             if (Game.Sel.kind == SelKind.None) return default;
             bool menu = Game.Sel.kind == SelKind.Cell && S.CanBuildAt(Game.Sel.a, Game.Sel.b);
             bool bay = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b)?.type == BuildingType.RepairBay;
-            float ph = menu ? 330f : bay ? 300f : 220f, pw = menu || bay ? 490f : 370f;
+            float ph = menu ? 330f : bay ? 300f : Game.Sel.kind == SelKind.Hq ? 350f : 220f, pw = menu || bay ? 490f : 370f;
             var r = Block(new Rect(12f, h - ph - 30f, pw, ph));
             GUI.Box(r, GUIContent.none);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
@@ -223,7 +223,7 @@ namespace DeepColony.Game
         {
             switch (t)
             {
-                case BuildingType.Gun: return $"초당 {C.gunDps} 피해, 사거리 {C.gunRange}";
+                case BuildingType.Gun: return $"초당 {S.GunDps(1):0.#} 피해, 사거리 {C.gunRange}";
                 case BuildingType.Solar: return $"전력 낮 +{C.solarDay} · 밤 +{C.solarNight}";
                 case BuildingType.Battery: return $"남는 전력 {C.batteryCapacity:0} 저장, 부족할 때 +{C.batteryOutput}";
                 case BuildingType.Cooler: return $"채굴 진동 -{C.coolerNoiseCut * 100f:0}% (최대 {C.coolerMax}기)";
@@ -257,7 +257,7 @@ namespace DeepColony.Game
                     : S.GroundAt(gx, gy) < 1f ? $"다 캔 자리 — 칸 {RegionName(region)}"
                     : $"빈 자리 — 칸 {RegionName(region)}";
                 GUILayout.Label($"{place} · 남은 전력 {S.PowerSupply - S.PowerCommitted()}", label);
-                if (S.CanPlaceMinerAt(gx, gy)) GUILayout.Label($"채굴기 매장량 <b>{GroundText(deposit == Deposit.Crystal, S.GroundAt(gx, gy))}</b>", label);
+                if (S.CanPlaceMinerAt(gx, gy)) GUILayout.Label($"채굴기 매장량 <b>{GroundText(deposit == Deposit.Crystal, S.ReserveAt(gx, gy))}</b>", label);
                 if (deposit == Deposit.None) GUILayout.Label("선택 칸에서 오른쪽과 위로 확장 · 버튼 위에서 부지 확인", label);
                 MinerButton(gx, gy, region, deposit);
                 if (deposit != Deposit.None) return;
@@ -279,9 +279,9 @@ namespace DeepColony.Game
             switch (b.type)
             {
                 case BuildingType.Gun:
-                    GUILayout.Label($"초당 {(b.level > 1 ? C.gunUpgradeDps : C.gunDps)} 피해 · 사거리 {C.gunRange} · 전력 {S.PowerOf(b)}", label);
+                    GUILayout.Label($"초당 {S.GunDps(b.level):0.#} 피해 · 사거리 {C.gunRange} · 전력 {S.PowerOf(b)}", label);
                     GUI.enabled = b.Built && b.level == 1;
-                    if (GUILayout.Button($"강화  (광물 {C.gunUpgradeCost} · 결정 {C.gunUpgradeCrystals}, 전력 +{C.gunUpgradePower}, 초당 {C.gunUpgradeDps})")) Do(S.UpgradeBuilding(b));
+                    if (GUILayout.Button($"강화  (광물 {C.gunUpgradeCost} · 결정 {C.gunUpgradeCrystals}, 전력 +{C.gunUpgradePower}, 초당 {S.GunDps(2):0.#})")) Do(S.UpgradeBuilding(b));
                     break;
                 case BuildingType.Solar:
                     GUILayout.Label($"지금 전력 +{S.SolarOf(b)} (낮 +{C.solarDay * b.level} · 밤 +{C.solarNight * b.level})", label);
@@ -372,7 +372,7 @@ namespace DeepColony.Game
             else
             {
                 int tier = St.regions[region].tier;
-                float rate = C.tierRate[tier] * (deposit == Deposit.Vein ? S.VeinBonus(region) : 1f);
+                float rate = C.tierRate[tier] * (deposit == Deposit.Vein ? S.VeinBonus(region) : 1f) * S.BonusOf(Research.Mining);
                 if (GUILayout.Button($"<b>채굴기</b> {C.minerCost} · ⚡{C.minerPower} — 광물 +{rate:0.#}/초, 진동 +{S.BaseNoise(region):0.##}/초, {count}")) Do(S.PlaceMiner(gx, gy));
             }
             PreviewButton(gx, gy, GameSession.MinerSize, GameSession.MinerSize, fits);
@@ -389,7 +389,7 @@ namespace DeepColony.Game
             var miner = S.MinerAt(h.x, h.y);
             if (miner == null && !S.CanPlaceMinerAt(h.x, h.y)) return;
             string text = miner != null ? $"남은 양 {GroundText(miner.crystal, S.ReserveOf(miner))}"
-                : $"매장량 {GroundText(S.DepositAt(h.x, h.y) == Deposit.Crystal, S.GroundAt(h.x, h.y))}";
+                : $"매장량 {GroundText(S.DepositAt(h.x, h.y) == Deposit.Crystal, S.ReserveAt(h.x, h.y))}";
             var at = Event.current.mousePosition;
             var r = new Rect(at.x + 14f, at.y + 10f, 110f, 22f);
             GUI.Box(r, GUIContent.none);
@@ -398,7 +398,7 @@ namespace DeepColony.Game
 
         void MinerPanel(Miner m)
         {
-            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active, m.harm, C.minerHp);
+            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active, m.harm, S.MinerMaxHp);
             GUILayout.Label(m.crystal
                 ? $"남은 결정 {S.ReserveOf(m):0} · 결정 1개/{C.crystalInterval}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
                 : $"남은 양 {S.ReserveOf(m):0} · 광물 +{S.OreRateOf(m):0.#}/초{(m.level > 1 ? $" · 결정 1개/{C.deepCrystalInterval:0}초" : "")} · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);
@@ -462,7 +462,7 @@ namespace DeepColony.Game
 
         void HqPanel()
         {
-            GUILayout.Label($"<b>본부</b>  HP {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp} · 기본포 초당 {C.hqCannonDps} (사거리 {C.hqCannonRange})", label);
+            GUILayout.Label($"<b>본부</b>  HP {Mathf.CeilToInt(St.hp)}/{S.HqMaxHp} · 기본포 초당 {S.HqCannonDps:0.#} (사거리 {C.hqCannonRange})", label);
             string cd = St.repairCooldown > 0f ? $" — {Mathf.CeilToInt(St.repairCooldown)}초" : "";
             if (GUILayout.Button($"수리 +{C.repairHp}  (광물 {C.repairCost}){cd}")) Do(S.Repair());
             if (GUILayout.Button($"작업 로봇 생산  (광물 {S.WorkerCost}, {C.crewTime}초) — {S.CrewTotal}/{S.CrewCap}기")) Do(S.QueueWorker());
@@ -474,6 +474,13 @@ namespace DeepColony.Game
                     if (GUILayout.Button(i == 0 ? $"{Mathf.FloorToInt(100f * St.crewProgress / C.crewTime)}% ✕" : "대기 ✕", GUILayout.Width(64f))) S.CancelWorker(i);
                 GUILayout.EndHorizontal();
             }
+            GUILayout.Label("<b>연구</b>  사는 즉시 적용", label);
+            foreach (Research r in System.Enum.GetValues(typeof(Research)))
+            {
+                float bonus = 100f * (S.BonusOf(r) - 1f);
+                string crystals = S.CrystalsOf(r) > 0 ? $" · 결정 {S.CrystalsOf(r)}" : "";
+                if (GUILayout.Button($"{GameSession.NameOf(r)}  +{bonus:0}% → <b>+{bonus + 100f * C.researchStep:0}%</b>  (광물 {S.CostOf(r):0}{crystals})")) Do(S.BuyResearch(r));
+            }
         }
 
         void DrawCombatPanel(float w, float h, Rect selection)
@@ -483,7 +490,7 @@ namespace DeepColony.Game
             var r = Block(new Rect(w - 232f, y, 220f, 106f));
             GUI.Box(r, GUIContent.none);
             string cd = St.emergencyCooldown > 0f ? $" ({Mathf.CeilToInt(St.emergencyCooldown)}초)" : "";
-            GUI.Label(new Rect(r.x + 8f, r.y + 4f, r.width, 22f), $"긴급 사격 — 반경 {C.emergencyRadius} 안 {C.emergencyDamage} 피해{cd}", label);
+            GUI.Label(new Rect(r.x + 8f, r.y + 4f, r.width, 22f), $"긴급 사격 — 반경 {C.emergencyRadius} 안 {S.EmergencyDamage:0} 피해{cd}", label);
             GUI.enabled = St.emergencyCooldown <= 0f;
             if (GUI.Button(new Rect(r.x + 8f, r.y + 30f, 204f, 30f), Game.AimingFire ? "목표 지점 클릭…" : "긴급 사격 조준")) Game.AimingFire = !Game.AimingFire;
             GUI.enabled = true;

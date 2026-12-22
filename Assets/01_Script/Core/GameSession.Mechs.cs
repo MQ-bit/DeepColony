@@ -81,7 +81,7 @@ namespace DeepColony.Core
                 b.queue.RemoveAt(0);
                 int id = State.nextId++;
                 var at = RallyOf(b, id);
-                float hp = Config.mechs[(int)t].hp;
+                float hp = MaxHpOf(t);
                 var m = new Mech { id = id, type = t, x = at.x, z = at.z, hp = hp, maxHp = hp };
                 State.mechs.Add(m);
                 m.enabled = PowerCommitted() <= PowerSupply;
@@ -324,7 +324,7 @@ namespace DeepColony.Core
                 var target = TargetOf(m);
                 if (target == null) continue;
                 var stats = Config.mechs[(int)m.type];
-                float damage = stats.dps * dt;
+                float damage = stats.dps * BonusOf(Research.Mech) * dt;
                 if (stats.splash <= 0f)
                 {
                     target.hp -= damage;

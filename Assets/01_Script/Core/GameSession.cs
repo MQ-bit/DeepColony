@@ -188,11 +188,15 @@ namespace DeepColony.Core
             return SumBlock(gx, gy, (x, y) => State.ground[y * GridSide + x]);
         }
 
+        /// <summary>강화하지 않은 채굴기를 놓았을 때 실제로 얻는 양.</summary>
+        public float ReserveAt(int gx, int gy) =>
+            GroundAt(gx, gy) * (DepositAt(gx, gy) == Deposit.Crystal ? 1f : BonusOf(Research.Mining));
         public float ReserveOf(Miner m) => GroundAt(m.gx, m.gy) * YieldOf(m);
         /// <summary>처음 묻혀 있던 양 가운데 캐낸 비율.</summary>
         public float DugOf(Miner m) => 1f - GroundAt(m.gx, m.gy) / SumBlock(m.gx, m.gy, CapacityOf);
 
-        float YieldOf(Miner m) => m.level > 1 ? Config.minerUpgradeYieldMul : 1f;
+        // 채굴량 연구는 캐는 속도와 얻는 양을 함께 늘려, 자리가 마르는 시간은 그대로다
+        float YieldOf(Miner m) => m.crystal ? 1f : (m.level > 1 ? Config.minerUpgradeYieldMul : 1f) * BonusOf(Research.Mining);
 
         // 네 칸이 같은 비율로 줄어 함께 바닥난다
         void DigGround(Miner m, float amount)
@@ -591,7 +595,7 @@ namespace DeepColony.Core
         /// <summary>채굴기에도 건설에도 묶이지 않아 돌을 캐는 작업 로봇 수.</summary>
         public int IdleCrew => Math.Max(0, State.crew - State.crewOff - CrewUsed - Builders);
 
-        public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate : 0f;
+        public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate * BonusOf(Research.Mining) : 0f;
 
         public float AlarmDuration =>
             Config.alarmDuration + Config.radarAlarmBonus * Math.Min(CountOf(BuildingType.Radar, true), Config.radarMax);
@@ -604,7 +608,7 @@ namespace DeepColony.Core
             float r = Config.tierRate[TierOf(m)];
             if (m.onVein) r *= VeinBonus(m.region);
             if (m.level > 1) r *= Config.minerUpgradeOutputMul;
-            return r;
+            return r * BonusOf(Research.Mining);
         }
 
         public float OreIncome
@@ -861,10 +865,10 @@ namespace DeepColony.Core
         {
             if (Over) return "게임이 끝났습니다";
             if (State.repairCooldown > 0f) return $"재사용까지 {Math.Ceiling(State.repairCooldown)}초";
-            if (State.hp >= Config.hqMaxHp) return "체력이 가득합니다";
+            if (State.hp >= HqMaxHp) return "체력이 가득합니다";
             if (State.ore < Config.repairCost) return $"광물 {Math.Ceiling(Config.repairCost - State.ore)} 부족";
             State.ore -= Config.repairCost;
-            State.hp = Math.Min(Config.hqMaxHp, State.hp + Config.repairHp);
+            State.hp = Math.Min(HqMaxHp, State.hp + Config.repairHp);
             State.repairCooldown = Config.repairCooldown;
             return null;
         }
@@ -874,7 +878,7 @@ namespace DeepColony.Core
             if (Over) return "게임이 끝났습니다";
             if (State.emergencyCooldown > 0f) return $"재사용까지 {Math.Ceiling(State.emergencyCooldown)}초";
             foreach (var e in State.enemies)
-                if (Dist(e.x, e.z, x, z) <= Config.emergencyRadius) e.hp -= Config.emergencyDamage;
+                if (Dist(e.x, e.z, x, z) <= Config.emergencyRadius) e.hp -= EmergencyDamage;
             RemoveDead();
             State.emergencyCooldown = Config.emergencyCooldown;
             return null;
@@ -1094,22 +1098,22 @@ namespace DeepColony.Core
         {
             var s = State;
             s.ore += BaseIncome * dt;
-            float dig = RockIncome * dt;
+            float gain = BonusOf(Research.Mining), dig = RockIncome * dt / gain;
             while (dig > 1e-6f)
             {
                 int i = HarvestCell;
                 if (i < 0) break;
                 float take = Math.Min(dig, s.rocks[i]);
                 s.rocks[i] = s.rocks[i] - take < 1e-4f ? 0f : s.rocks[i] - take;
-                s.ore += take;
-                s.totalOreMined += take;
+                s.ore += take * gain;
+                s.totalOreMined += take * gain;
                 dig -= take;
             }
             StepMechProduction(dt);
             // 남는 발전량은 저장소에 모으고 모자라는 만큼 꺼내 쓴다
             s.stored = Math.Max(0f, Math.Min(BatteryCapacity, s.stored + (GeneratedPower - PowerUsed) * dt));
-            if ((s.phase == Phase.Mining || s.phase == Phase.Maintenance) && s.hp < Config.hqMaxHp)
-                s.hp = Math.Min(Config.hqMaxHp, s.hp + Config.repairBayHps * CountOf(BuildingType.RepairBay, true) * dt);
+            if ((s.phase == Phase.Mining || s.phase == Phase.Maintenance) && s.hp < HqMaxHp)
+                s.hp = Math.Min(HqMaxHp, s.hp + Config.repairBayHps * CountOf(BuildingType.RepairBay, true) * dt);
             if (s.crewQueue.Count > 0)
             {
                 s.crewProgress += dt;
@@ -1268,10 +1272,10 @@ namespace DeepColony.Core
             foreach (var b in s.buildings)
             {
                 var target = TargetOf(b);
-                if (target != null) target.hp -= (b.level > 1 ? Config.gunUpgradeDps : Config.gunDps) * dt;
+                if (target != null) target.hp -= GunDps(b.level) * dt;
             }
             var hqTarget = HqTarget();
-            if (hqTarget != null) hqTarget.hp -= Config.hqCannonDps * dt;
+            if (hqTarget != null) hqTarget.hp -= HqCannonDps * dt;
             StepMechAttack(dt);
             RemoveDead();
         }

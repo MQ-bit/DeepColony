@@ -34,6 +34,15 @@ namespace DeepColony.Core
         public uint mapSeed;
 
         public int hqMaxHp = 100;
+
+        /// <summary>본부 연구 한 단계가 기본값에 더하는 비율.</summary>
+        public float researchStep = 0.2f;
+        public float researchCost = 80f;
+        public float researchCostMul = 1.5f;
+        /// <summary>이 단계까지는 광물만 든다. 그 뒤로 단계마다 결정이 researchCrystalStep개씩 늘어난다.</summary>
+        public int researchFreeLevels = 3;
+        public int researchCrystalStep = 5;
+
         public float startOre = 60f;
         public int startPower = 6;
 

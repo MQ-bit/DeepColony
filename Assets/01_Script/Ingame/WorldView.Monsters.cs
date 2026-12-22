@@ -177,7 +177,7 @@ namespace DeepColony.Game
             foreach (var kv in buildingObjs)
                 if (kv.Key.harm >= s.MaxHpOf(kv.Key) && !s.State.buildings.Contains(kv.Key)) Collapse(kv.Value.transform.position);
             foreach (var kv in minerObjs)
-                if (kv.Key.harm >= s.Config.minerHp && !s.State.miners.Contains(kv.Key)) Collapse(kv.Value.transform.position);
+                if (kv.Key.harm >= s.MinerMaxHp && !s.State.miners.Contains(kv.Key)) Collapse(kv.Value.transform.position);
         }
 
         void Collapse(Vector3 at)

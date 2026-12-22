@@ -682,7 +682,7 @@ namespace DeepColony.Game
                 float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
                 go.transform.localScale = new Vector3(k, k + bob, k);
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.Config.minerHp));
+                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.MinerMaxHp));
                 DrillOre(m, go);
             });
             SyncSet(spoilObjs, st.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.DugOf(m)));
