@@ -943,7 +943,7 @@ public class GameSessionTests
     }
 
     [Test]
-    public void Mech_OrderMove_FollowsWalkableBlocksToTheTarget()
+    public void Mech_OrderMove_FollowsWalkableCellsToTheTarget()
     {
         for (uint seed = 1; seed <= 30; seed++)
         {
@@ -952,24 +952,82 @@ public class GameSessionTests
             game.State.mechs.Add(m);
             float tx = (seed % 7) * 9f - 30f, tz = (seed % 5) * 9f - 20f;
             game.OrderMove(m, tx, tz);
-            int n = game.BlocksPerSide;
-            int prev = (int)((m.z + game.HalfWorld) / 5f) * n + (int)((m.x + game.HalfWorld) / 5f);
-            int goal = (int)((tz + game.HalfWorld) / 5f) * n + (int)((tx + game.HalfWorld) / 5f);
+            int n = game.GridSide, blocks = game.BlocksPerSide;
+            int Block(int cell) => cell / n / 2 * blocks + cell % n / 2;
+            int prev = (int)((m.z + game.HalfWorld) / 2.5f) * n + (int)((m.x + game.HalfWorld) / 2.5f);
+            int goal = (int)((tz + game.HalfWorld) / 2.5f) * n + (int)((tx + game.HalfWorld) / 2.5f);
             int gap = System.Math.Abs(prev % n - goal % n) + System.Math.Abs(prev / n - goal / n);
-            Assert.LessOrEqual(m.path.Count, gap * 3 + 8, $"시드 {seed}: 크게 돌아가지 않는다");
-            foreach (int block in m.path)
+            Assert.LessOrEqual(m.path.Count, gap * 3 + 16, $"시드 {seed}: 크게 돌아가지 않는다");
+            foreach (int cell in m.path)
             {
                 int dir = -1;
-                for (int d = 0; d < 4; d++) if (TerrainGen.Neighbor(prev, d, n) == block) dir = d;
-                Assert.GreaterOrEqual(dir, 0, $"시드 {seed}: 이웃 블록으로만 간다");
-                Assert.IsTrue(TerrainGen.CanStep(game.Terrain, game.RampDirs, n, prev, dir), $"시드 {seed}: 절벽을 넘지 않는다");
-                prev = block;
+                for (int d = 0; d < 4; d++) if (TerrainGen.Neighbor(prev, d, n) == cell) dir = d;
+                Assert.GreaterOrEqual(dir, 0, $"시드 {seed}: 이웃 칸으로만 간다");
+                Assert.IsTrue(Block(prev) == Block(cell) || TerrainGen.CanStep(game.Terrain, game.RampDirs, blocks, Block(prev), dir), $"시드 {seed}: 절벽을 넘지 않는다");
+                prev = cell;
             }
-            for (int i = 0; i < 1000 && m.moving; i++) game.Tick(0.1f);
+            for (int i = 0; i < 1000 && m.moving; i++)
+            {
+                game.Tick(0.1f);
+                Assert.GreaterOrEqual(System.Math.Max(System.Math.Abs(m.x), System.Math.Abs(m.z)), 5f, $"시드 {seed}: 본부를 뚫지 않는다");
+            }
             Assert.IsFalse(m.moving, $"시드 {seed}: 도착");
             Assert.AreEqual(m.tx, m.x, 0.01f);
             Assert.AreEqual(m.tz, m.z, 0.01f);
         }
+    }
+
+    void RunOutsideBuildings(Mech m, float seconds)
+    {
+        float r = s.Config.mechRadius[(int)m.type] - 0.01f;
+        for (float t = 0f; t < seconds; t += s.Config.tick)
+        {
+            s.Tick(s.Config.tick);
+            foreach (var (dx, dz) in new[] { (r, 0f), (-r, 0f), (0f, r), (0f, -r) })
+            {
+                int gx = (int)((m.x + dx + s.HalfWorld) / s.Config.cellSize), gy = (int)((m.z + dz + s.HalfWorld) / s.Config.cellSize);
+                Assert.IsFalse(s.IsReservedCell(gx, gy) || s.BuildingAt(gx, gy) != null || s.MinerAt(gx, gy) != null, $"({m.x}, {m.z})에서 시설과 겹침");
+            }
+        }
+    }
+
+    [Test]
+    public void Mech_WalksAroundHq_AndStopsBesideItWhenOrderedInside([Values] MechType type)
+    {
+        var m = Spawn(type, 1f, -8.75f);
+        s.OrderMove(m, 1f, 8.75f);
+        RunOutsideBuildings(m, 25f);
+        Assert.IsFalse(m.moving);
+        Assert.AreEqual(8.75f, m.z, 0.01f, "본부 반대편에 도착");
+
+        s.OrderMove(m, 1f, 4.9f);
+        RunOutsideBuildings(m, 5f);
+        Assert.IsFalse(m.moving);
+        Assert.Less(m.z, 7.5f, "본부를 찍으면 바로 옆까지 간다");
+
+        s.OrderMove(m, 1f, 5.1f);
+        RunOutsideBuildings(m, 5f);
+        Assert.AreEqual(5f + s.Config.mechRadius[(int)type], m.z, 0.01f, "본부에 바짝 찍어도 몸통이 박히지 않는다");
+    }
+
+    [Test]
+    public void Mech_BuildingPlacedOnThePath_OrOnTheMech_IsAvoided()
+    {
+        s.State.ore = 5000f;
+        var c = s.CellCenter(Gx(1), Gy(1));
+        var end = s.CellCenter(Gx(1), Gy(4));
+        var m = Spawn(MechType.Kestrel, c.x, c.z);
+        s.OrderMove(m, end.x, end.z);
+        Run(0.1f);
+        Assert.IsNull(s.Build(Gx(1), Gy(2), BuildingType.Gun));
+        RunOutsideBuildings(m, 10f);
+        Assert.IsFalse(m.moving);
+        Assert.AreEqual(end.z, m.z, 0.01f, "걷는 사이 생긴 시설을 돌아간다");
+
+        Assert.IsNull(s.Build(Gx(1), Gy(4), BuildingType.Gun));
+        Run(3f);
+        Assert.IsFalse(m.moving);
+        RunOutsideBuildings(m, 0.5f);
     }
 
     [Test]
