@@ -40,8 +40,6 @@ namespace DeepColony.Game
         readonly LineRenderer rangeRing;
         readonly Dictionary<Building, GameObject> buildingObjs = new Dictionary<Building, GameObject>();
         readonly Dictionary<Building, Transform> gunHeads = new Dictionary<Building, Transform>();
-        readonly Dictionary<Miner, (Vector3 from, Vector3 to, Transform truck, List<GameObject> parts)> minerHaul =
-            new Dictionary<Miner, (Vector3, Vector3, Transform, List<GameObject>)>();
         readonly List<(int gx, int gy, GameObject go)> depositObjs = new List<(int, int, GameObject)>();
         readonly List<(int gx, int gy, GameObject go)> cellRocks = new List<(int, int, GameObject)>();
         sealed class Impact
@@ -200,7 +198,7 @@ namespace DeepColony.Game
             if (hqModel != null)
             {
                 hq.GetComponent<Renderer>().enabled = false;
-                var roof = Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f);
+                var roof = Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 225f);
                 hqTop.y = WorldBounds(roof != null ? roof : hqModel).max.y;
             }
             BuildRim();
@@ -574,8 +572,9 @@ namespace DeepColony.Game
             UpdateWorker();
             SyncHarvestRocks();
             ApplyDaylight();
-            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!Occupied(gx, gy));
-            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.MinerAt(gx, gy) == null);
+            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!Occupied(gx, gy) && st.ground[gy * s.GridSide + gx] > 0f);
+            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.MinerAt(gx, gy) == null && s.DepositAt(gx, gy) != Deposit.None);
+            SyncPits();
             foreach (var impact in impacts)
             {
                 int x = impact.bx * 2, y = impact.by * 2;
@@ -612,7 +611,7 @@ namespace DeepColony.Game
 
             bool threat = st.phase == Phase.Alarm || st.phase == Phase.Combat;
             for (int d = 0; d < Dirs.Count; d++)
-                entryMarkers[d].SetActive(st.phase == Phase.Final || (threat && System.Array.IndexOf(st.waveDirs, d) >= 0));
+                entryMarkers[d].SetActive(threat && System.Array.IndexOf(st.waveDirs, d) >= 0);
 
             hoverMarker.enabled = hover.HasValue;
             if (hover.HasValue)
@@ -676,6 +675,7 @@ namespace DeepColony.Game
             foreach (var b in new List<Building>(gunHeads.Keys))
                 if (!buildingObjs.ContainsKey(b)) { gunHeads.Remove(b); gunCooldown.Remove(b); }
             FireHqCannon();
+            SyncBuildingFx();
 
             SyncSet(minerObjs, st.miners, CreateMiner, (m, go) =>
             {
@@ -683,26 +683,13 @@ namespace DeepColony.Game
                 float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
                 go.transform.localScale = new Vector3(k, k + bob, k);
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.Config.minerHp));
+                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.MinerMaxHp));
+                DrillOre(m, go);
             });
-            foreach (var m in new List<Miner>(minerHaul.Keys))
-                if (!minerObjs.ContainsKey(m))
-                {
-                    foreach (var o in minerHaul[m].parts) Kill(o);
-                    minerHaul.Remove(m);
-                }
-            // 가동 중인 채굴기마다 트럭이 본부까지 광물을 실어 나른다
-            foreach (var kv in minerHaul)
-            {
-                var (from, to, truck) = (kv.Value.from, kv.Value.to, kv.Value.truck);
-                if (truck == null || !kv.Key.Active) continue;
-                float dist = Mathf.Max(Vector3.Distance(from, to), 1f), phase = Time.time * 3f / dist + kv.Key.id * 0.37f;
-                truck.position = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, Mathf.PingPong(phase, 1f)));
-                var dir = Mathf.Repeat(phase, 2f) < 1f ? to - from : from - to;
-                if (dir.sqrMagnitude > 0.01f) truck.rotation = Quaternion.LookRotation(dir);
-            }
+            SyncSet(spoilObjs, st.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.DugOf(m)));
 
             RetireDeadMonsters();
+            SpreadMonsters();
             SyncSet(enemyObjs, st.enemies, CreateMonster, SyncMonster);
             SyncMechs();
             UpdateFx();
@@ -721,7 +708,7 @@ namespace DeepColony.Game
                 GameObject main;
                 switch (b.type)
                 {
-                    case BuildingType.Solar: main = Model(b.level > 1 ? art.generatorUp : art.generator, holder.transform, basePos, cell * 0.95f, 45f); break;
+                    case BuildingType.Solar: main = Model(b.level > 1 ? art.generatorUp : art.generator, holder.transform, basePos, cell * 0.95f, 225f); break;
                     case BuildingType.Battery: main = Model(art.battery, holder.transform, basePos, cell * 0.85f); break;
                     case BuildingType.Cooler: main = Model(art.cooler, holder.transform, basePos, cell * 0.9f); break;
                     case BuildingType.Radar: main = Model(art.radar, holder.transform, basePos, cell * 0.7f); break;
@@ -780,17 +767,6 @@ namespace DeepColony.Game
             {
                 var go = Prim(PrimitiveType.Cylinder, holder, basePos + Vector3.up * 0.7f, new Vector3(3.6f, 0.7f, 3.6f), m.crystal ? CrystalColor : MinerColor);
                 Kill(go.GetComponent<Collider>());
-            }
-            if (!m.crystal)
-            {
-                // 채굴기 옆에서 본부 옆까지 트럭 길을 낸다
-                var side = V(1, -1) * (s.Config.cellSize * GameSession.MinerSize / 2);
-                var from = basePos + side;
-                var to = Hq + V(Mathf.Sign(basePos.x - Hq.x), Mathf.Sign(basePos.z - Hq.z)) * (s.Config.cellSize * (GameSession.HqSize / 2f + 0.4f));
-                var parts = new List<GameObject>(Tracks(from, to));
-                var truck = Model(art.truck, SurfaceRoot, from, s.Config.cellSize * 0.6f);
-                if (truck != null) parts.Add(truck);
-                minerHaul[m] = (from, to, truck != null ? truck.transform : null, parts);
             }
             return holder.gameObject;
         }
@@ -938,30 +914,6 @@ namespace DeepColony.Game
                     triangles.Add(i); triangles.Add(j + 1); triangles.Add(i + 1);
                 }
             }
-        }
-
-        // 광산 입구에서 본부로 가는 트럭 길에 바퀴 자국 두 줄을 남긴다
-        GameObject[] Tracks(Vector3 from, Vector3 to)
-        {
-            var dir = to - from;
-            float len = dir.magnitude;
-            var parts = new GameObject[2];
-            if (len < 0.5f) return new GameObject[0];
-            var side = Vector3.Cross(Vector3.up, dir / len) * 0.4f;
-            for (int k = -1; k <= 1; k += 2)
-            {
-                var strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                strip.name = "Track";
-                Kill(strip.GetComponent<Collider>());
-                strip.transform.SetParent(SurfaceRoot, false);
-                strip.transform.position = (from + to) / 2f + side * k + Vector3.up * 0.004f;
-                strip.transform.rotation = Quaternion.LookRotation(dir);
-                strip.transform.localScale = new Vector3(0.14f, 0.002f, len);
-                strip.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                Recolor(strip, SoilColor((from + to) / 2f) * new Color(0.86f, 0.62f, 0.5f));
-                parts[(k + 1) / 2] = strip;
-            }
-            return parts;
         }
 
         static GameObject Prim(PrimitiveType type, Transform parent, Vector3 worldPos, Vector3 scale, Color color)

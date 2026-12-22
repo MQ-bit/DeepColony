@@ -113,7 +113,7 @@ namespace DeepColony.Game
             head.localRotation = Quaternion.Euler(3f * breath - 0.6f * tilt * lunge,
                 10f * Mathf.Sin(cycle * 0.9f) * (1f - gait) * (1f - windup - thrust), -9f * sway);
 
-            // 침뱉이의 jaw는 주둥이라 벌리지 않고 부풀렸다 쏜다
+            // 스피터의 jaw는 주둥이라 벌리지 않고 부풀렸다 쏜다
             if (kind == MonsterType.Spitter) jaw.localScale = jawScale * (1f + 0.4f * windup - 0.25f * thrust);
             else jaw.localRotation = jawRest * Quaternion.Euler(38f * windup + 9f * hop + 2f * (1f + breath), 0f, 0f);
 

@@ -27,14 +27,16 @@ namespace DeepColony.Core
             deposits = new Deposit[GridSide * GridSide];
             BuildRoutes();
             PlaceDeposits();
+            State.ground = new float[GridSide * GridSide];
+            for (int i = 0; i < State.ground.Length; i++) State.ground[i] = CapacityOf(i % GridSide, i / GridSide);
             PlaceRocks();
             State.regions[config.startRegion].claimed = true;
             State.crew = config.startCrew;
             if (config.mapSeed != 0) State.rng = unchecked(config.mapSeed * 2654435761u);
-            State.nextDirs = DirsForWave(1);
+            State.nextDirs = ShuffledDirs();
         }
 
-        public bool Over => State.phase == Phase.Won || State.phase == Phase.Lost;
+        public bool Over => State.phase == Phase.Lost;
 
         // ───── 격자 ─────
 
@@ -139,8 +141,81 @@ namespace DeepColony.Core
 
         Deposit[] deposits;
 
-        public Deposit DepositAt(int gx, int gy) => InGrid(gx, gy)
-            ? deposits[(gy - gy % MinerSize) * GridSide + gx - gx % MinerSize] : Deposit.None;
+        /// <summary>다 캔 매장물은 None이다.</summary>
+        public Deposit DepositAt(int gx, int gy)
+        {
+            if (!InGrid(gx, gy)) return Deposit.None;
+            int i = BlockOf(gx, gy);
+            return deposits[i] != Deposit.None && State.ground[i] > 0f ? deposits[i] : Deposit.None;
+        }
+
+        int BlockOf(int gx, int gy) => (gy - gy % MinerSize) * GridSide + gx - gx % MinerSize;
+
+        // 칸 하나에 처음 묻힌 양
+        float CapacityOf(int gx, int gy)
+        {
+            int block = BlockOf(gx, gy), region = RegionOfCell(gx, gy);
+            float rate = Config.tierRate[State.regions[region].tier];
+            float total = deposits[block] switch
+            {
+                Deposit.Crystal => Config.crystalGround,
+                Deposit.Vein => rate * VeinBonus(region) * Config.veinGroundTime,
+                _ => rate * Config.groundTime
+            };
+            // 시드 0은 고정 배치라 매장량도 고르게 둔다
+            if (Config.mapSeed != 0)
+            {
+                uint h = (Config.mapSeed + 1u) * 2654435761u ^ (uint)(block + 1) * 2246822519u;
+                h ^= h >> 15; h *= 3266489917u; h ^= h >> 13;
+                total *= 1f + Config.groundSpread * (h % 1000 / 499.5f - 1f);
+            }
+            return total / (MinerSize * MinerSize);
+        }
+
+        float SumBlock(int gx, int gy, Func<int, int, float> amount)
+        {
+            float sum = 0f;
+            for (int y = gy; y < gy + MinerSize; y++)
+            for (int x = gx; x < gx + MinerSize; x++)
+                if (InGrid(x, y)) sum += amount(x, y);
+            return sum;
+        }
+
+        /// <summary>이 자리에 채굴기를 놓으면 캘 수 있는 양. 결정맥이면 결정 개수다.</summary>
+        public float GroundAt(int gx, int gy)
+        {
+            (gx, gy) = MinerOrigin(gx, gy);
+            return SumBlock(gx, gy, (x, y) => State.ground[y * GridSide + x]);
+        }
+
+        /// <summary>강화하지 않은 채굴기를 놓았을 때 실제로 얻는 양.</summary>
+        public float ReserveAt(int gx, int gy) =>
+            GroundAt(gx, gy) * (DepositAt(gx, gy) == Deposit.Crystal ? 1f : BonusOf(Research.Mining));
+        public float ReserveOf(Miner m) => GroundAt(m.gx, m.gy) * YieldOf(m);
+        /// <summary>처음 묻혀 있던 양 가운데 캐낸 비율.</summary>
+        public float DugOf(Miner m) => 1f - GroundAt(m.gx, m.gy) / SumBlock(m.gx, m.gy, CapacityOf);
+
+        // 채굴량 연구는 캐는 속도와 얻는 양을 함께 늘려, 자리가 마르는 시간은 그대로다
+        float YieldOf(Miner m) => m.crystal ? 1f : (m.level > 1 ? Config.minerUpgradeYieldMul : 1f) * BonusOf(Research.Mining);
+
+        // 네 칸이 같은 비율로 줄어 함께 바닥난다
+        void DigGround(Miner m, float amount)
+        {
+            float keep = Math.Max(0f, 1f - amount / GroundAt(m.gx, m.gy));
+            for (int y = m.gy; y < m.gy + MinerSize; y++)
+            for (int x = m.gx; x < m.gx + MinerSize; x++)
+                State.ground[y * GridSide + x] *= keep;
+        }
+
+        void Exhaust(Miner m)
+        {
+            for (int y = m.gy; y < m.gy + MinerSize; y++)
+            for (int x = m.gx; x < m.gx + MinerSize; x++)
+                State.ground[y * GridSide + x] = 0f;
+            State.pits.Add(m.gy * GridSide + m.gx);
+            Notices.Add($"{(m.crystal ? "결정맥" : m.onVein ? "광맥" : "땅")}을 다 캤습니다 — 채굴기 철거, 광물 +{Math.Floor(m.spent / 2f)}");
+            DemolishMiner(m);
+        }
 
         public (int x, int y) MinerOrigin(int gx, int gy) => DepositAt(gx, gy) == Deposit.None
             ? (gx, gy) : (gx - gx % MinerSize, gy - gy % MinerSize);
@@ -151,7 +226,7 @@ namespace DeepColony.Core
             int c = Config.cellsPerRegion, ox = region % Config.regionsPerSide * c, oy = region / Config.regionsPerSide * c;
             for (int ly = 0; ly < c; ly++)
             for (int lx = 0; lx < c; lx++)
-                if (deposits[(oy + ly) * GridSide + ox + lx] == kind) list.Add((ox + lx, oy + ly));
+                if (deposits[(oy + ly) * GridSide + ox + lx] == kind && DepositAt(ox + lx, oy + ly) == kind) list.Add((ox + lx, oy + ly));
             return list;
         }
 
@@ -328,7 +403,7 @@ namespace DeepColony.Core
         public bool CanPlaceMinerAt(int gx, int gy)
         {
             var origin = MinerOrigin(gx, gy);
-            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true);
+            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true) && GroundAt(gx, gy) >= 1f;
         }
 
         public bool IsClaimable(int region)
@@ -421,6 +496,7 @@ namespace DeepColony.Core
                 case BuildingType.Cooler: return Config.coolerPower;
                 case BuildingType.Radar: return Config.radarPower;
                 case BuildingType.RepairBay: return Config.repairBayPower;
+                case BuildingType.Depot: return Config.depotPower;
                 default: return 0;
             }
         }
@@ -519,7 +595,7 @@ namespace DeepColony.Core
         /// <summary>채굴기에도 건설에도 묶이지 않아 돌을 캐는 작업 로봇 수.</summary>
         public int IdleCrew => Math.Max(0, State.crew - State.crewOff - CrewUsed - Builders);
 
-        public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate : 0f;
+        public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate * BonusOf(Research.Mining) : 0f;
 
         public float AlarmDuration =>
             Config.alarmDuration + Config.radarAlarmBonus * Math.Min(CountOf(BuildingType.Radar, true), Config.radarMax);
@@ -532,7 +608,7 @@ namespace DeepColony.Core
             float r = Config.tierRate[TierOf(m)];
             if (m.onVein) r *= VeinBonus(m.region);
             if (m.level > 1) r *= Config.minerUpgradeOutputMul;
-            return r;
+            return r * BonusOf(Research.Mining);
         }
 
         public float OreIncome
@@ -599,14 +675,10 @@ namespace DeepColony.Core
                 {
                     case Phase.Alarm: return AlarmDuration - State.phaseTimer;
                     case Phase.Maintenance: return Config.maintenanceDuration - State.phaseTimer;
-                    case Phase.Final: return Config.finalDuration - State.phaseTimer;
                     default: return 0f;
                 }
             }
         }
-
-        public bool CanActivateBeacon =>
-            (State.phase == Phase.Mining || State.phase == Phase.Maintenance) && State.crystals >= Config.crystalGoal;
 
         public Miner MinerAt(int gx, int gy)
         {
@@ -633,6 +705,7 @@ namespace DeepColony.Core
         {
             if (Over) return "게임이 끝났습니다";
             (gx, gy) = MinerOrigin(gx, gy);
+            if (GroundAt(gx, gy) < 1f) return "이미 다 캔 자리입니다";
             if (!CanPlaceMinerAt(gx, gy)) return "같은 구역 안에 2×2 평지가 필요합니다";
             int region = RegionOfCell(gx, gy);
             if (MinerCount(region) >= Config.minersPerDepth) return $"칸마다 채굴기는 {Config.minersPerDepth}대까지입니다";
@@ -647,7 +720,6 @@ namespace DeepColony.Core
                 onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost, order = State.nextOrder++,
             });
             ClearRocks(gx, gy, MinerSize, MinerSize);
-            // 환경 경보 시계는 첫 채굴기를 놓을 때부터 돈다
             BuildRoutes();
             State.envClockStarted = true;
             return null;
@@ -668,6 +740,7 @@ namespace DeepColony.Core
             var size = SizeOf(type);
             ClearRocks(gx, gy, size.w, size.h);
             BuildRoutes();
+            State.envClockStarted = true;
             return null;
         }
 
@@ -792,10 +865,10 @@ namespace DeepColony.Core
         {
             if (Over) return "게임이 끝났습니다";
             if (State.repairCooldown > 0f) return $"재사용까지 {Math.Ceiling(State.repairCooldown)}초";
-            if (State.hp >= Config.hqMaxHp) return "체력이 가득합니다";
+            if (State.hp >= HqMaxHp) return "체력이 가득합니다";
             if (State.ore < Config.repairCost) return $"광물 {Math.Ceiling(Config.repairCost - State.ore)} 부족";
             State.ore -= Config.repairCost;
-            State.hp = Math.Min(Config.hqMaxHp, State.hp + Config.repairHp);
+            State.hp = Math.Min(HqMaxHp, State.hp + Config.repairHp);
             State.repairCooldown = Config.repairCooldown;
             return null;
         }
@@ -805,7 +878,7 @@ namespace DeepColony.Core
             if (Over) return "게임이 끝났습니다";
             if (State.emergencyCooldown > 0f) return $"재사용까지 {Math.Ceiling(State.emergencyCooldown)}초";
             foreach (var e in State.enemies)
-                if (Dist(e.x, e.z, x, z) <= Config.emergencyRadius) e.hp -= Config.emergencyDamage;
+                if (Dist(e.x, e.z, x, z) <= Config.emergencyRadius) e.hp -= EmergencyDamage;
             RemoveDead();
             State.emergencyCooldown = Config.emergencyCooldown;
             return null;
@@ -827,24 +900,6 @@ namespace DeepColony.Core
             }
         }
 
-        public string ActivateBeacon()
-        {
-            if (Over) return "게임이 끝났습니다";
-            if (State.phase != Phase.Mining && State.phase != Phase.Maintenance) return "경보·침공 중에는 가동할 수 없습니다";
-            if (State.crystals < Config.crystalGoal) return $"결정 {Config.crystalGoal - State.crystals}개 부족";
-            State.crystals -= Config.crystalGoal;
-            State.phase = Phase.Final;
-            State.phaseTimer = 0f;
-            State.spawnQueue.Clear();
-            int i = 0;
-            foreach (float start in Config.finalGroupTimes)
-                for (int k = 0; k < Config.finalGroupCount; k++, i++)
-                    QueueSpawn(TypeAt(k, Config.finalGroupCount, Config.finalSpitters, Config.finalStompers, Config.finalFlappers),
-                        i % Dirs.Count, Config.finalHp, start + k * Config.finalSpawnInterval);
-            Notices.Add("구조 신호기 가동! 45초를 버티세요");
-            return null;
-        }
-
         // ───── 시뮬레이션: 전력 → 생산 → 경보·스폰 → 공격 → 이동·피해 → 승패 ─────
 
         public void Tick(float dt)
@@ -855,6 +910,9 @@ namespace DeepColony.Core
             float warnAt = Config.dayLength - Config.nightWarn;
             bool beforeWarn = s.time % CycleLength < warnAt;
             s.time += dt;
+            // 짓지 않고 기다리면 침공 없이 돌을 다 캘 수 있어서 시계를 늦어도 이때 돌린다
+            if (s.time >= Config.clockGrace) s.envClockStarted = true;
+            if (s.envClockStarted) s.survived += dt;
             if (IsNight != wasNight) Notices.Add(IsNight ? "밤이 되었습니다 — 태양광 출력 감소" : "해가 떴습니다 — 태양광 출력 회복");
             else if (!IsNight && beforeWarn && s.time % CycleLength >= warnAt) Notices.Add($"{Config.nightWarn:0}초 뒤 밤이 됩니다");
             s.repairCooldown = Math.Max(0f, s.repairCooldown - dt);
@@ -1040,22 +1098,22 @@ namespace DeepColony.Core
         {
             var s = State;
             s.ore += BaseIncome * dt;
-            float dig = RockIncome * dt;
+            float gain = BonusOf(Research.Mining), dig = RockIncome * dt / gain;
             while (dig > 1e-6f)
             {
                 int i = HarvestCell;
                 if (i < 0) break;
                 float take = Math.Min(dig, s.rocks[i]);
                 s.rocks[i] = s.rocks[i] - take < 1e-4f ? 0f : s.rocks[i] - take;
-                s.ore += take;
-                s.totalOreMined += take;
+                s.ore += take * gain;
+                s.totalOreMined += take * gain;
                 dig -= take;
             }
             StepMechProduction(dt);
             // 남는 발전량은 저장소에 모으고 모자라는 만큼 꺼내 쓴다
             s.stored = Math.Max(0f, Math.Min(BatteryCapacity, s.stored + (GeneratedPower - PowerUsed) * dt));
-            if ((s.phase == Phase.Mining || s.phase == Phase.Maintenance) && s.hp < Config.hqMaxHp)
-                s.hp = Math.Min(Config.hqMaxHp, s.hp + Config.repairBayHps * CountOf(BuildingType.RepairBay, true) * dt);
+            if ((s.phase == Phase.Mining || s.phase == Phase.Maintenance) && s.hp < HqMaxHp)
+                s.hp = Math.Min(HqMaxHp, s.hp + Config.repairBayHps * CountOf(BuildingType.RepairBay, true) * dt);
             if (s.crewQueue.Count > 0)
             {
                 s.crewProgress += dt;
@@ -1069,24 +1127,27 @@ namespace DeepColony.Core
                     Notices.Add(s.crewOff > off ? "작업 로봇 완성 — 전력 부족으로 대기" : "작업 로봇 완성");
                 }
             }
-            foreach (var m in s.miners)
+            // 다 캔 채굴기는 목록에서 빠지므로 뒤에서부터 돈다
+            for (int i = s.miners.Count - 1; i >= 0; i--)
             {
+                var m = s.miners[i];
                 if (!m.Active) continue;
-                if (m.crystal)
+                float interval = m.crystal ? Config.crystalInterval : Config.deepCrystalInterval;
+                if (m.crystal || m.level > 1) m.crystalProgress += dt;
+                if (m.crystalProgress >= interval - 1e-3f)
                 {
-                    m.crystalProgress += dt;
-                    while (m.crystalProgress >= Config.crystalInterval - 1e-3f)
-                    {
-                        m.crystalProgress -= Config.crystalInterval;
-                        s.crystals++;
-                    }
+                    m.crystalProgress -= interval;
+                    s.crystals++;
+                    if (m.crystal) DigGround(m, 1f);
                 }
-                else
+                if (!m.crystal)
                 {
-                    float o = OreRateOf(m) * dt;
+                    float o = Math.Min(OreRateOf(m) * dt, ReserveOf(m));
                     s.ore += o;
                     s.totalOreMined += o;
+                    DigGround(m, o / YieldOf(m));
                 }
+                if (ReserveOf(m) < (m.crystal ? 0.99f : 0.01f)) Exhaust(m);
             }
         }
 
@@ -1110,7 +1171,6 @@ namespace DeepColony.Core
                     break;
 
                 case Phase.Combat:
-                case Phase.Final:
                     s.phaseTimer += dt;
                     float now = s.phaseTimer + 1e-3f;
                     for (int i = 0; i < s.spawnQueue.Count && s.enemies.Count < Config.maxMonsters; i++)
@@ -1139,29 +1199,48 @@ namespace DeepColony.Core
             }
         }
 
-        // 첫 침공은 한 방향, 이후는 서로 다른 두 방향
-        int[] DirsForWave(int wave)
+        // 방향 수가 시간에 따라 늘어도 레이더가 이미 알려 준 방향은 바뀌지 않게 네 방향을 미리 섞어 둔다
+        int[] ShuffledDirs()
         {
-            int a = (int)(NextRandom() * Dirs.Count) % Dirs.Count;
-            if (wave <= 1) return new[] { a };
-            int b = (a + 1 + (int)(NextRandom() * (Dirs.Count - 1)) % (Dirs.Count - 1)) % Dirs.Count;
-            return new[] { a, b };
+            var dirs = new[] { 0, 1, 2, 3 };
+            for (int i = dirs.Length - 1; i > 0; i--)
+            {
+                int j = (int)(NextRandom() * (i + 1)) % (i + 1);
+                (dirs[i], dirs[j]) = (dirs[j], dirs[i]);
+            }
+            return dirs;
         }
 
-        static T Pick<T>(T[] arr, int wave) => arr[Math.Min(wave - 1, arr.Length - 1)];
+        /// <summary>지금 경보가 울리면 침공이 올 방향. 첫 침공은 하나, 이후는 둘에서 시작해 시간이 지나면 넷까지 는다.</summary>
+        public int[] NextDirs
+        {
+            get
+            {
+                int n = 1;
+                if (State.waveNumber > 0)
+                {
+                    n = 2;
+                    foreach (float t in Config.waveDirTimes) if (State.survived >= t) n++;
+                }
+                var dirs = new int[Math.Min(n, State.nextDirs.Length)];
+                Array.Copy(State.nextDirs, dirs, dirs.Length);
+                return dirs;
+            }
+        }
 
         void StartAlarm()
         {
             var s = State;
             s.phase = Phase.Alarm;
             s.phaseTimer = 0f;
+            s.waveDirs = NextDirs;
+            s.nextDirs = ShuffledDirs();
             s.waveNumber++;
-            int want = s.waveNumber <= 1 ? 1 : 2;
-            s.waveDirs = s.nextDirs.Length == want ? s.nextDirs : DirsForWave(s.waveNumber);
-            s.nextDirs = DirsForWave(s.waveNumber + 1);
-            s.waveSize = Pick(Config.waveCount, s.waveNumber);
+            float minutes = s.survived / 60f;
+            s.waveSize = Math.Min(Config.waveCountMax, Config.waveCount + (int)(minutes * Config.waveCountPerMinute));
+            s.waveHp = Config.waveHp * (float)Math.Pow(Config.waveHpGrowth, minutes);
             foreach (var m in s.miners) m.alarmActive = 0f;
-            Notices.Add($"경보! {DirText(s.waveDirs)}쪽에서 {s.waveSize}마리 접근{WaveMix(s.waveNumber)}");
+            Notices.Add($"경보! {DirText(s.waveDirs)}쪽에서 {s.waveSize}마리 접근{WaveMix()}");
         }
 
         public static string DirText(int[] dirs)
@@ -1178,12 +1257,10 @@ namespace DeepColony.Core
             foreach (var m in s.miners) if (m.alarmActive >= Config.extraScoutMinActive - 1e-3f) extra++;
             extra = Math.Min(extra, Config.maxExtraScouts);
             int total = s.waveSize + extra;
-            float hp = Pick(Config.waveHp, s.waveNumber);
             s.spawnQueue.Clear();
             for (int i = 0; i < total; i++)
-                QueueSpawn(TypeAt(i, total, Pick(Config.waveSpitters, s.waveNumber), Pick(Config.waveStompers, s.waveNumber),
-                        Pick(Config.waveFlappers, s.waveNumber)),
-                    s.waveDirs[i % s.waveDirs.Length], hp, i * Config.spawnInterval);
+                QueueSpawn(TypeAt(i, total, CountInWave(MonsterType.Spitter), CountInWave(MonsterType.Stomper), CountInWave(MonsterType.Flapper)),
+                    s.waveDirs[i % s.waveDirs.Length], s.waveHp, i * Config.spawnInterval);
             s.phase = Phase.Combat;
             s.phaseTimer = 0f;
             if (extra > 0) Notices.Add($"채굴 소음으로 {NameOf(MonsterType.Nibbler)} {extra}마리 추가");
@@ -1195,10 +1272,10 @@ namespace DeepColony.Core
             foreach (var b in s.buildings)
             {
                 var target = TargetOf(b);
-                if (target != null) target.hp -= (b.level > 1 ? Config.gunUpgradeDps : Config.gunDps) * dt;
+                if (target != null) target.hp -= GunDps(b.level) * dt;
             }
             var hqTarget = HqTarget();
-            if (hqTarget != null) hqTarget.hp -= Config.hqCannonDps * dt;
+            if (hqTarget != null) hqTarget.hp -= HqCannonDps * dt;
             StepMechAttack(dt);
             RemoveDead();
         }
@@ -1248,7 +1325,7 @@ namespace DeepColony.Core
                 if (d > Config.hqRadius)
                 {
                     // 블록 중심에 도착하고 남은 거리는 같은 틱의 다음 구간으로 넘긴다.
-                    float step = (d > 14f ? Config.approachSpeed * Config.monsterSpeed[(int)e.type] / Config.monsterSpeed[0] : e.speed) * dt;
+                    float step = (d > 14f ? Config.approachSpeed * Config.monsterSpeed[(int)e.type] / Config.monsterSpeed[0] : e.speed) * PaceOf(e) * dt;
                     while (step > 0 && Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius)
                     {
                         float tx = hq.x, tz = hq.z;
@@ -1299,10 +1376,6 @@ namespace DeepColony.Core
                 s.phase = Phase.Maintenance;
                 s.phaseTimer = 0f;
                 Notices.Add($"방어 성공! 광물 +{Config.waveReward}");
-            }
-            else if (s.phase == Phase.Final && s.phaseTimer >= Config.finalDuration - 1e-3f)
-            {
-                s.phase = Phase.Won;
             }
         }
     }

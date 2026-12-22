@@ -21,6 +21,7 @@ namespace DeepColony.Game
         Texture2D texture;
         Color32[] ground, pixels;
         GameSession session;
+        float nextPaint;
         int claimed;
         float left, bottom, span;
 
@@ -41,7 +42,12 @@ namespace DeepColony.Game
                 }
             }
             if (e.type != EventType.Repaint) return;
-            Paint(game.Session, game.View, Camera.main);
+            // 적이 많을 때 시야 계산이 매 프레임 쌓이지 않게 초당 20번만 다시 그린다
+            if (Time.unscaledTime >= nextPaint)
+            {
+                nextPaint = Time.unscaledTime + 0.05f;
+                Paint(game.Session, game.View, Camera.main);
+            }
             GUI.DrawTexture(r, texture);
         }
 
@@ -70,7 +76,8 @@ namespace DeepColony.Game
             Dot(s.HqPos.x, s.HqPos.z, Mathf.RoundToInt(GameSession.HqSize * s.Config.cellSize * Side / span), BuildingColor);
             foreach (var p in view.WorkerPositions) Dot(p.x, p.z, 3, UnitColor);
             foreach (var m in st.mechs) Dot(m.x, m.z, 5, UnitColor);
-            foreach (var e in st.enemies) Dot(e.x, e.z, e.type == MonsterType.Stomper ? 8 : 4, EnemyColor);
+            foreach (var e in st.enemies)
+                if (s.IsSpotted(e)) Dot(e.x, e.z, e.type == MonsterType.Stomper ? 8 : 4, EnemyColor);
 
             texture.SetPixels32(pixels);
             texture.Apply(false);

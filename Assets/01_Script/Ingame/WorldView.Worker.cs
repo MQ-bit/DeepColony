@@ -12,12 +12,21 @@ namespace DeepColony.Game
         {
             public Transform t, auger;
             public Animator animator;
+            /// <summary>길을 따라 걷는 위치와, 다른 유닛을 비키느라 거기서 벗어난 거리.</summary>
+            public Vector3 pos, drift;
             public readonly Queue<Vector2Int> route = new Queue<Vector2Int>();
             public Vector2Int cell, site, end;
             public (int w, int h) siteSize = (1, 1);
             public object job;
             public float nextCheck;
-            public bool walking, servicing, planned, off;
+            public bool walking, servicing, planned, off, carrying;
+            /// <summary>지금 돌을 파거나 내려놓은 시간.</summary>
+            public float dig;
+            public GameObject cargo;
+            /// <summary>메카가 되려고 들어가는 정비소. inside면 벽을 지나 안으로, leaving이면 취소돼 밖으로 걷는 중이다.</summary>
+            public Building bay;
+            public bool inside, leaving;
+            public float wait, pace = 1f;
         }
 
         const int MaxBots = 16;
@@ -31,7 +40,11 @@ namespace DeepColony.Game
 
         public IEnumerable<Vector3> WorkerPositions
         {
-            get { foreach (var bot in bots) if (bot.t.gameObject.activeSelf) yield return bot.t.position; }
+            get
+            {
+                foreach (var bot in bots) if (bot.t.gameObject.activeSelf) yield return bot.t.position;
+                foreach (var bot in transit) yield return bot.t.position;
+            }
         }
 
         static string[] BuildRockJobs()
@@ -70,10 +83,11 @@ namespace DeepColony.Game
             bot.animator = bot.t.GetComponent<Animator>();
             foreach (var part in bot.t.GetComponentsInChildren<Transform>())
                 if (part.name == "Auger") bot.auger = part;
+                else if (part.name == "CargoPack") bot.cargo = Load(part, new Vector3(0f, 0.27f, 0f), 0.85f);
             if (!Application.isPlaying)
                 foreach (var clip in bot.animator.runtimeAnimatorController.animationClips)
                     if (clip.name.EndsWith("_Idle")) clip.SampleAnimation(bot.t.gameObject, 0f);
-            bot.t.position = Cell(workerHome.x, workerHome.y);
+            bot.t.position = bot.pos = Cell(workerHome.x, workerHome.y);
             bot.t.rotation = Quaternion.Euler(0f, 164f, 0f);
             bots.Add(bot);
             return bot;
@@ -101,14 +115,14 @@ namespace DeepColony.Game
 
         void AssignJobs()
         {
-            int want = Mathf.Min(s.State.crew, MaxBots);
+            int want = Mathf.Min(s.State.crew, MaxBots) - Leaving;
             while (bots.Count < want) AddBot();
             var jobs = Jobs();
             var taken = new HashSet<object>();
             foreach (var bot in bots)
                 if (bot.job != null && jobs.Exists(j => Equals(j.key, bot.job))) taken.Add(bot.job);
                 else bot.job = null;
-            // 메카에 탄 로봇은 사라진다. 일이 없는 로봇부터 뺀다
+            // 정비소로 보낸 로봇은 이미 빠졌다. 그래도 남으면 일이 없는 로봇부터 뺀다
             for (int i = bots.Count - 1; i >= 0 && bots.Count > want; i--)
                 if (bots[i].job == null) RemoveBot(i);
             while (bots.Count > want) RemoveBot(bots.Count - 1);
@@ -132,6 +146,11 @@ namespace DeepColony.Game
                 var (site, size) = (workerHome, (1, 1));
                 foreach (var j in jobs)
                     if (bot.job != null && Equals(j.key, bot.job)) (site, size) = (j.site, j.size);
+                if (bot.carrying)
+                {
+                    if (Digs(bot)) (site, size) = HqSite();
+                    else DropCargo(bot);
+                }
                 if (site == bot.site && bot.planned) continue;
                 bot.site = site;
                 bot.siteSize = size;
@@ -150,6 +169,8 @@ namespace DeepColony.Game
         bool BesideSite(Bot bot, Vector2Int p)
         {
             var (w, h) = bot.siteSize;
+            // 정비소 정면 가운데에는 조립물이 놓인다
+            if (bot.bay != null && p.x == bot.site.x + w / 2) return false;
             int dx = p.x - Mathf.Clamp(p.x, bot.site.x, bot.site.x + w - 1);
             int dy = p.y - Mathf.Clamp(p.y, bot.site.y, bot.site.y + h - 1);
             return Mathf.Abs(dx) + Mathf.Abs(dy) == 1;
@@ -203,11 +224,13 @@ namespace DeepColony.Game
         void UpdateWorker()
         {
             if (!botPrefab || !Application.isPlaying || s.Over) return;
+            SyncTransit();
             AssignJobs();
             int off = s.State.crewOff;
             foreach (var bot in bots) SetOff(bot, bot.job == null && off-- > 0);
             float dt = Time.deltaTime;
             foreach (var bot in bots) StepBot(bot, dt);
+            StepTransit(dt);
         }
 
         // 로봇은 부품마다 재질 색이 달라서 흰색을 덮지 않고 덮어쓴 색을 지워 되돌린다
@@ -218,6 +241,43 @@ namespace DeepColony.Game
             foreach (var r in bot.t.GetComponentsInChildren<Renderer>())
                 if (off) SetColor(r, OffColor);
                 else r.SetPropertyBlock(null);
+        }
+
+        const float BotGirth = 0.62f, BotDriftMax = 2f;
+
+        // 로봇이 메카와 몬스터에게 길을 내주고, 지나가면 제자리로 돌아온다
+        Vector3 StepAside(Bot bot, float dt)
+        {
+            var push = Vector3.zero;
+            void Avoid(Vector3 other, float girth)
+            {
+                var away = bot.pos + bot.drift - other;
+                away.y = 0f;
+                float overlap = BotGirth + girth - away.magnitude;
+                if (overlap <= 0f) return;
+                // 곧장 뒤로만 밀리면 걷는 메카 앞에서 계속 떠밀려 가므로 옆으로 흘린다
+                push += (away + new Vector3(away.z, 0f, -away.x)).normalized * overlap;
+            }
+            foreach (var m in s.State.mechs) Avoid(V(m.x, m.z), s.Config.mechs[(int)m.type].radius);
+            foreach (var e in s.State.enemies)
+                if (!Flies(e)) Avoid(MonsterFoot(e), MonsterGirth[(int)e.type]);
+            foreach (var o in bots)
+                if (o != bot) Avoid(o.pos + o.drift, BotGirth);
+            foreach (var o in transit)
+                if (o != bot && !o.inside && !o.leaving) Avoid(o.pos + o.drift, BotGirth);
+            dt = Mathf.Min(dt, 0.05f);
+            var back = bot.drift * (1f - 1.5f * dt);
+            var next = Vector3.ClampMagnitude(back + push * (20f * dt), BotDriftMax);
+            PointToCell(bot.pos + next, out int x, out int y);
+            return Standable(new Vector2Int(x, y)) ? next : back;
+        }
+
+        void SetWalking(Bot bot, bool walking)
+        {
+            if (walking == bot.walking) return;
+            bot.walking = walking;
+            bot.animator.speed = walking ? s.Config.workerSpeed * bot.pace * 0.54f : 1f;
+            bot.animator.CrossFadeInFixedTime(walking ? WalkState : IdleState, 0.13f);
         }
 
         void StepBot(Bot bot, float dt)
@@ -235,30 +295,33 @@ namespace DeepColony.Game
                 bot.nextCheck = s.State.time + 0.5f;
             }
             bool moving = bot.route.Count > 0;
-            if (moving != bot.walking)
-            {
-                bot.walking = moving;
-                bot.animator.speed = moving ? 1.4f : 1f;
-                bot.animator.CrossFadeInFixedTime(moving ? WalkState : IdleState, 0.13f);
-            }
+            var before = bot.drift;
+            bot.drift = StepAside(bot, dt);
+            var shift = bot.drift - before;
+            bool walking = moving || shift.magnitude > 0.4f * dt;
+            SetWalking(bot, walking);
             var facing = Quaternion.Euler(0, 164, 0);
+            var jolt = Vector3.zero;
             if (moving)
             {
                 var step = bot.route.Peek();
                 var target = Cell(step.x, step.y);
-                var delta = target - bot.t.position;
+                var delta = target - bot.pos;
                 if (delta.sqrMagnitude > 0.0001f) facing = Quaternion.LookRotation(delta);
-                bot.t.position = Vector3.MoveTowards(bot.t.position, target, s.Config.workerSpeed * dt);
-                if (bot.t.position == target) bot.cell = bot.route.Dequeue();
+                bot.pos = Vector3.MoveTowards(bot.pos, target, s.Config.workerSpeed * bot.pace * dt);
+                if (bot.pos == target) bot.cell = bot.route.Dequeue();
             }
             else if (bot.servicing)
             {
                 var (w, h) = bot.siteSize;
-                var look = AreaCenter(bot.site.x, bot.site.y, w, h) - bot.t.position;
+                var look = AreaCenter(bot.site.x, bot.site.y, w, h) - bot.pos - bot.drift;
                 look.y = 0f;
                 if (look.sqrMagnitude > 0.0001f) facing = Quaternion.LookRotation(look);
-                if (bot.auger) bot.auger.Rotate(Vector3.up, dt * 820f, Space.Self);
+                if (bot.auger && !bot.carrying) bot.auger.Rotate(Vector3.up, dt * 820f, Space.Self);
+                if (Digs(bot)) jolt = Dig(bot, look, dt);
             }
+            else if (walking) facing = Quaternion.LookRotation(shift);
+            bot.t.position = bot.pos + bot.drift + jolt;
             bot.t.rotation = Quaternion.RotateTowards(bot.t.rotation, facing, 540f * dt);
         }
     }
