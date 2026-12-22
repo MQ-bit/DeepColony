@@ -704,14 +704,14 @@ namespace DeepColony.Game
             if (s.State.hqLost && hqView != null) BurstHq();
             SyncSet(buildingObjs, st.buildings, CreateBuilding, (b, go) =>
             {
-                float k = b.Built ? 1f : Mathf.Lerp(1f, 0.3f, b.build / s.Config.Of(b.type).buildTime);
-                go.transform.localScale = Vector3.one * k;
+                var size = GameSession.SizeOf(b.type);
+                go.transform.localScale = Raise(b, go, size.w, size.h, b.Built ? 0f : b.build / s.Config.Of(b.type).buildTime, b.builder && b.walk <= 0f, b.level > 1);
                 bool running = b.Active;
-                var look = Worn(running ? Color.white : OffColor, b.harm, s.MaxHpOf(b));
+                var look = Worn(running || !b.Built ? Color.white : OffColor, b.harm, s.MaxHpOf(b));
                 if (gunHeads.TryGetValue(b, out var head))
                 {
                     Tint(go, look);
-                    Tint(head.gameObject, running ? (b.level > 1 ? GunUpColor : GunColor) : OffColor);
+                    Tint(head.gameObject, running || !b.Built ? (b.level > 1 ? GunUpColor : GunColor) : OffColor);
                 }
                 else
                     Tint(go, look);
@@ -724,13 +724,14 @@ namespace DeepColony.Game
 
             SyncSet(minerObjs, st.miners, CreateMiner, (m, go) =>
             {
-                float k = m.Built ? 1f : Mathf.Lerp(1f, 0.3f, m.build / s.Config.Of(m).buildTime);
+                var k = Raise(m, go, GameSession.MinerSize, GameSession.MinerSize, m.Built ? 0f : m.build / s.Config.Of(m).buildTime, m.builder && m.walk <= 0f, m.level > 1);
                 float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
-                go.transform.localScale = new Vector3(k, k + bob, k);
+                go.transform.localScale = k + Vector3.up * bob;
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.MaxHpOf(m)));
+                Tint(go, Worn(m.Active || !m.Built ? tint : OffColor, m.harm, s.MaxHpOf(m)));
                 DrillOre(m, go);
             });
+            ClearSites();
             SyncSet(spoilObjs, st.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.DugOf(m)));
 
             RetireDeadMonsters();

@@ -43,6 +43,7 @@ cd DeepColony
 | `Assets/07_Data/Building/*.asset` (`Ingame/HqSpec.cs`, `MinerSpec.cs`, `BuildingSpec.cs`) | 본부, 채굴기 두 종, 건물 9종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `GameSession.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
 | `Ingame/WorldView*.cs` | 상태를 읽어 화면에 그리기만 한다. 파일별 담당은 Fx(사격 효과), Economy(돌·낮밤 조명), Mining(채광·운반 연출), Mechs(메카 표시), Assembly(로봇이 메카 공장에 들어가 메카로 나오는 연출), Monsters(몬스터 표시), Worker(작업 로봇), PowerLines(전력관과 전류), Cliffs(지형) |
 | `Ingame/GameBootstrap.cs` | 입력, 카메라, `Session.Tick` 호출, `View.Sync` 호출 |
+| `Ingame/WorldView.Construction.cs` | 건설 연출. 비계 안에서 시설이 땅 위로 솟고, 강화는 제자리에 비계만 두른다 |
 | `Ingame/WorldView.BuildingFx.cs` | 시설 작동 연출과 체력에 따라 번지는 연기·불. 켜진 시설만 움직이고, 연기와 불빛은 파티클 두 개에 모아 그린다. 재질은 `Resources/BuildingFx.mat` |
 | `UI/GameHud.cs` | IMGUI로 만든 임시 HUD |
 | `UI/MiniMap.cs` | 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
