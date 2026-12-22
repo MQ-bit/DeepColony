@@ -25,6 +25,74 @@ namespace DeepColony.Core
         public float radius;
     }
 
+    /// <summary>건물 한 종류의 수치. 그 건물에 없는 능력은 0이다.</summary>
+    [Serializable]
+    public class BuildingStats
+    {
+        public float ore;
+        /// <summary>쓰는 전력.</summary>
+        public int power;
+        public float hp;
+
+        public float upgradeOre;
+        public int upgradeCrystal;
+        /// <summary>강화하면 더 쓰는 전력.</summary>
+        public int upgradePower;
+
+        /// <summary>전력을 나눠 주는 반경. 건물이 원 안에 완전히 들어가야 켜진다.</summary>
+        public float powerRange;
+        /// <summary>능력이 닿는 거리. 기관포 사거리, 레이더 탐지, 메카 공장 수리, 보급 창고 가속에 쓴다.</summary>
+        public float range;
+
+        public float dps;
+        public float upgradeDps;
+        public int solarDay;
+        public int solarNight;
+        public float batteryCapacity;
+        public int batteryOutput;
+        /// <summary>하나마다 남은 진동에서 이 비율을 줄인다. 아무리 많이 지어도 0이 되지 않는다.</summary>
+        public float noiseCut;
+        /// <summary>경보에 더하는 시간(초). 여러 개여도 한 번만 더한다. 쌓이면 경보 단계만 끝없이 늘릴 수 있다.</summary>
+        public float alarmBonus;
+        /// <summary>가까운 메카를 1초에 고치는 체력.</summary>
+        public float repairHps;
+        /// <summary>가까운 채굴기가 캐는 속도에 곱한다. 매장량은 그대로다.</summary>
+        public float digSpeed;
+        /// <summary>늘려 주는 인구(작업 로봇과 메카에 탄 로봇) 상한.</summary>
+        public int crewCap;
+    }
+
+    /// <summary>채굴기 한 종류의 수치.</summary>
+    [Serializable]
+    public class MinerStats
+    {
+        public float ore;
+        public int power;
+        public float hp;
+        /// <summary>결정을 하나씩 얻는 간격(초). 일반 채굴기는 깊이 판 뒤부터 얻는다.</summary>
+        public float crystalInterval;
+
+        // 깊이 파기. 결정 채굴기는 할 수 없다
+        public float upgradeOre;
+        public int upgradePower;
+        public float upgradeOutputMul;
+        public float upgradeNoiseMul;
+        /// <summary>깊이 파면 같은 땅에서 이만큼 더 얻는다.</summary>
+        public float upgradeYieldMul;
+    }
+
+    /// <summary>본부의 수치.</summary>
+    [Serializable]
+    public class HqStats
+    {
+        public float hp;
+        /// <summary>제 몫을 쓰고 남아 둘레에 나눠 주는 전력.</summary>
+        public int power;
+        public float powerRange;
+        public float dps;
+        public float range;
+    }
+
     // 기획서 첫 플레이테스트 수치. 나중에 Supabase 기획 버전 JSON으로 교체한다.
     [Serializable]
     public class GameConfig
@@ -32,8 +100,6 @@ namespace DeepColony.Core
         public float tick = 0.1f;
         /// <summary>지상 지형 시드. 0이면 전부 평지.</summary>
         public uint mapSeed;
-
-        public int hqMaxHp = 100;
 
         /// <summary>본부 연구 한 단계가 기본값에 더하는 비율.</summary>
         public float researchStep = 0.2f;
@@ -44,8 +110,6 @@ namespace DeepColony.Core
         public int researchCrystalStep = 5;
 
         public float startOre = 60f;
-        // 본부가 제 몫을 쓰고 남아 둘레에 나눠 주는 전력
-        public int startPower = 6;
 
         // 채굴기에 묶이지 않은 작업 로봇이 본부에서 가까운 지표 암석부터 캔다
         public int rocksPerRegion = 10;
@@ -60,16 +124,6 @@ namespace DeepColony.Core
         public int veinsPerRegion = 3;
         /// <summary>이 등급 이상인 칸에만 결정맥이 생긴다.</summary>
         public int crystalMinTier = 2;
-        public float minerCost = 30f;
-        public int minerPower = 2;
-        public float minerUpgradeCost = 60f;
-        public int minerUpgradePower = 1;
-        public float minerUpgradeOutputMul = 2f;
-        public float minerUpgradeNoiseMul = 2f;
-        /// <summary>강화하면 깊이 파서 같은 땅에서 이만큼 더 얻는다.</summary>
-        public float minerUpgradeYieldMul = 1.5f;
-        /// <summary>강화한 채굴기가 깊은 층에서 결정을 하나씩 찾는 간격(초).</summary>
-        public float deepCrystalInterval = 30f;
         /// <summary>강화하지 않은 채굴기가 한 자리를 다 캐는 시간(초). 매장량은 이 시간 × 그 자리의 생산 속도다.</summary>
         public float groundTime = 120f;
         public float veinGroundTime = 300f;
@@ -82,50 +136,28 @@ namespace DeepColony.Core
         public float ridgeNoiseScale = 0.75f;
         public float salvageFraction = 0.25f;
 
-        public float crystalMinerCost = 100f;
-        public int crystalMinerPower = 3;
-        public float crystalInterval = 5f;
-
-        public float solarCost = 50f;
-        public int solarDay = 4;
-        public int solarNight = 1;
-        public float solarUpgradeCost = 90f;
-
-        public float batteryCost = 60f;
-        public float batteryCapacity = 160f;
-        public int batteryOutput = 3;
-
-        // 전력이 닿는 반경. 건물이 원 안에 완전히 들어가야 켜진다
-        public float hqPowerRange = 24f;
-        public float sourcePowerRange = 14f;
-        public float relayPowerRange = 16f;
-        public float relayCost = 20f;
-
-        public float coolerCost = 60f;
-        public int coolerPower = 1;
-        /// <summary>하나마다 남은 진동에서 이 비율을 줄인다. 아무리 많이 지어도 0이 되지 않는다.</summary>
-        public float coolerNoiseCut = 0.15f;
-
-        public float radarCost = 70f;
-        public int radarPower = 1;
-        /// <summary>레이더가 여러 개여도 한 번만 더한다. 쌓이면 경보 단계만 끝없이 늘릴 수 있다.</summary>
-        public float radarAlarmBonus = 5f;
-        /// <summary>켜진 레이더가 적을 찾아내는 거리. 그 밖의 아군은 sightRange까지만 본다.</summary>
-        public float radarRange = 60f;
+        // 본부와 건물. 게임에서는 GameBootstrap이 07_Data/Building 에셋 값으로 바꾸고, 이 값은 테스트가 쓴다
+        public HqStats hq = new HqStats { hp = 100f, power = 6, powerRange = 24f, dps = 3f, range = 8.5f };
+        public MinerStats miner = new MinerStats { ore = 30f, power = 2, hp = 60f, crystalInterval = 30f, upgradeOre = 60f, upgradePower = 1, upgradeOutputMul = 2f, upgradeNoiseMul = 2f, upgradeYieldMul = 1.5f };
+        public MinerStats crystalMiner = new MinerStats { ore = 100f, power = 3, hp = 60f, crystalInterval = 5f };
+        // 인덱스 = BuildingType (Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay)
+        public BuildingStats[] buildings =
+        {
+            new BuildingStats { ore = 45f, power = 2, hp = 60f, range = 12f, dps = 6f, upgradeOre = 75f, upgradeCrystal = 2, upgradePower = 1, upgradeDps = 11f },
+            new BuildingStats { ore = 50f, hp = 40f, powerRange = 14f, solarDay = 4, solarNight = 1, upgradeOre = 90f },
+            new BuildingStats { ore = 60f, power = 1, hp = 50f, noiseCut = 0.15f },
+            new BuildingStats { ore = 70f, power = 1, hp = 40f, range = 60f, alarmBonus = 5f },
+            new BuildingStats { ore = 90f, power = 2, hp = 90f, range = 6f, repairHps = 4f },
+            new BuildingStats { ore = 100f, power = 1, hp = 80f, range = 14f, digSpeed = 1.3f },
+            new BuildingStats { ore = 120f, power = 1, hp = 90f, crewCap = 4 },
+            new BuildingStats { ore = 60f, hp = 50f, powerRange = 14f, batteryCapacity = 160f, batteryOutput = 3 },
+            new BuildingStats { ore = 20f, hp = 30f, powerRange = 16f },
+        };
+        public BuildingStats Of(BuildingType t) => buildings[(int)t];
+        public MinerStats Of(Miner m) => m.crystal ? crystalMiner : miner;
+        /// <summary>켜진 레이더 말고 아군이 적을 알아보는 거리.</summary>
         public float sightRange = 18f;
 
-        public float repairBayCost = 90f;
-        public int repairBayPower = 2;
-
-        public float depotCost = 100f;
-        public int depotPower = 1;
-        public float depotRange = 14f;
-        /// <summary>가까운 채굴기가 캐는 속도에 곱한다. 매장량은 그대로다.</summary>
-        public float depotSpeed = 1.3f;
-
-        public float landingPadCost = 120f;
-        public int landingPadPower = 1;
-        public int landingPadCrew = 4;
         public int startCrew = 3;
         // 작업 로봇은 본부에서 뽑는다. 상한에는 메카에 탄 로봇도 들어간다
         public int baseCrewCap = 6;
@@ -136,14 +168,6 @@ namespace DeepColony.Core
         public int freeCrew = 3;
         public int crewPower = 1;
 
-        public float gunCost = 45f;
-        public int gunPower = 2;
-        public float gunDps = 6f;
-        public float gunUpgradeCost = 75f;
-        public int gunUpgradeCrystals = 2;
-        public int gunUpgradePower = 1;
-        public float gunUpgradeDps = 11f;
-
         // 메카. 인덱스 = MechType (Kestrel, Bastion, Cinder). 게임에서는 GameBootstrap이 MechSpec 에셋 값으로 바꾸고, 이 값은 테스트가 쓴다
         public MechStats[] mechs =
         {
@@ -152,12 +176,7 @@ namespace DeepColony.Core
             new MechStats { ore = 130f, crystal = 3, crew = 2, power = 2, buildTime = 12f, hp = 80f, dps = 14f, range = 7f, splash = 3.5f, speed = 4.5f, radius = 1f },
         };
         public int mechQueueMax = 3;
-        public float mechRepairHps = 4f;
-        public float mechRepairRange = 6f;
 
-        public float hqCannonDps = 3f;
-        public float hqCannonRange = 8.5f;
-        public float gunRange = 12f;
         public float hqRadius = 5f;
 
         // 행성 지도: 큰 칸 regionsPerSide², 칸 하나는 cellsPerRegion² 격자
@@ -203,9 +222,6 @@ namespace DeepColony.Core
         // Web 빌드에서 60fps를 지키는 동시 마릿수. 넘으면 대기열에 남았다가 자리가 나면 나온다
         public int maxMonsters = 300;
 
-        // 인덱스 = BuildingType
-        public float[] buildingHp = { 60f, 40f, 50f, 40f, 90f, 80f, 90f, 50f, 30f };
-        public float minerHp = 60f;
         public float structureRepairHps = 2f;
 
         public float spawnMargin = 5f;

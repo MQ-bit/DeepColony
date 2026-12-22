@@ -7,7 +7,7 @@ public class GameSessionTests
 
     [SetUp]
     // 전력이 어디에나 닿게 둔다. 전력 영역은 PowerArea_ 테스트가 기본값으로 따로 본다
-    public void SetUp() => s = new GameSession(new GameConfig { hqPowerRange = 1000f });
+    public void SetUp() => s = new GameSession(new GameConfig { hq = { powerRange = 1000f } });
 
     void Run(float seconds)
     {
@@ -389,7 +389,7 @@ public class GameSessionTests
         FinishSites();
         var m = s.MinerAt(gx, gy);
         float before = s.ReserveOf(m), noise = s.NoiseOf(m);
-        s.Config.startPower = 99;
+        s.Config.hq.power = 99;
         Assert.IsNull(s.UpgradeMiner(m));
         FinishSites();
         Assert.AreEqual(before * 1.5f, s.ReserveOf(m), 10f);
@@ -727,7 +727,7 @@ public class GameSessionTests
     public void PowerArea_SolarExtends_EvenWhileUpgrading()
     {
         // 레이더는 본부 원 밖이고 태양광 원 안이다
-        s = new GameSession(new GameConfig { hqPowerRange = 15f });
+        s = new GameSession(new GameConfig { hq = { powerRange = 15f } });
         s.State.ore = 5000f;
         BuildAndFinish(1, 2, BuildingType.Radar);
         var radar = s.BuildingAt(Gx(1), Gy(2));
@@ -751,7 +751,7 @@ public class GameSessionTests
         m.hp = 100f;
         s.State.hp = 50f;
         Run(5f);
-        Assert.AreEqual(100f + 5f * s.Config.mechRepairHps, m.hp, 0.5f);
+        Assert.AreEqual(100f + 5f * s.Config.Of(BuildingType.RepairBay).repairHps, m.hp, 0.5f);
         Assert.AreEqual(50f, s.State.hp, "본부는 수리 버튼으로만 고친다");
     }
 
@@ -759,7 +759,7 @@ public class GameSessionTests
     public void Depot_SpeedsUpNearbyMiners_WithoutMoreOre()
     {
         s.State.ore = 2000f;
-        s.Config.startPower = 20;
+        s.Config.hq.power = 20;
         Assert.IsNull(Mine(1, 1));
         Assert.IsNull(Mine(3, 1));
         FinishSites();
@@ -831,11 +831,11 @@ public class GameSessionTests
         Assert.Contains("10초 뒤 밤이 됩니다", s.Notices);
         Run(s.Config.nightWarn);
         Assert.IsTrue(s.IsNight);
-        Assert.AreEqual(6 + s.Config.solarNight, s.PowerSupply);
+        Assert.AreEqual(6 + s.Config.Of(BuildingType.Solar).solarNight, s.PowerSupply);
         Assert.Contains("밤이 되었습니다 — 태양광 출력 감소", s.Notices);
         Run(s.Config.nightLength);
         Assert.IsFalse(s.IsNight);
-        Assert.AreEqual(6 + s.Config.solarDay, s.PowerSupply);
+        Assert.AreEqual(6 + s.Config.Of(BuildingType.Solar).solarDay, s.PowerSupply);
     }
 
     [Test]
@@ -856,7 +856,7 @@ public class GameSessionTests
         Assert.IsTrue(s.IsNight);
         // 밤: 발전 7에 저장소가 최대 3을 메워 포탑 4기가 모두 돈다
         Assert.AreEqual(8, s.PowerUsed);
-        Assert.Less(s.State.stored, s.Config.batteryCapacity);
+        Assert.Less(s.State.stored, s.Config.Of(BuildingType.Battery).batteryCapacity);
         s.State.stored = 0.05f;
         Run(3f);
         Assert.AreEqual(6, s.PowerUsed, "저장 전력이 바닥나면 마지막 포탑이 멈추고, 조금 다시 차도 바로 켜지지 않는다");
@@ -1008,9 +1008,9 @@ public class GameSessionTests
         Assert.AreEqual(6, s.PowerUsed);
         var off = s.State.miners.Find(m => !m.enabled);
         Assert.AreEqual("전력 2 부족", s.SetMinerEnabled(off, true));
-        s.Config.startPower = 4;
+        s.Config.hq.power = 4;
         Run(0.1f);
-        s.Config.startPower = 8;
+        s.Config.hq.power = 8;
         Run(0.1f);
         Assert.AreEqual(2, s.CrewUsed);
         Assert.AreEqual(8, s.PowerUsed);
@@ -1023,14 +1023,14 @@ public class GameSessionTests
         Mine(1, 3); Mine(1, 2);
         FinishSites();
         s.Config.freeCrew = 2;
-        s.Config.startPower = 4;
+        s.Config.hq.power = 4;
         Run(0.1f);
         Assert.AreEqual(2, s.CrewUsed);
         Assert.AreEqual(1, s.State.crewOff);
-        s.Config.startPower = 5;
+        s.Config.hq.power = 5;
         Run(0.1f);
         float fromRock = s.WalkTime(Gx(0), Gy(0));
-        s.Config.startPower = 4;
+        s.Config.hq.power = 4;
         Run(0.1f);
         Assert.AreNotEqual(fromRock, s.WalkTime(Gx(0), Gy(0)), "멈춘 로봇은 돌이 아니라 본부에서 출발한다");
         BuildAndFinish(0, 0, BuildingType.Solar);
@@ -1045,7 +1045,7 @@ public class GameSessionTests
     {
         s.State.ore = 5000f;
         // 낮 공급 10, 밤 7, 사용 9: 밤에는 초당 2씩 꺼내 쓰다가 20초 만에 바닥난다
-        s.Config.batteryCapacity = 40f;
+        s.Config.Of(BuildingType.Battery).batteryCapacity = 40f;
         BuildAndFinish(0, 0, BuildingType.Battery);
         BuildAndFinish(0, 2, BuildingType.Solar);
         BuildAndFinish(2, 0, BuildingType.Gun);
@@ -1068,7 +1068,7 @@ public class GameSessionTests
     {
         var bay = Bay();
         s.State.crew = 6;
-        s.Config.startPower = -2;
+        s.Config.hq.power = -2;
         Run(0.1f);
         Assert.AreEqual(3, s.State.crewOff);
         Assert.IsNull(s.QueueMech(bay, MechType.Bastion));
@@ -1261,7 +1261,7 @@ public class GameSessionTests
         s.State.phase = Phase.Maintenance;
         Run(2f);
         Assert.AreEqual(10f - 2f * s.Config.structureRepairHps, gun.harm, 0.01f);
-        s.State.miners[0].harm = s.Config.minerHp;
+        s.State.miners[0].harm = s.Config.miner.hp;
         Run(0.1f);
         Assert.IsEmpty(s.State.miners);
         Assert.AreEqual(3, s.State.crew, "작업 로봇은 살아남는다");
@@ -1615,7 +1615,7 @@ public class GameSessionTests
     {
         for (uint seed = 1; seed <= 20; seed++)
         {
-            s = new GameSession(new GameConfig { mapSeed = seed, clockGrace = 9999f, startPower = 99 });
+            s = new GameSession(new GameConfig { mapSeed = seed, clockGrace = 9999f, hq = { power = 99 } });
             for (int i = 0; i < 8; i++) Spawn((MechType)(i % 3), -6f + i * 1.5f, -8f);
             for (int order = 0; order < 3; order++)
             {
@@ -1633,7 +1633,7 @@ public class GameSessionTests
     public void Builders_TakeSitesInOrderPlaced_IncludingUpgrades()
     {
         s.State.ore = 5000f;
-        s.State.crystals = s.Config.gunUpgradeCrystals;
+        s.State.crystals = s.Config.Of(BuildingType.Gun).upgradeCrystal;
         BuildAndFinish(0, 0, BuildingType.Gun);
         var gun = s.BuildingAt(Gx(0), Gy(0));
         s.State.crew = 0;
@@ -1747,7 +1747,7 @@ public class GameSessionTests
     {
         for (uint seed = 1; seed <= 50; seed++)
         {
-            var game = new GameSession(new GameConfig { mapSeed = seed, hqCannonDps = 0 });
+            var game = new GameSession(new GameConfig { mapSeed = seed, hq = { dps = 0 } });
             game.State.phase = Phase.Combat;
             float initial = game.State.hp;
             for (int d = 0; d < 4; d++)

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f9100a227aa50840977e310ad404fd3, type: 3}
+  m_Name: CrystalMiner
+  m_EditorClassIdentifier: DeepColony.Game::DeepColony.Game.MinerSpec
+  stats:
+    ore: 100
+    power: 3
+    hp: 60
+    crystalInterval: 5
+    upgradeOre: 0
+    upgradePower: 0
+    upgradeOutputMul: 0
+    upgradeNoiseMul: 0
+    upgradeYieldMul: 0

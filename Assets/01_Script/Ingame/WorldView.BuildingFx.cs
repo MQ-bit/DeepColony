@@ -36,7 +36,7 @@ namespace DeepColony.Game
                 if (b.harm > 0f) Burn(BodyBounds(kv.Value), 1f - b.harm / s.MaxHpOf(b), seed);
             }
             foreach (var kv in minerObjs)
-                if (kv.Key.harm > 0f) Burn(BodyBounds(kv.Value), 1f - kv.Key.harm / s.MinerMaxHp, kv.Key.id * 0.37f);
+                if (kv.Key.harm > 0f) Burn(BodyBounds(kv.Value), 1f - kv.Key.harm / s.MaxHpOf(kv.Key), kv.Key.id * 0.37f);
             float side = GameSession.HqSize * s.Config.cellSize;
             Burn(new Bounds(new Vector3(Hq.x, hqTop.y * 0.4f, Hq.z), new Vector3(side, hqTop.y * 0.8f, side)), s.State.hp / s.HqMaxHp, 0f);
         }

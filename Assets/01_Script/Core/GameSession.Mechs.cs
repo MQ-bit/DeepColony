@@ -95,8 +95,8 @@ namespace DeepColony.Core
                 {
                     if (b.type != BuildingType.RepairBay || !b.Active) continue;
                     var c = BuildingCenter(b);
-                    if (Dist(m.x, m.z, c.x, c.z) > Config.mechRepairRange) continue;
-                    m.hp = Math.Min(m.maxHp, m.hp + Config.mechRepairHps * dt);
+                    if (Dist(m.x, m.z, c.x, c.z) > Config.Of(BuildingType.RepairBay).range) continue;
+                    m.hp = Math.Min(m.maxHp, m.hp + Config.Of(BuildingType.RepairBay).repairHps * dt);
                     break;
                 }
             }

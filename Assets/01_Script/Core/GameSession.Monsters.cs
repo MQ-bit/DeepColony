@@ -154,7 +154,7 @@ namespace DeepColony.Core
             {
                 if (!b.Built) continue;
                 var c = BuildingCenter(b);
-                if (Dist(e.x, e.z, c.x, c.z) <= (b.type == BuildingType.Radar && b.Active ? Config.radarRange : Config.sightRange)) return true;
+                if (Dist(e.x, e.z, c.x, c.z) <= (b.type == BuildingType.Radar && b.Active ? Config.Of(BuildingType.Radar).range : Config.sightRange)) return true;
             }
             foreach (var m in State.miners)
             {
@@ -185,7 +185,7 @@ namespace DeepColony.Core
             for (int i = State.miners.Count - 1; i >= 0; i--)
             {
                 var m = State.miners[i];
-                if (m.harm < MinerMaxHp)
+                if (m.harm < MaxHpOf(m))
                 {
                     m.harm = Math.Max(0f, m.harm - heal);
                     continue;

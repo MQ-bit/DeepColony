@@ -230,6 +230,19 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 33869c0a4720421439520c409cc0f56c, type: 2}
   - {fileID: 11400000, guid: eb39b9d165f8ef1488655ccdd3bb0fb8, type: 2}
   - {fileID: 11400000, guid: b29d996f60a119d42a357bb53d528303, type: 2}
+  hqSpec: {fileID: 11400000, guid: f602fee2b9d43274b9e06bc9ced4b0a1, type: 2}
+  minerSpec: {fileID: 11400000, guid: a1f9b5a1890d04044a4a7521e99e715c, type: 2}
+  crystalMinerSpec: {fileID: 11400000, guid: 4937fd487f14fa74a80f1a0d900a5296, type: 2}
+  buildingSpecs:
+  - {fileID: 11400000, guid: c23e95e69f518024497e7d8bbffebdc6, type: 2}
+  - {fileID: 11400000, guid: 7b3c5ae72fe92e4458ecd2140342fa3a, type: 2}
+  - {fileID: 11400000, guid: 878bbca2635df7d4dbfe4f92e8037282, type: 2}
+  - {fileID: 11400000, guid: 7fd34cd13b330cb47888991838acd7ba, type: 2}
+  - {fileID: 11400000, guid: 81d8992402bd99d439ace11dc80b4e1a, type: 2}
+  - {fileID: 11400000, guid: c0d7126a9b9b736479a8232ec9ceb6f8, type: 2}
+  - {fileID: 11400000, guid: da0f0f525b4b1664f8ba66e04259beee, type: 2}
+  - {fileID: 11400000, guid: 857e5dc490bca15428a1a944b034b24a, type: 2}
+  - {fileID: 11400000, guid: 63280bd71753f8346af01b989f4aafc0, type: 2}
   camPitch: 58
   camFov: 38
   surfaceDistance: 43

@@ -25,6 +25,11 @@ namespace DeepColony.Game
         [SerializeField] ArtSet art = new ArtSet();
         [Tooltip("메카 스펙. 여기 없는 종류는 GameConfig 기본값을 쓴다")]
         [SerializeField] MechSpec[] mechSpecs = new MechSpec[0];
+        [Tooltip("건물 스펙. 비워 두면 GameConfig 기본값을 쓴다")]
+        [SerializeField] HqSpec hqSpec;
+        [SerializeField] MinerSpec minerSpec;
+        [SerializeField] MinerSpec crystalMinerSpec;
+        [SerializeField] BuildingSpec[] buildingSpecs = new BuildingSpec[0];
 
         [Header("Camera")]
         [SerializeField] float camPitch = 58f;
@@ -79,6 +84,10 @@ namespace DeepColony.Game
             View?.Destroy();
             var config = new GameConfig { mapSeed = mapSeed };
             foreach (var spec in mechSpecs) config.mechs[(int)spec.type] = spec.stats;
+            if (hqSpec) config.hq = hqSpec.stats;
+            if (minerSpec) config.miner = minerSpec.stats;
+            if (crystalMinerSpec) config.crystalMiner = crystalMinerSpec.stats;
+            foreach (var spec in buildingSpecs) config.buildings[(int)spec.type] = spec.stats;
             Session = new GameSession(config);
             View = new WorldView(Session, transform, art);
             Sel = default;

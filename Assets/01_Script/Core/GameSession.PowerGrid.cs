@@ -5,12 +5,7 @@ namespace DeepColony.Core
     // 전력 영역. 본부에서 시작하고, 원 안에 완전히 들어간 태양광·저장소·중계기가 다시 원을 펼친다
     public partial class GameSession
     {
-        public float PowerRangeOf(BuildingType t) => t switch
-        {
-            BuildingType.Solar or BuildingType.Battery => Config.sourcePowerRange,
-            BuildingType.Relay => Config.relayPowerRange,
-            _ => 0f
-        };
+        public float PowerRangeOf(BuildingType t) => Config.Of(t).powerRange;
 
         // 강화하는 동안 원이 사라지면 그 너머가 모두 꺼지므로 한 번 지은 것은 계속 잇는다
         bool Spreads(Building b) => PowerRangeOf(b.type) > 0f && (b.Built || b.level > 1);
@@ -21,7 +16,7 @@ namespace DeepColony.Core
         public IEnumerable<(float x, float z, float range)> PowerAreas()
         {
             var hq = HqPos;
-            yield return (hq.x, hq.z, Config.hqPowerRange);
+            yield return (hq.x, hq.z, Config.hq.powerRange);
             foreach (var b in State.buildings)
             {
                 if (!SendsPower(b)) continue;
@@ -43,7 +38,7 @@ namespace DeepColony.Core
                 foreach (var a in joined)
                 {
                     var p = a == null ? HqPos : BuildingCenter(a);
-                    float range = a == null ? Config.hqPowerRange : PowerRangeOf(a.type);
+                    float range = a == null ? Config.hq.powerRange : PowerRangeOf(a.type);
                     foreach (var b in rest)
                     {
                         var c = BuildingCenter(b);
