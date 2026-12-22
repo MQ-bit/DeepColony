@@ -158,9 +158,7 @@ namespace DeepColony.Game
             rig.Zoom(mouse.scroll.ReadValue().y);
             bool hit = Physics.Raycast(cam.ScreenPointToRay(pos), out var info, 1000f);
             var click = hit ? info.collider.GetComponent<Clickable>() : null;
-            if (click != null && click.kind == ClickKind.Ground && View.Stage.PointToCell(info.point, out int hx, out int hy) &&
-                Session.State.regions[Session.Map.RegionOfCell(hx, hy)].claimed && !Session.Map.IsReservedCell(hx, hy))
-                hover = new Vector2Int(hx, hy);
+            hover = BuildableCell(click, info.point);
 
             if (order)
             {
@@ -169,39 +167,42 @@ namespace DeepColony.Game
                 else if (hit) OrderMove(info.point);
                 return;
             }
-
             if (AimingFire)
             {
-                if (!mouse.leftButton.wasPressedThisFrame) return;
-                if (click == null) { ClearSelection(); return; }
-                var err = Session.Battle.EmergencyFire(info.point.x, info.point.z);
-                if (err != null) hud.Toast(err);
-                else View.Bursts.Explosion(info.point);
-                AimingFire = false;
+                if (mouse.leftButton.wasPressedThisFrame) FireAt(click, info.point);
                 return;
             }
-
             if (mouse.leftButton.wasPressedThisFrame) press = pos;
             // 끌면 상자 선택이 되므로 클릭은 버튼을 뗄 때 처리한다
             if (press == null || !mouse.leftButton.wasReleasedThisFrame) return;
             press = null;
-            if (click == null) { ClearSelection(); return; }
+            Select(click, info.point, add);
+        }
 
-            if (click.kind == ClickKind.Mech)
-            {
-                ClickMech(click.id, add);
-                return;
-            }
+        // 개척한 구역 안에서 본부 자리가 아닌 칸
+        Vector2Int? BuildableCell(Clickable click, Vector3 point)
+        {
+            if (click == null || click.kind != ClickKind.Ground || !View.Stage.PointToCell(point, out int x, out int y)) return null;
+            if (!Session.State.regions[Session.Map.RegionOfCell(x, y)].claimed || Session.Map.IsReservedCell(x, y)) return null;
+            return new Vector2Int(x, y);
+        }
+
+        void FireAt(Clickable click, Vector3 point)
+        {
+            if (click == null) { ClearSelection(); return; }
+            var err = Session.Battle.EmergencyFire(point.x, point.z);
+            if (err != null) hud.Toast(err);
+            else View.Bursts.Explosion(point);
+            AimingFire = false;
+        }
+
+        void Select(Clickable click, Vector3 point, bool add)
+        {
+            if (click == null) { ClearSelection(); return; }
+            if (click.kind == ClickKind.Mech) { ClickMech(click.id, add); return; }
             View.Mechs.Picked.Clear();
-            switch (click.kind)
-            {
-                case ClickKind.Hq:
-                    Sel = new Selection { kind = SelKind.Hq };
-                    break;
-                case ClickKind.Ground:
-                    ClickGround(info.point);
-                    break;
-            }
+            if (click.kind == ClickKind.Hq) Sel = new Selection { kind = SelKind.Hq };
+            else if (click.kind == ClickKind.Ground) ClickGround(point);
         }
 
         // 누른 자리에서 문턱보다 멀리 끌면 상자가 되고, 놓으면 그 안의 메카를 고른다

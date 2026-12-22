@@ -58,10 +58,31 @@ namespace DeepColony.Game
 
         public void Sync()
         {
-            var st = s.State;
+            RetireLost();
+            wrecks.Update();
+            foreach (var m in s.State.mechs)
+            {
+                if (!units.TryGetValue(m, out var v))
+                {
+                    units[m] = v = Create(m);
+                    Launch(m, v);
+                }
+                var target = s.Squad.TargetOf(m);
+                var step = Walk(m, v, target);
+                ShowRing(m, v);
+                FlashMech(v);
+                Animate(m, v, step, target);
+                v.fireCooldown -= Time.deltaTime;
+                if (target != null && v.fireCooldown <= 0f && Application.isPlaying) FireMech(m, v, target);
+            }
+        }
+
+        // 부서진 메카는 목록에서 떼고 쓰러지는 동작을 끝까지 보여 준다
+        void RetireLost()
+        {
             foreach (var kv in new List<KeyValuePair<Mech, Unit>>(units))
             {
-                if (st.mechs.Contains(kv.Key)) continue;
+                if (s.State.mechs.Contains(kv.Key)) continue;
                 units.Remove(kv.Key);
                 Picked.Remove(kv.Key);
                 Kill(kv.Value.ring.gameObject);
@@ -76,52 +97,48 @@ namespace DeepColony.Game
                 }
                 else Kill(kv.Value.go);
             }
-            wrecks.Update();
+        }
 
+        // 시뮬레이션은 초당 10번만 움직여서 걷는 속도로 따라가며 이어 그린다. 많이 밀렸거나 멈출 때는 남은 거리에 맞춘다
+        Vector3 Walk(Mech m, Unit v, Enemy target)
+        {
             float dt = Time.deltaTime;
-            foreach (var m in st.mechs)
-            {
-                if (!units.TryGetValue(m, out var v))
-                {
-                    units[m] = v = Create(m);
-                    Launch(m, v);
-                }
-                // 시뮬레이션은 초당 10번만 움직여서 걷는 속도로 따라가며 이어 그린다. 많이 밀렸거나 멈출 때는 남은 거리에 맞춘다
-                Vector3 from = V(v.last.x, v.last.z), to = V(m.x, m.z);
-                bool ordered = m.Active && m.moving;
-                float speed = s.Config.mechs[(int)m.type].speed, gap = Vector3.Distance(from, to);
-                // 나오자마자 명령을 받아도 따라잡도록 조금 빨리 걷는다
-                if (gap < 0.1f) v.emerging = false;
-                float pace = v.emerging ? speed * 1.4f : Mathf.Max(ordered ? speed : 0f, gap * 6f);
-                var pos = Vector3.MoveTowards(from, to, pace * dt);
-                var step = pos - from;
-                bool walking = ordered || step.magnitude > 0.2f * dt;
-                pos.y = stage.TopAt(pos);
-                v.last = pos;
-                var t = v.go.transform;
-                t.position = pos;
-                var target = s.Squad.TargetOf(m);
-                var face = ordered || v.emerging ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
-                if (face.sqrMagnitude > 1e-8f)
-                    t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 360f * dt);
-                v.ring.position = pos + Vector3.up * 0.06f;
-                bool selected = Picked.Contains(m);
-                if (selected && !v.ring.gameObject.activeSelf) v.pop = 1f;
-                v.ring.gameObject.SetActive(selected);
-                v.pop = Mathf.MoveTowards(v.pop, 0f, dt * 5f);
-                float ring = MechFootprint[(int)m.type] * (1.1f + 0.45f * v.pop * v.pop);
-                v.ring.localScale = new Vector3(ring, 0.02f, ring);
-                FlashMech(v);
-                v.fireCooldown -= dt;
-                if (v.rig != null)
-                {
-                    v.rig.walking = walking;
-                    v.rig.odometer += step.magnitude;
-                    if (target != null && v.rig.Current == MechRig.Motion.Idle) v.rig.Play(MechRig.Motion.Attack);
-                    if (v.rig.TakeStep()) bursts.DustRing(pos, 0.9f, 0.6f, 3);
-                }
-                if (target != null && v.fireCooldown <= 0f && Application.isPlaying) FireMech(m, v, target);
-            }
+            Vector3 from = V(v.last.x, v.last.z), to = V(m.x, m.z);
+            bool ordered = m.Active && m.moving;
+            float speed = s.Config.mechs[(int)m.type].speed, gap = Vector3.Distance(from, to);
+            // 나오자마자 명령을 받아도 따라잡도록 조금 빨리 걷는다
+            if (gap < 0.1f) v.emerging = false;
+            float pace = v.emerging ? speed * 1.4f : Mathf.Max(ordered ? speed : 0f, gap * 6f);
+            var pos = Vector3.MoveTowards(from, to, pace * dt);
+            var step = pos - from;
+            pos.y = stage.TopAt(pos);
+            v.last = pos;
+            var t = v.go.transform;
+            t.position = pos;
+            var face = ordered || v.emerging ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
+            if (face.sqrMagnitude > 1e-8f)
+                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 360f * dt);
+            return step;
+        }
+
+        void ShowRing(Mech m, Unit v)
+        {
+            v.ring.position = v.last + Vector3.up * 0.06f;
+            bool selected = Picked.Contains(m);
+            if (selected && !v.ring.gameObject.activeSelf) v.pop = 1f;
+            v.ring.gameObject.SetActive(selected);
+            v.pop = Mathf.MoveTowards(v.pop, 0f, Time.deltaTime * 5f);
+            float ring = MechFootprint[(int)m.type] * (1.1f + 0.45f * v.pop * v.pop);
+            v.ring.localScale = new Vector3(ring, 0.02f, ring);
+        }
+
+        void Animate(Mech m, Unit v, Vector3 step, Enemy target)
+        {
+            if (v.rig == null) return;
+            v.rig.walking = m.Active && m.moving || step.magnitude > 0.2f * Time.deltaTime;
+            v.rig.odometer += step.magnitude;
+            if (target != null && v.rig.Current == MechRig.Motion.Idle) v.rig.Play(MechRig.Motion.Attack);
+            if (v.rig.TakeStep()) bursts.DustRing(v.last, 0.9f, 0.6f, 3);
         }
 
         Unit Create(Mech m)
