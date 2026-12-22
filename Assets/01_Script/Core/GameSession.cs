@@ -461,8 +461,8 @@ namespace DeepColony.Core
             get
             {
                 int n = 0;
-                foreach (var m in State.mechs) n += Config.mechCrew[(int)m.type];
-                foreach (var b in State.buildings) foreach (var t in b.queue) n += Config.mechCrew[(int)t];
+                foreach (var m in State.mechs) n += Config.mechs[(int)m.type].crew;
+                foreach (var b in State.buildings) foreach (var t in b.queue) n += Config.mechs[(int)t].crew;
                 return n;
             }
         }
@@ -695,8 +695,11 @@ namespace DeepColony.Core
             if (b.level > 1) return "이미 강화했습니다";
             if (!b.Built) return "건설 중입니다";
             float cost = b.type == BuildingType.Gun ? Config.gunUpgradeCost : Config.solarUpgradeCost;
+            int crystals = b.type == BuildingType.Gun ? Config.gunUpgradeCrystals : 0;
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
+            if (State.crystals < crystals) return $"결정 {crystals - State.crystals}개 부족";
             State.ore -= cost;
+            State.crystals -= crystals;
             b.spent += cost;
             b.level = 2;
             b.enabled = false;
@@ -746,9 +749,12 @@ namespace DeepColony.Core
             BuildRoutes();
         }
 
+        public int CrystalRefundOf(Building b) => b.type == BuildingType.Gun && b.level > 1 ? Config.gunUpgradeCrystals / 2 : 0;
+
         public void DemolishBuilding(Building b)
         {
             State.ore += (float)Math.Floor(b.spent / 2f);
+            State.crystals += CrystalRefundOf(b);
             RemoveBuilding(b);
         }
 
@@ -800,7 +806,7 @@ namespace DeepColony.Core
             if (State.emergencyCooldown > 0f) return $"재사용까지 {Math.Ceiling(State.emergencyCooldown)}초";
             foreach (var e in State.enemies)
                 if (Dist(e.x, e.z, x, z) <= Config.emergencyRadius) e.hp -= Config.emergencyDamage;
-            State.enemies.RemoveAll(e => e.hp <= 0f);
+            RemoveDead();
             State.emergencyCooldown = Config.emergencyCooldown;
             return null;
         }
@@ -1193,7 +1199,7 @@ namespace DeepColony.Core
             var hqTarget = HqTarget();
             if (hqTarget != null) hqTarget.hp -= Config.hqCannonDps * dt;
             StepMechAttack(dt);
-            s.enemies.RemoveAll(e => e.hp <= 0f);
+            RemoveDead();
         }
 
         public Enemy TargetOf(Building b)

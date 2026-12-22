@@ -22,6 +22,18 @@ namespace DeepColony.Core
             _ => "깨물이"
         };
 
+        void RemoveDead()
+        {
+            foreach (var e in State.enemies)
+            {
+                int drop = Config.monsterCrystals[(int)e.type];
+                if (e.hp > 0f || drop == 0) continue;
+                State.crystals += drop;
+                Notices.Add($"{NameOf(e.type)} 처치 — 결정 +{drop}");
+            }
+            State.enemies.RemoveAll(e => e.hp <= 0f);
+        }
+
         public float MaxHpOf(Building b) => Config.buildingHp[(int)b.type];
 
         // 느린 놈이 떼보다 먼저 나와 길에서 추월당하지 않게 뒤에서부터 채운다

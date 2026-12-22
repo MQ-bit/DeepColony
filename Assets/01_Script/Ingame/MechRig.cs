@@ -12,7 +12,7 @@ namespace DeepColony.Game
         Vector3 bodyRest, headRest, leftRest, rightRest;
         Quaternion leftAngle, rightAngle;
         Vector3[] feet;
-        float cycle, elapsed;
+        float cycle, elapsed, gait;
         public Motion Current { get; private set; }
         public bool Acting => Current != Motion.Idle;
         /// <summary>게임에서 실제로 걸은 거리. walking이면 데모 왕복 대신 이 값으로 다리와 궤도를 움직인다.</summary>
@@ -58,6 +58,7 @@ namespace DeepColony.Game
         {
             cycle += Time.deltaTime;
             elapsed += Time.deltaTime;
+            gait = Mathf.MoveTowards(gait, walking ? 1f : 0f, Time.deltaTime * 5f);
             if (Acting && Current != Motion.Death && elapsed >= Duration(Current)) { Play(Motion.Idle); return; }
             Pose();
         }
@@ -84,15 +85,17 @@ namespace DeepColony.Game
         void Pose()
         {
             float t = elapsed;
-            bool moving = walking || Current == Motion.Move;
-            float travel = walking ? odometer / transform.localScale.x : moving ? Travel(t) / transform.localScale.x : 0;
-            float speed = walking ? 1f : moving ? Mathf.Sin(2 * Mathf.PI * t / Duration(Motion.Move)) : 0;
-            float step = travel * Mathf.PI / 0.42f;
+            bool roaming = gait > 0f, moving = roaming || Current == Motion.Move;
+            // 실제 이동은 시연보다 빨라서 보폭을 늘려야 발을 덜덜 구르지 않는다
+            float stride = roaming ? 1.68f : 0.84f;
+            float travel = roaming ? odometer / transform.localScale.x : moving ? Travel(t) / transform.localScale.x : 0;
+            float speed = roaming ? gait : moving ? Mathf.Sin(2 * Mathf.PI * t / Duration(Motion.Move)) : 0;
+            float step = travel * 2 * Mathf.PI / stride;
             float sway = Mathf.Sin(step) * Mathf.Abs(speed);
             float idle = Mathf.Sin(cycle * 1.85f);
             float active = Current == Motion.Attack ? Mathf.SmoothStep(0, 1, Mathf.Min(t * 4, (2 - t) * 3)) : 0;
             float hit = Current == Motion.Hit ? Mathf.Sin(t * 22) * Mathf.Exp(-6 * t) : 0;
-            float bob = role == Role.Shield ? 0.017f * Mathf.Sin(travel * 32) : 0.07f * Mathf.Abs(sway);
+            float bob = role == Role.Shield ? 0.017f * Mathf.Sin(travel * 9) * Mathf.Abs(speed) : 0.07f * Mathf.Abs(sway);
             float sweep = role == Role.Flame ? 16 * Mathf.Sin(t * 4.7f) * active : 0;
             turret.SetLocalPositionAndRotation(bodyRest + new Vector3(0.045f * sway,
                 idle * 0.022f - active * 0.055f + bob - 0.09f * hit, -0.26f * hit),
@@ -106,9 +109,9 @@ namespace DeepColony.Game
                 foot.x += Mathf.Sign(foot.x) * 0.11f * active;
                 // 4족은 대각선 두 다리를 한 쌍으로 묶는다.
                 int pair = (i ^ (i >> 1)) & 1;
-                float phase = Mathf.Repeat(travel / 0.84f + pair * 0.5f + 0.25f, 1);
+                float phase = Mathf.Repeat(travel / stride + pair * 0.5f + 0.25f, 1);
                 float lift = Mathf.Max(0, Mathf.Sin((phase - 0.5f) * 2 * Mathf.PI));
-                foot.z += (Mathf.Abs(phase - 0.5f) - 0.25f) * 0.84f;
+                foot.z += (Mathf.Abs(phase - 0.5f) - 0.25f) * stride;
                 foot.y += moving ? 0.165f * lift : 0;
                 legs[i].localPosition = Vector3.Lerp(feet[i], foot, moving ? Mathf.Clamp01(Mathf.Abs(speed) * 4) : 1);
             }

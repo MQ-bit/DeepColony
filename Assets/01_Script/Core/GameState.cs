@@ -90,13 +90,13 @@ namespace DeepColony.Core
         public float hp, maxHp;
         public bool enabled = true;
         public bool starved;
-        /// <summary>이동 명령의 블록 경로(마지막은 목적지 블록)와 최종 지점.</summary>
+        /// <summary>이동 명령의 칸 경로(마지막은 목적지 칸)와 최종 지점.</summary>
         public List<int> path = new List<int>();
         public float tx, tz;
         public bool moving;
-        /// <summary>공격 명령을 받은 적의 id(없으면 0)와, 마지막으로 길을 찾은 적의 블록.</summary>
+        /// <summary>공격 명령을 받은 적의 id(없으면 0)와, 마지막으로 길을 찾은 적의 칸.</summary>
         public int attackId;
-        public int chaseBlock;
+        public int chaseCell;
 
         public bool Active => enabled && hp > 0f;
     }

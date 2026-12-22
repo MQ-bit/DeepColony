@@ -2,6 +2,28 @@ using System;
 
 namespace DeepColony.Core
 {
+    /// <summary>메카 한 종류의 수치.</summary>
+    [Serializable]
+    public class MechStats
+    {
+        public float ore;
+        public int crystal;
+        /// <summary>태우는 작업 로봇 수.</summary>
+        public int crew;
+        public int power;
+        public float buildTime;
+        public float hp;
+        public float dps;
+        public float range;
+        /// <summary>맞은 적 둘레로 피해가 퍼지는 반경. 0이면 한 마리만 맞는다.</summary>
+        public float splash;
+        /// <summary>이 거리 안의 적을 붙잡아 세운다. 0이면 붙잡지 않는다.</summary>
+        public float block;
+        public float speed;
+        /// <summary>몸통 반지름. 시설과 다른 메카에서 이만큼 떨어져 선다. 칸 폭의 절반(1.25)보다 작아야 한다.</summary>
+        public float radius;
+    }
+
     // 기획서 첫 플레이테스트 수치. 나중에 Supabase 기획 버전 JSON으로 교체한다.
     [Serializable]
     public class GameConfig
@@ -85,22 +107,18 @@ namespace DeepColony.Core
         public int gunPower = 2;
         public float gunDps = 6f;
         public float gunUpgradeCost = 75f;
+        public int gunUpgradeCrystals = 2;
         public int gunUpgradePower = 1;
         public float gunUpgradeDps = 11f;
 
-        // 메카. 인덱스 = MechType (Kestrel, Bastion, Cinder)
-        public float[] mechOre = { 70f, 110f, 130f };
-        public int[] mechCrew = { 1, 2, 2 };
-        public int[] mechPower = { 1, 2, 2 };
-        public float[] mechBuildTime = { 8f, 12f, 12f };
-        public float[] mechHp = { 40f, 120f, 60f };
-        public float[] mechDps = { 7f, 3f, 5f };
-        public float[] mechRange = { 10f, 3f, 5f };
-        public float[] mechSpeed = { 3f, 2f, 2.4f };
-        public float[] mechRadius = { 0.85f, 1.2f, 1f };
-        public float cinderSplash = 2.5f;
+        // 메카. 인덱스 = MechType (Kestrel, Bastion, Cinder). 게임에서는 GameBootstrap이 MechSpec 에셋 값으로 바꾸고, 이 값은 테스트가 쓴다
+        public MechStats[] mechs =
+        {
+            new MechStats { ore = 70f, crew = 1, power = 1, buildTime = 8f, hp = 40f, dps = 6f, range = 9f, speed = 3f, radius = 0.85f },
+            new MechStats { ore = 100f, crew = 2, power = 2, buildTime = 12f, hp = 240f, dps = 6f, range = 4f, block = 3f, speed = 2.5f, radius = 1.2f },
+            new MechStats { ore = 130f, crystal = 3, crew = 2, power = 2, buildTime = 12f, hp = 80f, dps = 14f, range = 7f, splash = 3.5f, speed = 2.6f, radius = 1f },
+        };
         public int mechQueueMax = 3;
-        public float bastionBlock = 1.6f;
         public float mechRepairHps = 4f;
         public float mechRepairRange = 6f;
 
@@ -145,6 +163,8 @@ namespace DeepColony.Core
         public float[] monsterSpeed = { 2f, 1.6f, 1.2f, 2.4f };
         public float[] monsterDps = { 2f, 3f, 8f, 2.5f };
         public float[] monsterRange = { 1.2f, 7f, 2.8f, 4f };
+        /// <summary>잡으면 남기는 결정.</summary>
+        public int[] monsterCrystals = { 0, 1, 2, 1 };
         // 본부 포(hqCannonRange - hqRadius)보다 짧아야 포탑이 없어도 웨이브가 끝난다
         public float monsterHqRange = 3f;
 

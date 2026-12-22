@@ -103,6 +103,7 @@ namespace DeepColony.Game
                 bool big = kv.Key.type == MonsterType.Stomper;
                 Spawn(FxKind.Flash, p, 0.16f, big ? 3f : 1.3f, FlashColor);
                 Sparks(p, big ? 20 : 7, big ? 9f : 6f, kv.Key.type == MonsterType.Spitter ? AcidColor : GooColor);
+                Sparks(p, 6 * s.Config.monsterCrystals[(int)kv.Key.type], 5f, CrystalColor);
             }
         }
 

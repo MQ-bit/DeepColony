@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adbc8ab471b87e1448f3736fc8d377b5, type: 3}
+  m_Name: Kestrel
+  m_EditorClassIdentifier: DeepColony.Game::DeepColony.Game.MechSpec
+  type: 0
+  stats:
+    ore: 70
+    crystal: 0
+    crew: 1
+    power: 1
+    buildTime: 8
+    hp: 40
+    dps: 6
+    range: 9
+    splash: 0
+    block: 0
+    speed: 3
+    radius: 0.85
