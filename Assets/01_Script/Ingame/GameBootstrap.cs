@@ -120,6 +120,8 @@ namespace DeepColony.Game
             panTarget = ClampPan(View.SpawnCenter(dir));
         }
 
+        public void FocusAt(float x, float z) => panTarget = ClampPan(new Vector3(x, 0f, z));
+
         void HandleInput()
         {
             var kb = Keyboard.current;
