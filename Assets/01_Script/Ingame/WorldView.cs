@@ -200,7 +200,7 @@ namespace DeepColony.Game
             if (hqModel != null)
             {
                 hq.GetComponent<Renderer>().enabled = false;
-                var roof = Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 180f);
+                var roof = Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 225f);
                 hqTop.y = WorldBounds(roof != null ? roof : hqModel).max.y;
             }
             BuildRim();
@@ -722,7 +722,7 @@ namespace DeepColony.Game
                 GameObject main;
                 switch (b.type)
                 {
-                    case BuildingType.Solar: main = Model(b.level > 1 ? art.generatorUp : art.generator, holder.transform, basePos, cell * 0.95f, 180f); break;
+                    case BuildingType.Solar: main = Model(b.level > 1 ? art.generatorUp : art.generator, holder.transform, basePos, cell * 0.95f, 225f); break;
                     case BuildingType.Battery: main = Model(art.battery, holder.transform, basePos, cell * 0.85f); break;
                     case BuildingType.Cooler: main = Model(art.cooler, holder.transform, basePos, cell * 0.9f); break;
                     case BuildingType.Radar: main = Model(art.radar, holder.transform, basePos, cell * 0.7f); break;

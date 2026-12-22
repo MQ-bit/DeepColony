@@ -21,6 +21,7 @@ namespace DeepColony.Game
         Texture2D texture;
         Color32[] ground, pixels;
         GameSession session;
+        float nextPaint;
         int claimed;
         float left, bottom, span;
 
@@ -41,7 +42,12 @@ namespace DeepColony.Game
                 }
             }
             if (e.type != EventType.Repaint) return;
-            Paint(game.Session, game.View, Camera.main);
+            // 적이 많을 때 시야 계산이 매 프레임 쌓이지 않게 초당 20번만 다시 그린다
+            if (Time.unscaledTime >= nextPaint)
+            {
+                nextPaint = Time.unscaledTime + 0.05f;
+                Paint(game.Session, game.View, Camera.main);
+            }
             GUI.DrawTexture(r, texture);
         }
 
