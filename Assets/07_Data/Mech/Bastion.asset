@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: DeepColony.Game::DeepColony.Game.MechSpec
   type: 1
   stats:
-    ore: 110
+    ore: 100
     crew: 2
     power: 2
     buildTime: 12
-    hp: 120
-    dps: 3
-    range: 3
+    hp: 240
+    dps: 6
+    range: 4
     splash: 0
-    block: 1.6
-    speed: 2
+    block: 3
+    speed: 2.5
     radius: 1.2

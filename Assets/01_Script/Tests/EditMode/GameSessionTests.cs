@@ -868,11 +868,11 @@ public class GameSessionTests
         float ore = s.State.ore;
         Assert.IsNull(s.QueueMech(bay, MechType.Kestrel));
         Assert.IsNull(s.QueueMech(bay, MechType.Bastion));
-        Assert.AreEqual(ore - 180f, s.State.ore);
+        Assert.AreEqual(ore - s.Config.mechs[0].ore - s.Config.mechs[1].ore, s.State.ore);
         Assert.AreEqual(0, s.State.crew, "인원은 생산을 걸 때 메카로 넘어간다");
         Assert.AreEqual("작업 로봇 2기 부족", s.QueueMech(bay, MechType.Cinder));
         s.CancelMech(bay, 1);
-        Assert.AreEqual(ore - 70f, s.State.ore);
+        Assert.AreEqual(ore - s.Config.mechs[0].ore, s.State.ore);
         Assert.AreEqual(2, s.State.crew);
         Run(s.Config.mechs[0].buildTime + 0.1f);
         Assert.AreEqual(1, s.State.mechs.Count);
@@ -913,7 +913,7 @@ public class GameSessionTests
     {
         var kestrel = Spawn(MechType.Kestrel, 12f, 0f);
         Spawn(MechType.Cinder, -12f, 0f);
-        var far = Scout(12f, 8f, 14f);
+        var far = Scout(12f, 8f, 2f * s.Config.mechs[0].dps);
         var a = Scout(-12f, 4f, 10f);
         var b = Scout(-11f, 5.5f, 10f);
         var c = Scout(-13f, 4.5f, 10f);
@@ -931,7 +931,7 @@ public class GameSessionTests
         var e = Scout(0f, -13f, 999f, 2f);
         Run(3f);
         Assert.AreEqual(-13f, e.z, 0.001f, "막힌 정찰병은 제자리");
-        Assert.AreEqual(120f - 3f * s.Config.monsterDps[0], bastion.hp, 0.01f);
+        Assert.AreEqual(s.Config.mechs[1].hp - 3f * s.Config.monsterDps[0], bastion.hp, 0.01f);
         int crew = s.State.crew;
         bastion.hp = 1f;
         Run(1f);
