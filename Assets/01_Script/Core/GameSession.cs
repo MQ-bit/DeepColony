@@ -388,10 +388,11 @@ namespace DeepColony.Core
 
         int CrewPowerOf(int running) => Math.Max(0, running - Config.freeCrew) * Config.crewPower;
 
-        public int PowerUsed => DevicePower + CrewPowerOf(State.crew - State.crewOff);
+        // 건설하는 로봇은 본부가 충전한다. 전력이 꽉 차도 태양광을 지을 수 있어야 한다
+        public int PowerUsed => DevicePower + CrewPowerOf(CrewUsed + IdleCrew);
 
         /// <summary>돌 캐는 로봇을 모두 멈췄을 때의 사용량. 그 로봇들은 남는 전력만 쓰므로 무엇을 켤 수 있는지는 이 값으로 정한다.</summary>
-        public int PowerCommitted(int moreCrew = 0) => DevicePower + CrewPowerOf(Math.Min(State.crew, CrewUsed + Builders + moreCrew));
+        public int PowerCommitted(int moreCrew = 0) => DevicePower + CrewPowerOf(Math.Min(State.crew, CrewUsed + moreCrew));
 
         int DevicePower
         {
@@ -881,7 +882,7 @@ namespace DeepColony.Core
         // 놀고 있는 로봇이 있는 동안 먼저 주문한 현장부터 한 기씩 보낸다
         void AssignBuilders()
         {
-            while (IdleCrew > 0)
+            while (IdleCrew + State.crewOff > 0)
             {
                 Miner miner = null;
                 Building building = null;
@@ -901,6 +902,7 @@ namespace DeepColony.Core
                     miner.builder = true;
                 }
                 else return;
+                SettleWorkers();
             }
         }
 
@@ -985,7 +987,7 @@ namespace DeepColony.Core
         // 움직이던 로봇은 저장소가 바닥날 때까지, 멈춘 로봇은 저장소가 4분의 1 찬 뒤에 움직인다
         void SettleWorkers()
         {
-            int busy = CrewUsed + Builders, idle = Math.Max(0, State.crew - busy), power = DevicePower;
+            int busy = CrewUsed, idle = Math.Max(0, State.crew - busy - Builders), power = DevicePower;
             int Running(int supply)
             {
                 int n = Math.Min(idle, Math.Max(0, Config.freeCrew - busy));

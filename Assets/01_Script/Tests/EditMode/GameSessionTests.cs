@@ -664,6 +664,24 @@ public class GameSessionTests
     }
 
     [Test]
+    public void WorkerUpkeep_FullPower_SleepingRobotStillBuildsSolar()
+    {
+        s.State.ore = 5000f;
+        Mine(1, 3); Mine(1, 2);
+        FinishSites();
+        s.Config.freeCrew = 2;
+        s.Config.startPower = 4;
+        Run(0.1f);
+        Assert.AreEqual(2, s.CrewUsed);
+        Assert.AreEqual(1, s.State.crewOff);
+        BuildAndFinish(0, 0, BuildingType.Solar);
+        Run(0.1f);
+        Assert.IsTrue(s.BuildingAt(Gx(0), Gy(0)).Built, "전력이 꽉 차도 태양광은 지을 수 있다");
+        Assert.AreEqual(2, s.CrewUsed, "짓는 동안 채굴기를 끄지 않는다");
+        Assert.AreEqual(0, s.State.crewOff);
+    }
+
+    [Test]
     public void WorkerUpkeep_BatteryNight_DoesNotFlicker()
     {
         s.State.ore = 5000f;
