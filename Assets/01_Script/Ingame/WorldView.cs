@@ -423,10 +423,10 @@ namespace DeepColony.Game
             return c * jitter;
         }
 
-        static readonly Color OreTint = new Color(0.6f, 1.05f, 1.25f);
+        static readonly Color OreTint = new Color(1.7f, 1.25f, 0.32f);
         static readonly Color CrystalTint = new Color(1.25f, 0.6f, 1.5f);
 
-        // 광맥은 푸른 광석 덩어리, 결정맥은 보랏빛 뾰족 바위로 칸 위에 드러낸다. 채굴기가 서면 숨긴다
+        // 광맥은 금빛 광석 덩어리, 결정맥은 보랏빛 뾰족 바위로 칸 위에 드러낸다. 채굴기가 서면 숨긴다
         void BuildDeposits()
         {
             for (int gy = 0; gy < s.GridSide; gy += GameSession.MinerSize)

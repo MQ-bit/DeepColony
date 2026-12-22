@@ -45,6 +45,7 @@ namespace DeepColony.Game
             session = new GameSession(new GameConfig { startRegion = Start, crystalMinTier = 0, startCrew = 20, crewPower = 0, workerSpeed = 1e6f, buildTime = 1f });
             var st = session.State;
             st.ore = 99999f;
+            st.crystals = 99;
             st.defenses = 9;
             session.ClaimRegion(Start + 1);
             foreach (var (type, _, lx, ly) in Layout) session.Build(Ox + lx, Oy + ly, type);

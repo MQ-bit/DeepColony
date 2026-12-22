@@ -269,7 +269,7 @@ namespace DeepColony.Game
                 case BuildingType.Gun:
                     GUILayout.Label($"초당 {(b.level > 1 ? C.gunUpgradeDps : C.gunDps)} 피해 · 사거리 {C.gunRange} · 전력 {S.PowerOf(b)}", label);
                     GUI.enabled = b.Built && b.level == 1;
-                    if (GUILayout.Button($"강화  (광물 {C.gunUpgradeCost}, 전력 +{C.gunUpgradePower}, 초당 {C.gunUpgradeDps})")) Do(S.UpgradeBuilding(b));
+                    if (GUILayout.Button($"강화  (광물 {C.gunUpgradeCost} · 결정 {C.gunUpgradeCrystals}, 전력 +{C.gunUpgradePower}, 초당 {C.gunUpgradeDps})")) Do(S.UpgradeBuilding(b));
                     break;
                 case BuildingType.Solar:
                     GUILayout.Label($"지금 전력 +{S.SolarOf(b)} (낮 +{C.solarDay * b.level} · 밤 +{C.solarNight * b.level})", label);
@@ -294,7 +294,7 @@ namespace DeepColony.Game
                 if (GUILayout.Button(b.enabled ? "정지" : "가동")) Do(S.SetBuildingEnabled(b, !b.enabled));
                 GUI.enabled = true;
             }
-            if (GUILayout.Button($"철거  (광물 {Mathf.FloorToInt(b.spent / 2f)} 환급)"))
+            if (GUILayout.Button($"철거  (광물 {Mathf.FloorToInt(b.spent / 2f)}{(S.CrystalRefundOf(b) > 0 ? $" · 결정 {S.CrystalRefundOf(b)}" : "")} 환급)"))
             {
                 S.DemolishBuilding(b);
                 Game.Sel = default;
@@ -397,7 +397,7 @@ namespace DeepColony.Game
             {
                 int i = (int)t;
                 GUI.enabled = b.Built && b.queue.Count < C.mechQueueMax;
-                if (GUILayout.Button($"<b>{t}</b>  광물 {C.mechs[i].ore} · 로봇 {C.mechs[i].crew} · ⚡{C.mechs[i].power} — {MechInfo[i]}")) Do(S.QueueMech(b, t));
+                if (GUILayout.Button($"<b>{t}</b>  광물 {C.mechs[i].ore}{(C.mechs[i].crystal > 0 ? $" · 결정 {C.mechs[i].crystal}" : "")} · 로봇 {C.mechs[i].crew} · ⚡{C.mechs[i].power} — {MechInfo[i]}")) Do(S.QueueMech(b, t));
             }
             GUI.enabled = true;
             if (b.queue.Count == 0) return;
