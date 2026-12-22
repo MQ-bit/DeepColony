@@ -873,7 +873,8 @@ namespace DeepColony.Core
         public float WalkTime(int gx, int gy)
         {
             var c = CellCenter(gx, gy);
-            int rock = HarvestCell;
+            // 움직이는 로봇이 없으면 본부 앞에서 쉬던 로봇이 나간다
+            int rock = IdleCrew > 0 ? HarvestCell : -1;
             var from = rock >= 0 ? CellCenter(rock % GridSide, rock / GridSide) : HqPos;
             float d = Math.Abs(c.x - from.x) + Math.Abs(c.z - from.z) - (rock >= 0 ? 0f : HqSize * Config.cellSize * 0.5f);
             return Math.Max(0f, d) * 1.3f / Config.workerSpeed;

@@ -674,6 +674,12 @@ public class GameSessionTests
         Run(0.1f);
         Assert.AreEqual(2, s.CrewUsed);
         Assert.AreEqual(1, s.State.crewOff);
+        s.Config.startPower = 5;
+        Run(0.1f);
+        float fromRock = s.WalkTime(Gx(0), Gy(0));
+        s.Config.startPower = 4;
+        Run(0.1f);
+        Assert.AreNotEqual(fromRock, s.WalkTime(Gx(0), Gy(0)), "멈춘 로봇은 돌이 아니라 본부에서 출발한다");
         BuildAndFinish(0, 0, BuildingType.Solar);
         Run(0.1f);
         Assert.IsTrue(s.BuildingAt(Gx(0), Gy(0)).Built, "전력이 꽉 차도 태양광은 지을 수 있다");
