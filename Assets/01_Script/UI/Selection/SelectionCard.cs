@@ -158,7 +158,7 @@ namespace DeepColony.Game
                 Line(() => rock ? "노는 로봇이 다 캐면 이 자리에 지을 수 있습니다" : "위에는 지을 수 없습니다");
                 if (!rock) return;
                 bool Digging() => S.Ore.HarvestCell == gy * S.Map.GridSide + gx;
-                Act(actions, "ore", () => Digging() ? "지금 캐는 돌" : "여기부터 캐기", () => Do(S.Mining.MineFirst(gx, gy)), () => !Digging());
+                Act(actions, "ore", () => Digging() ? "캐는 중" : "먼저 캐기", () => Do(S.Mining.MineFirst(gx, gy)), () => !Digging());
                 return;
             }
             int region = S.Map.RegionOfCell(gx, gy);
