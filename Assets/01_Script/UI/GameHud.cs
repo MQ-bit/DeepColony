@@ -228,7 +228,7 @@ namespace DeepColony.Game
                 case BuildingType.Solar: return $"전력 낮 +{C.solarDay} · 밤 +{C.solarNight}";
                 case BuildingType.Battery: return $"남는 전력 {C.batteryCapacity:0} 저장, 부족할 때 +{C.batteryOutput}";
                 case BuildingType.Cooler: return $"채굴 진동 -{C.coolerNoiseCut * 100f:0}% (최대 {C.coolerMax}기)";
-                case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초, 다음 침공 방향 표시";
+                case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초, 다음 침공 방향 표시, 멀리 있는 적을 미니맵에 표시";
                 case BuildingType.RepairBay: return $"본부 +{C.repairBayHps} HP/초 (전투 외)";
                 case BuildingType.Depot: return $"광물 +{C.depotIncome}/초";
                 default: return $"작업 로봇 상한 +{C.landingPadCrew}";

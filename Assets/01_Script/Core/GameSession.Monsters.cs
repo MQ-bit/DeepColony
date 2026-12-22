@@ -122,6 +122,26 @@ namespace DeepColony.Core
             return true;
         }
 
+        /// <summary>본부·시설·채굴기·메카의 시야에 들어왔거나 켜진 레이더에 잡힌 적인지.</summary>
+        public bool IsSpotted(Enemy e)
+        {
+            if (Dist(e.x, e.z, 0f, 0f) <= Config.hqRadius + Config.sightRange) return true;
+            foreach (var b in State.buildings)
+            {
+                if (!b.Built) continue;
+                var c = BuildingCenter(b);
+                if (Dist(e.x, e.z, c.x, c.z) <= (b.type == BuildingType.Radar && b.Active ? Config.radarRange : Config.sightRange)) return true;
+            }
+            foreach (var m in State.miners)
+            {
+                var c = CellCenter(m.gx, m.gy);
+                if (m.Built && Dist(e.x, e.z, c.x, c.z) <= Config.sightRange) return true;
+            }
+            foreach (var m in State.mechs)
+                if (Dist(e.x, e.z, m.x, m.z) <= Config.sightRange) return true;
+            return false;
+        }
+
         // 파괴되면 환급은 없지만 안에 있던 작업 로봇과 생산 대기열 비용은 돌아온다
         void StepStructures(float dt)
         {
