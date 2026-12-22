@@ -26,13 +26,22 @@ public static class ColonyMechBuilder
         return t;
     }
 
-    sealed class Part
+    // MonsterBuilder도 이 도구로 빚는다. 메카는 각진 Box, 몬스터의 몸은 둥근 Soft와 Taper를 쓴다.
+    internal sealed class Part
     {
         public readonly Transform t;
+        readonly string folder;
+        readonly int shades;
+        readonly Material skin;
         readonly List<Vector3> v=new List<Vector3>();
         readonly List<Vector2> uv=new List<Vector2>();
         readonly List<int> indices=new List<int>();
-        public Part(Transform parent,string name,Vector3 p) { t=Node(parent,name,p); }
+        public Part(Transform parent,string name,Vector3 p):this(parent,name,p,Folder,Colors.Length,paint) { }
+        public Part(Transform parent,string name,Vector3 p,string folder,int shades,Material skin)
+        {
+            t=Node(parent,name,p);
+            this.folder=folder;this.shades=shades;this.skin=skin;
+        }
 
         void Face(int color,params Vector3[] points)
         {
@@ -40,7 +49,7 @@ public static class ColonyMechBuilder
             foreach(var point in points)
             {
                 v.Add(point);
-                uv.Add(new Vector2((color+0.5f)/Colors.Length,0.5f));
+                uv.Add(new Vector2((color+0.5f)/shades,0.5f));
             }
             for(int j=2;j<points.Length;j++)
             {
@@ -102,9 +111,71 @@ public static class ColonyMechBuilder
         public void Y(int c,float x,float y,float z,float length,float radius,float end=-1,int count=10)
             =>Tube(c,P(x,y,z),P(x,y+length,z),radius,end,count);
 
+        // 정점을 이웃 면과 나눠 써서 RecalculateNormals가 매끈하게 잇는다. 고리는 축 방향으로 쌓는다.
+        void Loft(int color,Vector3 first,List<Vector3[]> rings,Vector3 last)
+        {
+            int start=v.Count,n=rings[0].Length,top=start+n*(rings.Count-1),tail=start+n*rings.Count;
+            foreach(var ring in rings)v.AddRange(ring);
+            v.Add(first);v.Add(last);
+            while(uv.Count<v.Count)uv.Add(new Vector2((color+0.5f)/shades,0.5f));
+            for(int i=0;i<n;i++)
+            {
+                int j=(i+1)%n;
+                indices.AddRange(new[]{tail,start+j,start+i,tail+1,top+i,top+j});
+                for(int k=start;k<top;k+=n)indices.AddRange(new[]{k+i,k+j,k+n+j,k+i,k+n+j,k+n+i});
+            }
+        }
+
+        /// <summary>모서리가 둥근 상자. 크기는 Box와 같이 바깥 치수다.</summary>
+        public void Soft(int c,Vector3 p,float w,float h,float depth,Quaternion? rotation=null)
+        {
+            float size=Mathf.Max(w,h,depth);
+            int cols=size<0.3f?8:size<0.7f?12:16,rows=cols/2;
+            var q=rotation??Quaternion.identity;
+            float Pow(float x)=>Mathf.Sign(x)*Mathf.Pow(Mathf.Abs(x),0.7f);
+            var rings=new List<Vector3[]>();
+            for(int i=1;i<rows;i++)
+            {
+                float lat=Mathf.PI*i/rows;
+                var ring=new Vector3[cols];
+                for(int j=0;j<cols;j++)
+                {
+                    float lon=2*Mathf.PI*j/cols,r=Pow(Mathf.Sin(lat));
+                    ring[j]=p+q*P(w/2*r*Pow(Mathf.Sin(lon)),-h/2*Pow(Mathf.Cos(lat)),depth/2*r*Pow(Mathf.Cos(lon)));
+                }
+                rings.Add(ring);
+            }
+            Loft(c,p-q*P(0,h/2,0),rings,p+q*P(0,h/2,0));
+        }
+
+        /// <summary>a에서 b로 휘어 가는 매끈한 팔다리와 뿔. bend는 가운데를 밀어내는 양이다.</summary>
+        public void Taper(int c,Vector3 a,Vector3 b,float r,float end=0,Vector3 bend=default)
+        {
+            int cols=r<0.1f?8:12,rows=cols/2;
+            var mid=(a+b)/2+bend*2;
+            var side=Vector3.Cross(b-a,Mathf.Abs((b-a).normalized.y)>0.9f?Vector3.forward:Vector3.up);
+            var rings=new List<Vector3[]>();
+            for(int i=0;i<rows;i++)
+            {
+                float u=i/(end>0?rows-1f:rows);
+                var at=Vector3.Lerp(Vector3.Lerp(a,mid,u),Vector3.Lerp(mid,b,u),u);
+                var dir=Vector3.Lerp(mid-a,b-mid,u).normalized;
+                var x=Vector3.ProjectOnPlane(side,dir).normalized;
+                var y=Vector3.Cross(dir,x);
+                var ring=new Vector3[cols];
+                for(int j=0;j<cols;j++)
+                {
+                    float w=2*Mathf.PI*j/cols;
+                    ring[j]=at+Mathf.Lerp(r,end,u)*(Mathf.Cos(w)*x+Mathf.Sin(w)*y);
+                }
+                rings.Add(ring);
+            }
+            Loft(c,a,rings,b);
+        }
+
         public void Save(string name)
         {
-            var path=Folder+name+".asset";
+            var path=folder+name+".asset";
             var m=AssetDatabase.LoadAssetAtPath<Mesh>(path);
             bool create=!m;
             if(create)m=new Mesh{name=name};else m.Clear();
@@ -112,7 +183,7 @@ public static class ColonyMechBuilder
             m.RecalculateNormals();m.RecalculateBounds();
             if(create)AssetDatabase.CreateAsset(m,path);else EditorUtility.SetDirty(m);
             t.gameObject.AddComponent<MeshFilter>().sharedMesh=m;
-            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=paint;
+            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=skin;
         }
     }
 
