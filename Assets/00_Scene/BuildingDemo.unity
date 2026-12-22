@@ -156,6 +156,7 @@ MonoBehaviour:
     generator: {fileID: 919132149155446097, guid: b1862895a9f1f2041974857cb363583a, type: 3}
     generatorUp: {fileID: 919132149155446097, guid: ac8735fa981a9ca43bb4ba1666cac66c, type: 3}
     battery: {fileID: 919132149155446097, guid: dfa6ce68e05ea234e899023f98451950, type: 3}
+    relay: {fileID: 919132149155446097, guid: a5c8b6d004671134caf9254911c284b3, type: 3}
     mechs:
     - {fileID: 7280794311524517507, guid: a341ca58d4e2b4f4bb66c1ffe72dc543, type: 3}
     - {fileID: 4690377541748167068, guid: 5c311ffc90b56d7458f4b55a65663721, type: 3}

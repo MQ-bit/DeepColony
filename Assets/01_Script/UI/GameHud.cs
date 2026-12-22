@@ -187,7 +187,7 @@ namespace DeepColony.Game
             if (Game.Sel.kind == SelKind.None) return default;
             bool menu = Game.Sel.kind == SelKind.Cell && S.CanBuildAt(Game.Sel.a, Game.Sel.b);
             bool bay = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b)?.type == BuildingType.RepairBay;
-            float ph = menu ? 365f : bay ? 300f : Game.Sel.kind == SelKind.Hq ? 350f : 220f, pw = menu || bay ? 490f : 370f;
+            float ph = menu ? 395f : bay ? 300f : Game.Sel.kind == SelKind.Hq ? 350f : 220f, pw = menu || bay ? 490f : 370f;
             var r = Block(new Rect(12f, h - ph - 30f, pw, ph));
             GUI.Box(r, GUIContent.none);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
@@ -215,7 +215,7 @@ namespace DeepColony.Game
 
         static readonly BuildingType[] BuildOrder =
         {
-            BuildingType.Gun, BuildingType.Solar, BuildingType.Battery, BuildingType.Cooler, BuildingType.Radar,
+            BuildingType.Gun, BuildingType.Solar, BuildingType.Battery, BuildingType.Relay, BuildingType.Cooler, BuildingType.Radar,
             BuildingType.RepairBay, BuildingType.Depot, BuildingType.LandingPad,
         };
 
@@ -226,8 +226,9 @@ namespace DeepColony.Game
                 case BuildingType.Gun: return $"초당 {S.GunDps(1):0.#} 피해, 사거리 {C.gunRange}";
                 case BuildingType.Solar: return $"전력 낮 +{C.solarDay} · 밤 +{C.solarNight}";
                 case BuildingType.Battery: return $"남는 전력 {C.batteryCapacity:0} 저장, 부족할 때 +{C.batteryOutput}";
+                case BuildingType.Relay: return $"전력 영역을 반경 {C.relayPowerRange:0}만큼 넓힘";
                 case BuildingType.Cooler: return $"채굴 진동 -{C.coolerNoiseCut * 100f:0}%, 침공이 늦게 옴";
-                case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초 (한 번만), 침공 방향과 먼 적을 표시";
+                case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초 (한 번만), 침공 방향·먼 적 표시";
                 case BuildingType.RepairBay: return $"메카 생산, 가까운 메카 수리 (+{C.mechRepairHps} HP/초)";
                 case BuildingType.Depot: return $"가까운 채굴기 속도 +{100f * (C.depotSpeed - 1f):0}% (한 번만)";
                 default: return $"작업 로봇 상한 +{C.landingPadCrew}";
@@ -262,7 +263,7 @@ namespace DeepColony.Game
                     : deposit == Deposit.Crystal ? $"<b>제노 결정맥</b> — 결정 채굴기만 설치 (결정 1개/{C.crystalInterval}초)"
                     : S.GroundAt(gx, gy) < 1f ? $"다 캔 자리 — 칸 {RegionName(region)}"
                     : $"빈 자리 — 칸 {RegionName(region)}";
-                GUILayout.Label($"{place} · 남은 전력 {S.PowerSupply - S.PowerCommitted()}", label);
+                GUILayout.Label(place + (S.HasPowerAt(gx, gy, 1, 1) ? $" · 남은 전력 {S.PowerSupply - S.PowerCommitted()}" : " · <color=#ffb040>전력 영역 밖 — 중계기로 이으세요</color>"), label);
                 if (S.CanPlaceMinerAt(gx, gy)) GUILayout.Label($"채굴기 매장량 <b>{GroundText(deposit == Deposit.Crystal, S.ReserveAt(gx, gy))}</b>", label);
                 if (deposit == Deposit.None) GUILayout.Label("선택 칸에서 오른쪽과 위로 확장 · 버튼 위에서 부지 확인", label);
                 MinerButton(gx, gy, region, deposit);
@@ -280,8 +281,7 @@ namespace DeepColony.Game
                 GUI.enabled = true;
                 return;
             }
-            bool running = b.Active || (b.Built && S.IsPassive(b.type));
-            FacilityHeader($"{GameSession.NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Solar ? $" Lv{b.level}" : "")}", b.Built, SiteState(b.builder, b.walk, b.build), running, b.harm, S.MaxHpOf(b));
+            FacilityHeader($"{GameSession.NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Solar ? $" Lv{b.level}" : "")}", b.Built, b.linked, SiteState(b.builder, b.walk, b.build), b.Active, b.harm, S.MaxHpOf(b));
             switch (b.type)
             {
                 case BuildingType.Gun:
@@ -330,9 +330,9 @@ namespace DeepColony.Game
             : walk > 0f ? $"<color=#ffd040>로봇 이동 중 {Mathf.CeilToInt(walk)}초 + 건설 {build:0}초</color>"
             : $"<color=#ffd040>건설 중 {build:0.0}초</color>";
 
-        void FacilityHeader(string name, bool built, string site, bool running, float harm, float maxHp)
+        void FacilityHeader(string name, bool built, bool linked, string site, bool running, float harm, float maxHp)
         {
-            string state = !built ? site : running ? "<color=#80ff90>가동</color>" : "<color=#aaaaaa>정지</color>";
+            string state = !built ? site : !linked ? "<color=#ffb040>전력 영역 밖</color>" : running ? "<color=#80ff90>가동</color>" : "<color=#aaaaaa>정지</color>";
             string hp = $"내구 {Mathf.CeilToInt(maxHp - harm)}/{maxHp:0}";
             GUILayout.Label($"<b>{name}</b>  {state}  {(harm > 0f ? $"<color=#ffb040>{hp}</color>" : hp)}", label);
         }
@@ -409,7 +409,7 @@ namespace DeepColony.Game
 
         void MinerPanel(Miner m)
         {
-            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (황금 페라이트)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active, m.harm, S.MinerMaxHp);
+            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (황금 페라이트)" : "")}", m.Built, m.linked, SiteState(m.builder, m.walk, m.build), m.Active, m.harm, S.MinerMaxHp);
             GUILayout.Label(m.crystal
                 ? $"남은 결정 {S.ReserveOf(m):0} · 결정 1개/{C.crystalInterval / S.DigSpeedOf(m):0.#}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
                 : $"남은 양 {S.ReserveOf(m):0} · 광물 +{S.OreRateOf(m):0.#}/초{(m.level > 1 ? $" · 결정 1개/{C.deepCrystalInterval / S.DigSpeedOf(m):0}초" : "")} · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);

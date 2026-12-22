@@ -8,7 +8,7 @@ namespace DeepColony.Core
     /// <summary>지상 칸의 매장물. 광맥은 채굴기 생산 증가, 결정맥에는 결정 채굴기만 선다.</summary>
     public enum Deposit { None, Vein, Crystal }
 
-    public enum BuildingType { Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery }
+    public enum BuildingType { Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay }
 
     // 0=북 1=동 2=남 3=서. 월드 +z가 북쪽.
     public static class Dirs
@@ -38,6 +38,8 @@ namespace DeepColony.Core
         public bool crystal;
         public bool onVein;
         public bool enabled;
+        /// <summary>전력 영역 안에 있다. 매 틱 GameSession.LinkPower가 정한다.</summary>
+        public bool linked;
         public float build;
         public float spent;
         public float crystalProgress;
@@ -51,7 +53,7 @@ namespace DeepColony.Core
         public int order;
 
         public bool Built => build <= 1e-3f;
-        public bool Active => Built && enabled;
+        public bool Active => Built && enabled && linked;
     }
 
     [Serializable]
@@ -64,6 +66,8 @@ namespace DeepColony.Core
         /// <summary>몬스터에게 받은 피해. 전투가 아닐 때 회복한다.</summary>
         public float harm;
         public bool enabled;
+        /// <summary>전력 영역 안에 있다. 매 틱 GameSession.LinkPower가 정한다.</summary>
+        public bool linked;
         public float build;
         public float spent;
         /// <summary>전력 부족으로 꺼졌다. 여유가 생기면 저절로 다시 켜진다.</summary>
@@ -76,7 +80,7 @@ namespace DeepColony.Core
         public int order;
 
         public bool Built => build <= 1e-3f;
-        public bool Active => Built && enabled;
+        public bool Active => Built && enabled && linked;
     }
 
     public enum MechType { Kestrel, Bastion, Cinder }

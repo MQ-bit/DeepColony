@@ -6,7 +6,8 @@ public class GameSessionTests
     GameSession s;
 
     [SetUp]
-    public void SetUp() => s = new GameSession(new GameConfig());
+    // 전력이 어디에나 닿게 둔다. 전력 영역은 PowerArea_ 테스트가 기본값으로 따로 본다
+    public void SetUp() => s = new GameSession(new GameConfig { hqPowerRange = 1000f });
 
     void Run(float seconds)
     {
@@ -613,7 +614,7 @@ public class GameSessionTests
     public void Coolers_CutMinerNoise_ButNeverToZero()
     {
         s.State.ore = 2000f;
-        s.State.miners.Add(new Miner { id = 99, region = Start, enabled = true, build = 0f });
+        s.State.miners.Add(new Miner { id = 99, region = Start, enabled = true, linked = true, build = 0f });
         Assert.AreEqual(1f, s.NoiseRate, 0.001f);
         for (int i = 0; i < 4; i++)
         {
@@ -661,6 +662,54 @@ public class GameSessionTests
     }
 
     [Test]
+    public void PowerArea_OnlyFullyInsideWorks_RelayExtends_AndLosingItCutsPower()
+    {
+        s = new GameSession(new GameConfig());
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Radar);
+        var radar = s.BuildingAt(Gx(0), Gy(0));
+        Assert.IsFalse(radar.Active, "구역 모서리는 본부 원에 걸치기만 한다");
+        Assert.AreEqual(0, s.PowerUsed);
+
+        BuildAndFinish(0, 1, BuildingType.Solar);
+        Assert.AreEqual(6, s.GeneratedPower, "이어지지 않은 태양광은 전력을 보태지 못한다");
+
+        BuildAndFinish(2, 2, BuildingType.Relay);
+        Run(0.1f);
+        Assert.IsTrue(radar.Active);
+        Assert.AreEqual(1, s.PowerUsed);
+        Assert.AreEqual(10, s.GeneratedPower);
+        Building relay = s.BuildingAt(Gx(2), Gy(2)), solar = s.BuildingAt(Gx(0), Gy(1));
+        CollectionAssert.AreEqual(new[] { ((Building)null, relay), (relay, solar) }, s.PowerLinks());
+
+        relay.harm = 999f;
+        Run(0.2f);
+        Assert.IsFalse(radar.Active, "중계기가 부서지면 그 너머가 꺼진다");
+        Assert.IsEmpty(s.PowerLinks());
+        Assert.AreEqual(6, s.GeneratedPower);
+    }
+
+    [Test]
+    public void PowerArea_SolarExtends_EvenWhileUpgrading()
+    {
+        // 레이더는 본부 원 밖이고 태양광 원 안이다
+        s = new GameSession(new GameConfig { hqPowerRange = 15f });
+        s.State.ore = 5000f;
+        BuildAndFinish(1, 2, BuildingType.Radar);
+        var radar = s.BuildingAt(Gx(1), Gy(2));
+        Assert.IsFalse(radar.Active);
+        BuildAndFinish(2, 2, BuildingType.Solar);
+        Run(0.1f);
+        Assert.IsTrue(radar.Active);
+
+        var solar = s.BuildingAt(Gx(2), Gy(2));
+        Assert.IsNull(s.UpgradeBuilding(solar));
+        Run(0.5f);
+        Assert.IsFalse(solar.Built);
+        Assert.IsTrue(radar.Active, "강화하는 동안에도 이어져 있다");
+    }
+
+    [Test]
     public void MechFactory_RepairsMechs_NotHq()
     {
         var c = s.BuildingCenter(Bay());
@@ -677,13 +726,13 @@ public class GameSessionTests
     {
         s.State.ore = 2000f;
         s.Config.startPower = 20;
-        // 중심은 12 밖이지만 모서리가 범위에 걸친다
-        Assert.IsNull(Mine(2, 2));
-        Assert.IsNull(Mine(1, 4));
+        Assert.IsNull(Mine(1, 1));
+        Assert.IsNull(Mine(3, 1));
         FinishSites();
-        Miner near = s.MinerAt(Gx(2), Gy(2)), far = s.MinerAt(Gx(1), Gy(4));
+        // far는 원에 걸치지만 완전히 들어가지는 않는다
+        Miner near = s.MinerAt(Gx(1), Gy(1)), far = s.MinerAt(Gx(3), Gy(1));
         BuildAndFinish(0, 0, BuildingType.Depot);
-        BuildAndFinish(0, 1, BuildingType.Depot);
+        BuildAndFinish(1, 0, BuildingType.Depot);
         Assert.AreEqual(2.6f, s.OreRateOf(near), 0.001f, "둘이 겹쳐도 한 번만");
         Assert.AreEqual(2f, s.OreRateOf(far), 0.001f);
 

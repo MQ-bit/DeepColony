@@ -300,7 +300,7 @@ namespace DeepColony.Core
 
         public static (int w, int h) SizeOf(BuildingType type) => type switch
         {
-            BuildingType.Gun => (1, 1),
+            BuildingType.Gun or BuildingType.Relay => (1, 1),
             BuildingType.RepairBay => (3, 2),
             BuildingType.LandingPad => (3, 3),
             _ => (2, 2)
@@ -311,6 +311,7 @@ namespace DeepColony.Core
             BuildingType.Gun => "기관포",
             BuildingType.Solar => "태양광 패널",
             BuildingType.Battery => "전력 저장소",
+            BuildingType.Relay => "전력 중계기",
             BuildingType.Cooler => "진동 흡수기",
             BuildingType.Radar => "레이더 탑",
             BuildingType.RepairBay => "메카 공장",
@@ -430,10 +431,10 @@ namespace DeepColony.Core
             }
         }
 
-        public int SolarOf(Building b) => b.type == BuildingType.Solar && b.Built
+        public int SolarOf(Building b) => b.type == BuildingType.Solar && b.Active
             ? (IsNight ? Config.solarNight : Config.solarDay) * b.level : 0;
 
-        /// <summary>본부 기본 전력과 태양광. 저장소 방전은 뺀다.</summary>
+        /// <summary>본부 여유 전력과 태양광. 저장소 방전은 뺀다.</summary>
         public int GeneratedPower
         {
             get
@@ -502,6 +503,7 @@ namespace DeepColony.Core
                 case BuildingType.Gun: return Config.gunCost;
                 case BuildingType.Solar: return Config.solarCost;
                 case BuildingType.Battery: return Config.batteryCost;
+                case BuildingType.Relay: return Config.relayCost;
                 case BuildingType.Cooler: return Config.coolerCost;
                 case BuildingType.Radar: return Config.radarCost;
                 case BuildingType.RepairBay: return Config.repairBayCost;
@@ -602,17 +604,17 @@ namespace DeepColony.Core
             return r * BonusOf(Research.Mining) * DigSpeedOf(m);
         }
 
-        /// <summary>채굴기가 범위에 걸치는 가장 가까운 켜진 보급 창고. 없으면 null.</summary>
+        /// <summary>채굴기가 범위 안에 완전히 들어간 가장 가까운 켜진 보급 창고. 없으면 null.</summary>
         public Building DepotFor(Miner m)
         {
             Building best = null;
-            float bestD = Config.depotRange;
+            float bestD = float.MaxValue;
             foreach (var b in State.buildings)
             {
                 if (b.type != BuildingType.Depot || !b.Active) continue;
                 var p = BuildingCenter(b);
                 float d = DistToArea(p.x, p.z, m.gx, m.gy, MinerSize, MinerSize);
-                if (d > bestD) continue;
+                if (d >= bestD || !Covers(p.x, p.z, Config.depotRange, m.gx, m.gy, MinerSize, MinerSize)) continue;
                 bestD = d;
                 best = b;
             }
@@ -893,7 +895,7 @@ namespace DeepColony.Core
         {
             foreach (var b in State.buildings)
             {
-                if (b.type != BuildingType.Gun || !b.Built || b.enabled) continue;
+                if (b.type != BuildingType.Gun || !b.Built || !b.linked || b.enabled) continue;
                 while (PowerCommitted() + PowerOf(b) > PowerSupply)
                 {
                     var m = LowestTierActiveMiner();
@@ -923,6 +925,7 @@ namespace DeepColony.Core
             s.emergencyCooldown = Math.Max(0f, s.emergencyCooldown - dt);
 
             StepConstruction(dt);
+            LinkPower();
             EnforcePower();
             StepProduction(dt);
             StepPhase(dt);

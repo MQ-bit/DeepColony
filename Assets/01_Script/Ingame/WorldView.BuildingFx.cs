@@ -31,7 +31,8 @@ namespace DeepColony.Game
             {
                 var b = kv.Key;
                 float seed = b.gx * 0.37f + b.gy * 0.61f;
-                if (b.Active || (b.Built && s.IsPassive(b.type))) Operate(b, kv.Value, seed);
+                if (b.Active) Operate(b, kv.Value, seed);
+                else if (kv.Value.transform.Find("Arc") is Transform arc) arc.GetComponent<LineRenderer>().enabled = false;
                 if (b.harm > 0f) Burn(BodyBounds(kv.Value), 1f - b.harm / s.MaxHpOf(b), seed);
             }
             foreach (var kv in minerObjs)
@@ -55,7 +56,7 @@ namespace DeepColony.Game
                         head.rotation = Quaternion.RotateTowards(head.rotation, Quaternion.Euler(0f, 60f * Mathf.Sin(Time.time * 0.7f + seed), 0f), 60f * Time.deltaTime);
                     break;
                 case BuildingType.Solar:
-                    // 햇빛이 패널로 모여들고, 모인 전기가 저장소로 흘러간다. 밤에는 발전하지 않으므로 멈춘다
+                    // 햇빛이 패널로 모여든다. 밤에는 발전하지 않으므로 멈춘다
                     if (Daylight < 0.3f) break;
                     var panel = at + Vector3.up * (BodyBounds(go).size.y * 0.8f);
                     if (Every(0.06f, seed))
@@ -64,7 +65,9 @@ namespace DeepColony.Game
                         Blow(glow, panel + from, -from / 0.7f, 0.95f, 0.7f, SunColor);
                     }
                     if (Every(0.9f, seed)) Blow(glow, panel, Vector3.zero, w * 0.8f, 0.45f, SunColor);
-                    Flow(panel, PowerSink(at), seed);
+                    break;
+                case BuildingType.Relay:
+                    if (Every(0.9f, seed)) Blow(glow, at + Vector3.up * MastHeight, Vector3.zero, 1.6f, 0.7f, PowerColor);
                     break;
                 case BuildingType.Battery:
                     ShowCharge(go, w);
@@ -93,26 +96,6 @@ namespace DeepColony.Game
                     Blow(glow, at + new Vector3(Mathf.Cos(turn) * w * 0.42f, BodyBounds(go).size.y + 0.2f, Mathf.Sin(turn) * h * 0.42f), Vector3.zero, 1.3f, 0.7f, LampAmber);
                     break;
             }
-        }
-
-        Vector3 PowerSink(Vector3 from)
-        {
-            var sink = new Vector3(Hq.x, 1f, Hq.z);
-            float best = float.MaxValue;
-            foreach (var kv in buildingObjs)
-            {
-                var to = kv.Value.transform.position;
-                if (kv.Key.type != BuildingType.Battery || !kv.Key.Built || (to - from).sqrMagnitude >= best) continue;
-                best = (to - from).sqrMagnitude;
-                sink = to + Vector3.up;
-            }
-            return sink;
-        }
-
-        void Flow(Vector3 from, Vector3 to, float seed)
-        {
-            float u = Mathf.Repeat(Time.time + seed, 2.2f) / (Vector3.Distance(from, to) / 14f);
-            if (u < 1f && Every(0.025f, 0f)) Blow(glow, Vector3.Lerp(from, to, u) + Vector3.up * (1.2f * Mathf.Sin(u * Mathf.PI)), Vector3.zero, 0.85f, 0.4f, PowerColor);
         }
 
         // 전기가 지붕을 감아 돌며 가운데로 모이고 번개가 튄다
@@ -148,7 +131,7 @@ namespace DeepColony.Game
             arc.sharedMaterial = rangeRing.sharedMaterial;
             arc.positionCount = 7;
             arc.widthMultiplier = 0.16f;
-            SetColor(arc, new Color(0.35f, 0.95f, 2.2f));
+            SetColor(arc, new Color(0.35f, 0.95f, 2.2f), true);
             arc.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return arc;
         }

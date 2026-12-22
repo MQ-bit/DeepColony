@@ -25,6 +25,7 @@ namespace DeepColony.Game
             (BuildingType.Cooler, 1, 0, 1), (BuildingType.Radar, 1, 4, 1),
             (BuildingType.RepairBay, 1, 9, 1), (BuildingType.Depot, 1, 14, 1),
             (BuildingType.LandingPad, 1, 0, 6), (BuildingType.Battery, 1, 4, 5),
+            (BuildingType.Relay, 1, 7, 4),
         };
 
         void OnEnable() => Rebuild();
@@ -42,7 +43,7 @@ namespace DeepColony.Game
         {
             Clear();
             // 결정맥은 원래 먼 칸에만 생기지만, 한 화면에 보이도록 시작 칸에도 두게 한다
-            session = new GameSession(new GameConfig { startRegion = Start, crystalMinTier = 0, startCrew = 20, crewPower = 0, workerSpeed = 1e6f, buildTime = 1f, rocksPerRegion = 0 });
+            session = new GameSession(new GameConfig { startRegion = Start, crystalMinTier = 0, startCrew = 20, crewPower = 0, workerSpeed = 1e6f, buildTime = 1f, rocksPerRegion = 0, hqPowerRange = 1000f });
             var st = session.State;
             st.ore = 99999f;
             st.crystals = 99;
