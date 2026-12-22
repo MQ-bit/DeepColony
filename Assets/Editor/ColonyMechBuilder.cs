@@ -399,7 +399,7 @@ public static class ColonyMechBuilder
             rig.legs=legs.ToArray();
             body.Save(name+"Turret");head.Save(name+"Cabin");chassis.Save(name+"Chassis");
             root.transform.localScale=Vector3.one*(kind==0?0.96f:kind==1?1.08f:0.965f);
-            PrefabUtility.SaveAsPrefabAsset(root,Folder+name+".prefab");
+            PrefabUtility.SaveAsPrefabAsset(root,MonsterBuilder.PrefabFolder+name+".prefab");
         }
         finally{Object.DestroyImmediate(root);}
     }
@@ -530,7 +530,7 @@ public static class ColonyMechBuilder
             show.units=new Transform[Units.Length];
             for(int i=0;i<Units.Length;i++)
             {
-                var prefab=i==0?Resources.Load<GameObject>("ColonyWorker"):AssetDatabase.LoadAssetAtPath<GameObject>((i<4?Folder:MonsterBuilder.Folder)+Units[i]+".prefab");
+                var prefab=i==0?Resources.Load<GameObject>("ColonyWorker"):AssetDatabase.LoadAssetAtPath<GameObject>(MonsterBuilder.PrefabFolder+Units[i]+".prefab");
                 var t=((GameObject)PrefabUtility.InstantiatePrefab(prefab,root.transform)).transform;
                 t.localPosition=Pad(i)+Vector3.up*0.385f;
                 t.localRotation=R(0,i==2?167:155);
