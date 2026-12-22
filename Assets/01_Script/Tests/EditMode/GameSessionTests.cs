@@ -635,6 +635,117 @@ public class GameSessionTests
         return e;
     }
 
+    Enemy Monster(MonsterType t, float x, float z, float hp = 999f)
+    {
+        var e = Scout(x, z, hp, s.Config.monsterSpeed[(int)t]);
+        e.type = t;
+        e.targetBlock = (int)((z + s.HalfWorld) / 5f) * s.BlocksPerSide + (int)((x + s.HalfWorld) / 5f);
+        s.State.phase = Phase.Combat;
+        return e;
+    }
+
+    Building BuiltAt(int lx, int ly, BuildingType type)
+    {
+        s.State.ore = 1000f;
+        Assert.IsNull(s.Build(Gx(lx), Gy(ly), type));
+        var b = s.BuildingAt(Gx(lx), Gy(ly));
+        b.build = 0f;
+        b.enabled = s.IsPassive(type);
+        return b;
+    }
+
+    [Test]
+    public void Wave_MixesMonsterTypes_SwarmFirst()
+    {
+        s.State.waveNumber = 2;
+        s.State.vibration = 100f;
+        Run(15.1f);
+        var q = new System.Collections.Generic.List<(MonsterType type, float hp)>();
+        foreach (var e in s.State.enemies) q.Add((e.type, e.maxHp));
+        foreach (var p in s.State.spawnQueue) q.Add((p.type, p.hp));
+        Assert.AreEqual(8, q.Count);
+        for (int i = 0; i < 5; i++) Assert.AreEqual((MonsterType.Nibbler, 20f), q[i]);
+        Assert.AreEqual((MonsterType.Spitter, 25f), q[5]);
+        Assert.AreEqual((MonsterType.Spitter, 25f), q[6]);
+        Assert.AreEqual((MonsterType.Stomper, 100f), q[7]);
+    }
+
+    [Test]
+    public void Spitter_DestroysStructureFromRange_WithoutRefund_ThenMovesOn()
+    {
+        var solar = BuiltAt(4, 7, BuildingType.Solar);
+        var c = s.BuildingCenter(solar);
+        var e = Monster(MonsterType.Spitter, c.x, c.z + 9f);
+        Run(1f);
+        Assert.Greater(solar.harm, 0f);
+        float z = e.z, income = s.State.ore;
+        Assert.Greater(z - (c.z + 2.5f), 5f, "사거리 밖으로 다가가지 않는다");
+        Run(3f);
+        Assert.AreEqual(z, e.z, 0.001f, "쏘는 동안 멈춘다");
+        Run(12f);
+        Assert.IsFalse(s.State.buildings.Contains(solar));
+        Assert.Contains("태양광 패널 파괴", s.Notices);
+        Assert.Less(s.State.ore, income + 15f * 3f * s.Config.rockRate + 1f, "파괴는 환급이 없다");
+        Assert.Less(e.z, z, "부순 뒤 다시 전진한다");
+    }
+
+    [Test]
+    public void Mech_InRangeOfSpitter_TakesDamage()
+    {
+        var m = Spawn(MechType.Bastion, 20f, 0f);
+        Monster(MonsterType.Spitter, 26f, 0f);
+        Run(1f);
+        Assert.AreEqual(m.maxHp - s.Config.monsterDps[1], m.hp, 0.01f);
+    }
+
+    [Test]
+    public void Stomper_And_Spitter_StopInsideHqCannonRange_AndKeepHitting()
+    {
+        foreach (var t in new[] { MonsterType.Spitter, MonsterType.Stomper })
+        {
+            SetUp();
+            var e = Monster(t, 2.5f, 12f);
+            Run(6f);
+            float hp = s.State.hp;
+            Run(2f);
+            Assert.AreEqual(hp - 2f * s.Config.monsterDps[(int)t], s.State.hp, 0.05f);
+            Assert.Contains(e, s.State.enemies, "부딪혀 사라지지 않는다");
+            Assert.Less(e.hp, 999f, "포탑이 없어도 본부 포가 닿는다");
+            StringAssert.Contains(GameSession.NameOf(t), s.State.lastDamageCause);
+        }
+    }
+
+    [Test]
+    public void Nibbler_BitesThroughBlockingStructure_InsteadOfWalkingThrough()
+    {
+        var solar = BuiltAt(4, 7, BuildingType.Solar);
+        var c = s.BuildingCenter(solar);
+        var e = Monster(MonsterType.Nibbler, c.x, c.z + 5f);
+        e.targetBlock = solar.gy / 2 * s.BlocksPerSide + solar.gx / 2;
+        Run(5f);
+        Assert.Greater(solar.harm, 0f);
+        Assert.Greater(e.z, c.z + 2.5f, "시설 안으로 들어가지 않는다");
+    }
+
+    [Test]
+    public void Structures_RecoverOnlyOutsideCombat_AndMinersCanBeDestroyed()
+    {
+        Assert.IsNull(Mine(1, 3));
+        var gun = BuiltAt(4, 7, BuildingType.Gun);
+        gun.harm = 10f;
+        s.State.phase = Phase.Combat;
+        s.State.spawnQueue.Add(new PendingSpawn { hp = 1f, at = 999f });
+        Run(2f);
+        Assert.AreEqual(10f, gun.harm, 0.01f);
+        s.State.phase = Phase.Maintenance;
+        Run(2f);
+        Assert.AreEqual(10f - 2f * s.Config.structureRepairHps, gun.harm, 0.01f);
+        s.State.miners[0].harm = s.Config.minerHp;
+        Run(0.1f);
+        Assert.IsEmpty(s.State.miners);
+        Assert.AreEqual(3, s.State.crew, "작업 로봇은 살아남는다");
+    }
+
     [Test]
     public void Mech_QueueSpendsOreAndCrew_ProducesAtBayFront_CancelRefunds()
     {
@@ -706,7 +817,7 @@ public class GameSessionTests
         var e = Scout(0f, -13f, 999f, 2f);
         Run(3f);
         Assert.AreEqual(-13f, e.z, 0.001f, "막힌 정찰병은 제자리");
-        Assert.AreEqual(120f - 3f * s.Config.enemyMechDps, bastion.hp, 0.01f);
+        Assert.AreEqual(120f - 3f * s.Config.monsterDps[0], bastion.hp, 0.01f);
         int crew = s.State.crew;
         bastion.hp = 1f;
         Run(1f);

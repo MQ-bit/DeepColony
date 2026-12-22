@@ -11,7 +11,8 @@ namespace DeepColony.Game
         static readonly Color TracerColor = new Color(1f, 0.88f, 0.4f);
         static readonly Color ShellColor = new Color(1f, 0.55f, 0.2f);
         static readonly Color FlashColor = new Color(1f, 0.97f, 0.75f);
-        static readonly Color HitColor = new Color(1f, 1f, 1f);
+        // 팔레트 텍스처에 곱해지므로 1보다 커야 번쩍인다
+        static readonly Color HitColor = new Color(2.6f, 2.6f, 2.6f);
 
         const float GunInterval = 0.14f, GunUpInterval = 0.09f, HqInterval = 0.75f;
         const float TracerSpeed = 70f, ShellSpeed = 26f;
@@ -23,6 +24,7 @@ namespace DeepColony.Game
             public FxKind kind;
             public Transform t;
             public Renderer r;
+            public Color color;
             public Vector3 from, to, velocity;
             public float age, life, size;
             public Enemy target;
@@ -35,7 +37,7 @@ namespace DeepColony.Game
         Vector3 hqTop;
         float hqCooldown;
 
-        Vector3 EnemyPos(Enemy e) => new Vector3(e.x, TopAt(V(e.x, e.z)) + 0.5f, e.z);
+        Vector3 EnemyPos(Enemy e) => MonsterFoot(e) + Vector3.up * MonsterAim[(int)e.type];
 
         void AimGun(Building b, Transform head, Enemy target)
         {
@@ -89,28 +91,6 @@ namespace DeepColony.Game
             Sparks(point, 24, 12f, ShellColor);
         }
 
-        void BurstDeadEnemies()
-        {
-            foreach (var kv in enemyObjs)
-            {
-                if (s.State.enemies.Contains(kv.Key)) continue;
-                enemyFlash.Remove(kv.Key);
-                if (!Application.isPlaying) continue;
-                var p = kv.Value.transform.position;
-                Spawn(FxKind.Flash, p, 0.16f, 1.4f, FlashColor);
-                Sparks(p, 7, 6f, ScoutColor);
-            }
-        }
-
-        void FlashOnHit(Enemy e, GameObject go)
-        {
-            if (!enemyFlash.TryGetValue(e, out float t)) return;
-            t -= Time.deltaTime;
-            if (t > 0f) enemyFlash[e] = t;
-            else enemyFlash.Remove(e);
-            SetColor(go.GetComponent<Renderer>(), t > 0f ? HitColor : ScoutColor);
-        }
-
         void Shoot(FxKind kind, Vector3 from, Vector3 to, float speed, Enemy target, Color color, float size)
         {
             var f = Spawn(kind, from, Mathf.Max(0.04f, Vector3.Distance(from, to) / speed), size, color);
@@ -157,6 +137,7 @@ namespace DeepColony.Game
             }
             f.t.gameObject.SetActive(true);
             SetColor(f.r, color);
+            f.color = color;
             f.t.position = f.from = f.to = at;
             f.t.localScale = Vector3.one * size;
             f.velocity = Vector3.zero;
@@ -215,8 +196,8 @@ namespace DeepColony.Game
             }
             else if (f.kind == FxKind.Shell)
             {
-                Spawn(FxKind.Flash, f.to, 0.18f, 1.5f, ShellColor);
-                Sparks(f.to, 6, 7f, ShellColor);
+                Spawn(FxKind.Flash, f.to, 0.18f, 1.5f, f.color);
+                Sparks(f.to, 6, 7f, f.color);
             }
             else return;
             if (f.target != null && enemyObjs.ContainsKey(f.target)) enemyFlash[f.target] = 0.04f;

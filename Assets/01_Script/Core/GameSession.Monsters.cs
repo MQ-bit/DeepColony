@@ -1,0 +1,136 @@
+using System;
+
+namespace DeepColony.Core
+{
+    // 몬스터의 표적·공격과 시설 파괴. Nibbler는 메카를 지나치며 물고, 나머지는 표적 앞에 멈춰 선다.
+    public partial class GameSession
+    {
+        /// <summary>몬스터가 멈춰 서서 공격하는 대상과 그 중심. 셋 다 null이면 본부다.</summary>
+        public struct MonsterTarget
+        {
+            public Mech mech;
+            public Building building;
+            public Miner miner;
+            public float x, z;
+        }
+
+        public static string NameOf(MonsterType type) => type switch
+        {
+            MonsterType.Spitter => "침뱉이",
+            MonsterType.Stomper => "쿵쿵이",
+            _ => "깨물이"
+        };
+
+        public float MaxHpOf(Building b) => Config.buildingHp[(int)b.type];
+
+        // 느린 놈이 떼보다 먼저 나와 길에서 추월당하지 않게 뒤에서부터 채운다
+        static MonsterType TypeAt(int i, int total, int spitters, int stompers) =>
+            i >= total - stompers ? MonsterType.Stomper :
+            i >= total - stompers - spitters ? MonsterType.Spitter : MonsterType.Nibbler;
+
+        void QueueSpawn(MonsterType type, int dir, float hp, float at) => State.spawnQueue.Add(new PendingSpawn
+            { type = type, dir = dir, offset = RandomOffset(), hp = hp * Config.monsterHpMul[(int)type], at = at });
+
+        string WaveMix(int wave)
+        {
+            int spitters = Pick(Config.waveSpitters, wave), stompers = Pick(Config.waveStompers, wave);
+            return (spitters > 0 ? $" · {NameOf(MonsterType.Spitter)} {spitters}" : "") +
+                (stompers > 0 ? $" · {NameOf(MonsterType.Stomper)} {stompers}" : "");
+        }
+
+        static string CauseOf(Enemy e) => $"{Dirs.Names[e.dir]}쪽에서 들어온 {NameOf(e.type)}";
+
+        // 큰 시설도 옆에 붙으면 닿도록 중심이 아니라 가장 가까운 변까지 잰다
+        float DistToArea(Enemy e, int gx, int gy, int w, int h)
+        {
+            float half = Config.cellSize * 0.5f;
+            var lo = CellCenter(gx, gy);
+            var hi = CellCenter(gx + w - 1, gy + h - 1);
+            float dx = Math.Max(0f, Math.Max(lo.x - half - e.x, e.x - hi.x - half));
+            float dz = Math.Max(0f, Math.Max(lo.z - half - e.z, e.z - hi.z - half));
+            return Dist(dx, dz, 0f, 0f);
+        }
+
+        /// <summary>사거리 안에서 가장 가까운 표적. Nibbler는 길을 막은 시설만 노린다.</summary>
+        public MonsterTarget? TargetOf(Enemy e)
+        {
+            float range = Config.monsterRange[(int)e.type], best = float.PositiveInfinity;
+            MonsterTarget? found = null;
+            void Consider(float d, float limit, MonsterTarget t)
+            {
+                if (d > limit || d >= best) return;
+                best = d;
+                found = t;
+            }
+            foreach (var b in State.buildings)
+            {
+                var size = SizeOf(b.type);
+                var c = BuildingCenter(b);
+                Consider(DistToArea(e, b.gx, b.gy, size.w, size.h), range, new MonsterTarget { building = b, x = c.x, z = c.z });
+            }
+            foreach (var m in State.miners)
+            {
+                var c = CellCenter(m.gx, m.gy);
+                float shift = (MinerSize - 1) * Config.cellSize * 0.5f;
+                Consider(DistToArea(e, m.gx, m.gy, MinerSize, MinerSize), range, new MonsterTarget { miner = m, x = c.x + shift, z = c.z + shift });
+            }
+            if (e.type == MonsterType.Nibbler) return found;
+            foreach (var m in State.mechs)
+                if (m.hp > 0f) Consider(Dist(e.x, e.z, m.x, m.z), range, new MonsterTarget { mech = m, x = m.x, z = m.z });
+            var hq = HqPos;
+            Consider(DistToHq(e) - Config.hqRadius, Math.Min(range, Config.monsterHqRange), new MonsterTarget { x = hq.x, z = hq.z });
+            return found;
+        }
+
+        // 멈춰 서서 공격 중이면 true
+        bool StepMonsterAttack(Enemy e, float dt)
+        {
+            float damage = Config.monsterDps[(int)e.type] * dt;
+            if (e.type == MonsterType.Nibbler)
+            {
+                var contact = ContactOf(e, out bool blocked);
+                if (contact != null) contact.hp -= damage;
+                if (blocked) return true;
+            }
+            if (!(TargetOf(e) is MonsterTarget t)) return false;
+            if (t.mech != null) t.mech.hp -= damage;
+            else if (t.building != null) t.building.harm += damage;
+            else if (t.miner != null) t.miner.harm += damage;
+            else
+            {
+                State.hp -= damage;
+                State.lastDamageCause = CauseOf(e);
+            }
+            return true;
+        }
+
+        // 파괴되면 환급은 없지만 안에 있던 작업 로봇과 생산 대기열 비용은 돌아온다
+        void StepStructures(float dt)
+        {
+            bool fighting = State.phase == Phase.Combat || State.phase == Phase.Final;
+            float heal = fighting ? 0f : Config.structureRepairHps * dt;
+            for (int i = State.buildings.Count - 1; i >= 0; i--)
+            {
+                var b = State.buildings[i];
+                if (b.harm < MaxHpOf(b))
+                {
+                    b.harm = Math.Max(0f, b.harm - heal);
+                    continue;
+                }
+                RemoveBuilding(b);
+                Notices.Add($"{NameOf(b.type)} 파괴");
+            }
+            for (int i = State.miners.Count - 1; i >= 0; i--)
+            {
+                var m = State.miners[i];
+                if (m.harm < Config.minerHp)
+                {
+                    m.harm = Math.Max(0f, m.harm - heal);
+                    continue;
+                }
+                RemoveMiner(m);
+                Notices.Add("채굴기 파괴");
+            }
+        }
+    }
+}

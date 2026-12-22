@@ -231,6 +231,18 @@ namespace DeepColony.Core
             _ => (2, 2)
         };
 
+        public static string NameOf(BuildingType type) => type switch
+        {
+            BuildingType.Gun => "기관포",
+            BuildingType.Solar => "태양광 패널",
+            BuildingType.Battery => "전력 저장소",
+            BuildingType.Cooler => "냉각 탱크",
+            BuildingType.Radar => "레이더 탑",
+            BuildingType.RepairBay => "정비소",
+            BuildingType.Depot => "보급 창고",
+            _ => "착륙장"
+        };
+
         // 남서쪽 칸이 기준점이다. 시설 하나는 한 구역 안에 있어야 한다.
         bool AreaFree(int gx, int gy, int w, int h, bool miner)
         {
@@ -714,14 +726,24 @@ namespace DeepColony.Core
         public void DemolishMiner(Miner m)
         {
             State.ore += (float)Math.Floor(m.spent / 2f);
+            RemoveMiner(m);
+        }
+
+        void RemoveMiner(Miner m)
+        {
             State.miners.Remove(m);
             BuildRoutes();
         }
 
         public void DemolishBuilding(Building b)
         {
-            while (b.queue.Count > 0) CancelMech(b, b.queue.Count - 1);
             State.ore += (float)Math.Floor(b.spent / 2f);
+            RemoveBuilding(b);
+        }
+
+        void RemoveBuilding(Building b)
+        {
+            while (b.queue.Count > 0) CancelMech(b, b.queue.Count - 1);
             State.buildings.Remove(b);
             BuildRoutes();
             EnforcePower();
@@ -800,8 +822,8 @@ namespace DeepColony.Core
             int i = 0;
             foreach (float start in Config.finalGroupTimes)
                 for (int k = 0; k < Config.finalGroupCount; k++, i++)
-                    State.spawnQueue.Add(new PendingSpawn
-                        { dir = i % Dirs.Count, offset = RandomOffset(), hp = Config.finalHp, at = start + k * Config.finalSpawnInterval });
+                    QueueSpawn(TypeAt(k, Config.finalGroupCount, Config.finalSpitters, Config.finalStompers),
+                        i % Dirs.Count, Config.finalHp, start + k * Config.finalSpawnInterval);
             Notices.Add("구조 신호기 가동! 45초를 버티세요");
             return null;
         }
@@ -831,6 +853,7 @@ namespace DeepColony.Core
             StepMechSeparation(dt);
             StepMovement(dt);
             StepMechLosses();
+            StepStructures(dt);
             StepOutcome();
         }
 
@@ -1061,8 +1084,8 @@ namespace DeepColony.Core
                         var at = SpawnPoint(p.dir, p.offset);
                         s.enemies.Add(new Enemy
                         {
-                            id = s.nextId++, dir = p.dir, x = at.x, z = at.z, targetBlock = EntryBlock(at.x, at.z), hp = p.hp, maxHp = p.hp,
-                            speed = Config.enemySpeed, damage = Config.scoutDamage,
+                            id = s.nextId++, type = p.type, dir = p.dir, x = at.x, z = at.z, targetBlock = EntryBlock(at.x, at.z), hp = p.hp, maxHp = p.hp,
+                            speed = Config.monsterSpeed[(int)p.type], damage = Config.scoutDamage,
                         });
                     }
                     s.spawnQueue.RemoveAll(p => p.at <= now);
@@ -1102,7 +1125,7 @@ namespace DeepColony.Core
             s.nextDirs = DirsForWave(s.waveNumber + 1);
             s.waveSize = Pick(Config.waveCount, s.waveNumber);
             foreach (var m in s.miners) m.alarmActive = 0f;
-            Notices.Add($"경보! {DirText(s.waveDirs)}쪽에서 {s.waveSize}마리 접근");
+            Notices.Add($"경보! {DirText(s.waveDirs)}쪽에서 {s.waveSize}마리 접근{WaveMix(s.waveNumber)}");
         }
 
         public static string DirText(int[] dirs)
@@ -1122,11 +1145,11 @@ namespace DeepColony.Core
             float hp = Pick(Config.waveHp, s.waveNumber);
             s.spawnQueue.Clear();
             for (int i = 0; i < total; i++)
-                s.spawnQueue.Add(new PendingSpawn
-                    { dir = s.waveDirs[i % s.waveDirs.Length], offset = RandomOffset(), hp = hp, at = i * Config.spawnInterval });
+                QueueSpawn(TypeAt(i, total, Pick(Config.waveSpitters, s.waveNumber), Pick(Config.waveStompers, s.waveNumber)),
+                    s.waveDirs[i % s.waveDirs.Length], hp, i * Config.spawnInterval);
             s.phase = Phase.Combat;
             s.phaseTimer = 0f;
-            if (extra > 0) Notices.Add($"채굴 소음으로 정찰병 {extra}마리 추가");
+            if (extra > 0) Notices.Add($"채굴 소음으로 {NameOf(MonsterType.Nibbler)} {extra}마리 추가");
         }
 
         void StepAttack(float dt)
@@ -1182,15 +1205,13 @@ namespace DeepColony.Core
             for (int i = s.enemies.Count - 1; i >= 0; i--)
             {
                 var e = s.enemies[i];
-                var contact = ContactOf(e, out bool blocked);
-                if (contact != null) contact.hp -= Config.enemyMechDps * dt;
-                if (blocked) continue;
+                if (StepMonsterAttack(e, dt)) continue;
                 var hq = HqPos;
                 float d = Dist(e.x, e.z, hq.x, hq.z);
                 if (d > Config.hqRadius)
                 {
                     // 블록 중심에 도착하고 남은 거리는 같은 틱의 다음 구간으로 넘긴다.
-                    float step = (d > 14f ? Config.approachSpeed : e.speed) * dt;
+                    float step = (d > 14f ? Config.approachSpeed * Config.monsterSpeed[(int)e.type] / Config.monsterSpeed[0] : e.speed) * dt;
                     while (step > 0 && Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius)
                     {
                         float tx = hq.x, tz = hq.z;
@@ -1218,7 +1239,7 @@ namespace DeepColony.Core
                     if (Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius) continue;
                 }
                 s.hp -= e.damage;
-                s.lastDamageCause = $"{Dirs.Names[e.dir]}쪽에서 들어온 정찰병";
+                s.lastDamageCause = CauseOf(e);
                 s.enemies.RemoveAt(i);
             }
         }

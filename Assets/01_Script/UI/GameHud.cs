@@ -209,21 +209,6 @@ namespace DeepColony.Game
             BuildingType.RepairBay, BuildingType.Depot, BuildingType.LandingPad,
         };
 
-        public static string NameOf(BuildingType t)
-        {
-            switch (t)
-            {
-                case BuildingType.Gun: return "기관포";
-                case BuildingType.Solar: return "태양광 패널";
-                case BuildingType.Battery: return "전력 저장소";
-                case BuildingType.Cooler: return "냉각 탱크";
-                case BuildingType.Radar: return "레이더 탑";
-                case BuildingType.RepairBay: return "정비소";
-                case BuildingType.Depot: return "보급 창고";
-                default: return "착륙장";
-            }
-        }
-
         string EffectOf(BuildingType t)
         {
             switch (t)
@@ -271,14 +256,14 @@ namespace DeepColony.Game
                     var size = GameSession.SizeOf(t);
                     bool fits = S.CanBuildAt(gx, gy, t);
                     GUI.enabled = fits && S.CountOf(t, false) < S.MaxOf(t);
-                    if (GUILayout.Button($"<b>{NameOf(t)}</b> {size.w}×{size.h} · {S.CostOf(t)}{power} — {EffectOf(t)}")) Do(S.Build(gx, gy, t));
+                    if (GUILayout.Button($"<b>{GameSession.NameOf(t)}</b> {size.w}×{size.h} · {S.CostOf(t)}{power} — {EffectOf(t)}")) Do(S.Build(gx, gy, t));
                     PreviewButton(gx, gy, size.w, size.h, fits);
                 }
                 GUI.enabled = true;
                 return;
             }
             bool running = b.Active || (b.Built && S.IsPassive(b.type));
-            FacilityHeader($"{NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Solar ? $" Lv{b.level}" : "")}", b.Built, SiteState(b.builder, b.walk, b.build), running);
+            FacilityHeader($"{GameSession.NameOf(b.type)}{(b.type == BuildingType.Gun || b.type == BuildingType.Solar ? $" Lv{b.level}" : "")}", b.Built, SiteState(b.builder, b.walk, b.build), running, b.harm, S.MaxHpOf(b));
             switch (b.type)
             {
                 case BuildingType.Gun:
@@ -321,10 +306,11 @@ namespace DeepColony.Game
             : walk > 0f ? $"<color=#ffd040>로봇 이동 중 {Mathf.CeilToInt(walk)}초 + 건설 {build:0}초</color>"
             : $"<color=#ffd040>건설 중 {build:0.0}초</color>";
 
-        void FacilityHeader(string name, bool built, string site, bool running)
+        void FacilityHeader(string name, bool built, string site, bool running, float harm, float maxHp)
         {
             string state = !built ? site : running ? "<color=#80ff90>가동</color>" : "<color=#aaaaaa>정지</color>";
-            GUILayout.Label($"<b>{name}</b>  {state}", label);
+            string hp = $"내구 {Mathf.CeilToInt(maxHp - harm)}/{maxHp:0}";
+            GUILayout.Label($"<b>{name}</b>  {state}  {(harm > 0f ? $"<color=#ffb040>{hp}</color>" : hp)}", label);
         }
 
         void RegionPanel(int region)
@@ -384,7 +370,7 @@ namespace DeepColony.Game
 
         void MinerPanel(Miner m)
         {
-            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active);
+            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active, m.harm, C.minerHp);
             GUILayout.Label(m.crystal
                 ? $"결정 1개/{C.crystalInterval}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
                 : $"광물 +{S.OreRateOf(m):0.#}/초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);

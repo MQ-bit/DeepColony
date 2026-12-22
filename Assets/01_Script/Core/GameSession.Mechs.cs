@@ -315,7 +315,7 @@ namespace DeepColony.Core
                     blocked = true;
                     return m;
                 }
-                if (touch == null && d <= Config.enemyContact) touch = m;
+                if (touch == null && d <= Config.monsterRange[(int)e.type]) touch = m;
             }
             return touch;
         }

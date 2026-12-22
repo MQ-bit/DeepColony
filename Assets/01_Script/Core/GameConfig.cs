@@ -97,8 +97,6 @@ namespace DeepColony.Core
         public float[] mechRadius = { 0.85f, 1.2f, 1f };
         public float cinderSplash = 2.5f;
         public int mechQueueMax = 3;
-        public float enemyMechDps = 2f;
-        public float enemyContact = 1.2f;
         public float bastionBlock = 1.6f;
         public float mechRepairHps = 4f;
         public float mechRepairRange = 6f;
@@ -139,7 +137,19 @@ namespace DeepColony.Core
         public float extraScoutMinActive = 5f;
         public float waveReward = 30f;
 
-        public float enemySpeed = 2f;
+        // 몬스터. 인덱스 = MonsterType (Nibbler, Spitter, Stomper). 체력은 waveHp·finalHp에 곱한다
+        public float[] monsterHpMul = { 1f, 1.25f, 5f };
+        public float[] monsterSpeed = { 2f, 1.6f, 1.2f };
+        public float[] monsterDps = { 2f, 3f, 8f };
+        public float[] monsterRange = { 1.2f, 7f, 2.8f };
+        // 본부 포(hqCannonRange - hqRadius)보다 짧아야 포탑이 없어도 웨이브가 끝난다
+        public float monsterHqRange = 3f;
+
+        // 인덱스 = BuildingType
+        public float[] buildingHp = { 60f, 40f, 50f, 40f, 90f, 80f, 90f, 50f };
+        public float minerHp = 60f;
+        public float structureRepairHps = 2f;
+
         public float spawnMargin = 5f;
         public float approachSpeed = 8f;
         public float spawnSpread = 10f;
@@ -148,11 +158,16 @@ namespace DeepColony.Core
         // 인덱스 = 일반 침공 차수 - 1, 마지막 값은 이후 차수에 반복 적용
         public float[] waveHp = { 12f, 16f, 20f, 24f };
         public int[] waveCount = { 5, 8, 8, 10 };
+        // waveCount 가운데 몇 마리인지. 나머지는 Nibbler
+        public int[] waveSpitters = { 0, 2, 2, 3 };
+        public int[] waveStompers = { 0, 0, 1, 1 };
 
         public int crystalGoal = 30;
         public float finalDuration = 45f;
         public float[] finalGroupTimes = { 0f, 15f, 30f };
         public int finalGroupCount = 7;
+        public int finalSpitters = 2;
+        public int finalStompers = 1;
         public float finalHp = 24f;
         public float finalSpawnInterval = 1f;
 

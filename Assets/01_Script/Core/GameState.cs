@@ -33,6 +33,8 @@ namespace DeepColony.Core
         public int id;
         public int region, gx, gy;
         public int level = 1;
+        /// <summary>몬스터에게 받은 피해. 전투가 아닐 때 회복한다.</summary>
+        public float harm;
         public bool crystal;
         public bool onVein;
         public bool enabled;
@@ -59,6 +61,8 @@ namespace DeepColony.Core
         public int gx, gy;
         public BuildingType type;
         public int level = 1;
+        /// <summary>몬스터에게 받은 피해. 전투가 아닐 때 회복한다.</summary>
+        public float harm;
         public bool enabled;
         public float build;
         public float spent;
@@ -97,10 +101,13 @@ namespace DeepColony.Core
         public bool Active => enabled && hp > 0f;
     }
 
+    public enum MonsterType { Nibbler, Spitter, Stomper }
+
     [Serializable]
     public class Enemy
     {
         public int id;
+        public MonsterType type;
         public int dir;
         public float x, z;
         public float hp;
@@ -113,6 +120,7 @@ namespace DeepColony.Core
     [Serializable]
     public class PendingSpawn
     {
+        public MonsterType type;
         public int dir;
         public float offset;
         public float hp;

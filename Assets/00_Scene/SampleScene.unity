@@ -162,6 +162,10 @@ MonoBehaviour:
     - {fileID: 7280794311524517507, guid: a341ca58d4e2b4f4bb66c1ffe72dc543, type: 3}
     - {fileID: 4690377541748167068, guid: 5c311ffc90b56d7458f4b55a65663721, type: 3}
     - {fileID: 4912489807652204339, guid: 9fe54332f73598747b4a1124bc5cfa27, type: 3}
+    monsters:
+    - {fileID: 1802385957003609489, guid: f2627f525e63f654d963da519ddfb650, type: 3}
+    - {fileID: 631673593725317538, guid: 9f055091646381c479e32bd3ec9b8455, type: 3}
+    - {fileID: 5080802290230744943, guid: f948d8a33c83bae4492c57bb477812aa, type: 3}
     cooler: {fileID: 919132149155446097, guid: e6e2c62b3045d2349b8a53e369271532, type: 3}
     radar: {fileID: 919132149155446097, guid: 544d6f7731338b045a8a5f8fe336dbe3, type: 3}
     repairBay: {fileID: 919132149155446097, guid: abd6b816b9e20b3429f811646cd03a6b, type: 3}

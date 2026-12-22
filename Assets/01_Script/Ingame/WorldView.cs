@@ -20,7 +20,6 @@ namespace DeepColony.Game
         static readonly Color GunUpColor = new Color(0.3f, 0.45f, 0.75f);
         static readonly Color GenColor = new Color(1f, 0.8f, 0.2f);
         static readonly Color OffColor = new Color(0.25f, 0.25f, 0.25f);
-        static readonly Color ScoutColor = new Color(0.2f, 0.9f, 0.8f);
         static readonly Color VeinColor = new Color(0.2f, 0.85f, 1f);
         static readonly Color CrystalColor = new Color(0.7f, 0.3f, 1f);
         static readonly Color MinerColor = new Color(1f, 0.55f, 0.15f);
@@ -658,18 +657,20 @@ namespace DeepColony.Game
                     buildingObjs.Remove(kv.Key);
                     gunHeads.Remove(kv.Key);
                 }
+            BurstLostStructures();
             SyncSet(buildingObjs, st.buildings, CreateBuilding, (b, go) =>
             {
                 float k = b.Built ? 1f : Mathf.Lerp(1f, 0.3f, b.build / s.Config.buildTime);
                 go.transform.localScale = Vector3.one * k;
                 bool running = b.Active || (b.Built && s.IsPassive(b.type));
+                var look = Worn(running ? Color.white : OffColor, b.harm, s.MaxHpOf(b));
                 if (gunHeads.TryGetValue(b, out var head))
                 {
-                    Tint(go, running ? Color.white : OffColor);
+                    Tint(go, look);
                     Tint(head.gameObject, running ? (b.level > 1 ? GunUpColor : GunColor) : OffColor);
                 }
                 else
-                    Tint(go, running ? Color.white : OffColor);
+                    Tint(go, look);
                 if (head != null) AimGun(b, head, s.TargetOf(b));
             });
             foreach (var b in new List<Building>(gunHeads.Keys))
@@ -682,7 +683,7 @@ namespace DeepColony.Game
                 float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
                 go.transform.localScale = new Vector3(k, k + bob, k);
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                Tint(go, m.Active ? tint : OffColor);
+                Tint(go, Worn(m.Active ? tint : OffColor, m.harm, s.Config.minerHp));
             });
             foreach (var m in new List<Miner>(minerHaul.Keys))
                 if (!minerObjs.ContainsKey(m))
@@ -701,20 +702,8 @@ namespace DeepColony.Game
                 if (dir.sqrMagnitude > 0.01f) truck.rotation = Quaternion.LookRotation(dir);
             }
 
-            BurstDeadEnemies();
-            SyncSet(enemyObjs, st.enemies, e =>
-            {
-                var go = Prim(PrimitiveType.Capsule, SurfaceRoot, Vector3.zero, new Vector3(0.7f, 0.5f, 0.7f), ScoutColor);
-                Kill(go.GetComponent<Collider>());
-                return go;
-            }, (e, go) =>
-            {
-                float y = TopAt(V(e.x, e.z)) + 0.5f;
-                go.transform.position = new Vector3(e.x, y, e.z);
-                float k = Mathf.Lerp(0.45f, 1f, e.hp / e.maxHp);
-                go.transform.localScale = new Vector3(0.7f, 0.5f * k + 0.15f, 0.7f);
-                FlashOnHit(e, go);
-            });
+            RetireDeadMonsters();
+            SyncSet(enemyObjs, st.enemies, CreateMonster, SyncMonster);
             SyncMechs();
             UpdateFx();
         }

@@ -1,0 +1,146 @@
+using DeepColony.Core;
+using UnityEngine;
+
+namespace DeepColony.Game
+{
+    public partial class WorldView
+    {
+        // 위치·피해는 GameSession이 정하고, 여기서는 MonsterRig 동작과 타격 효과만 맞춘다
+        static readonly Color AcidColor = new Color(0.71f, 0.95f, 0.24f);
+        static readonly Color GooColor = new Color(0.6f, 0.3f, 0.75f);
+        static readonly Color DustColor = new Color(0.8f, 0.5f, 0.32f);
+        static readonly Color HurtTint = new Color(1f, 0.42f, 0.34f);
+
+        // 인덱스 = MonsterType. 탄이 겨누는 높이
+        static readonly float[] MonsterAim = { 0.5f, 0.9f, 1.3f };
+
+        // 규칙에서는 모두 블록 가운데 길로 걸어서, 겹쳐 보이지 않게 화면에서만 옆으로 흩어 놓는다
+        Vector3 MonsterFoot(Enemy e)
+        {
+            float angle = e.id * 2.4f, spread = 0.5f + 0.7f * (e.id % 3) / 2f;
+            var at = V(e.x + Mathf.Cos(angle) * spread, e.z + Mathf.Sin(angle) * spread);
+            at.y = TopAt(at);
+            return at;
+        }
+
+        GameObject CreateMonster(Enemy e)
+        {
+            var at = MonsterFoot(e);
+            var prefab = (int)e.type < art.monsters.Length ? art.monsters[(int)e.type] : null;
+            GameObject go;
+            if (prefab != null) go = Object.Instantiate(prefab, at, Quaternion.LookRotation(Hq - V(e.x, e.z)), SurfaceRoot);
+            else
+            {
+                float size = 0.7f + 0.6f * (int)e.type;
+                go = Prim(PrimitiveType.Capsule, SurfaceRoot, at, Vector3.one * size, GooColor);
+                Kill(go.GetComponent<Collider>());
+            }
+            go.name = $"{e.type}#{e.id}";
+            return go;
+        }
+
+        void SyncMonster(Enemy e, GameObject go)
+        {
+            float dt = Time.deltaTime;
+            var t = go.transform;
+            // 시뮬레이션은 초당 10번만 움직여서 그대로 옮기면 뚝뚝 끊긴다
+            var at = Vector3.Lerp(t.position, MonsterFoot(e), 1f - Mathf.Exp(-12f * dt));
+            var step = at - t.position;
+            step.y = 0f;
+            t.position = at;
+
+            var target = s.TargetOf(e);
+            var face = target.HasValue ? V(target.Value.x - e.x, target.Value.z - e.z) : step;
+            if (face.sqrMagnitude > 1e-5f)
+                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 420f * dt);
+
+            var rig = go.GetComponent<MonsterRig>();
+            if (rig == null) return;
+            FlashOnHit(e, go, rig);
+            rig.walking = step.magnitude > 0.2f * dt;
+            rig.odometer += step.magnitude;
+            bool biting = target.HasValue || (e.type == MonsterType.Nibbler && s.ContactOf(e, out _) != null);
+            if (biting && rig.Current == MonsterRig.Motion.Idle) rig.Play(MonsterRig.Motion.Attack);
+            if (rig.TakeStrike()) Strike(e, rig, target);
+        }
+
+        void Strike(Enemy e, MonsterRig rig, GameSession.MonsterTarget? target)
+        {
+            var mouth = rig.mouth.position;
+            if (e.type == MonsterType.Nibbler) Sparks(mouth, 3, 4f, TracerColor);
+            else if (e.type == MonsterType.Stomper)
+            {
+                var at = rig.transform.position + rig.transform.forward * 2f;
+                Spawn(FxKind.Flash, at + Vector3.up * 0.2f, 0.16f, 1.6f, DustColor);
+                Sparks(at + Vector3.up * 0.2f, 12, 7f, DustColor);
+            }
+            else if (target.HasValue)
+            {
+                var to = V(target.Value.x, target.Value.z);
+                bool hq = target.Value.mech == null && target.Value.building == null && target.Value.miner == null;
+                to.y = TopAt(to) + (hq ? 2.2f : 0.9f);
+                Shoot(FxKind.Shell, mouth, to, 13f, null, AcidColor, 0.34f);
+                Sparks(mouth, 3, 3f, AcidColor);
+            }
+        }
+
+        // 죽은 몬스터는 목록에서 떼어 뒤집히는 동작을 끝까지 보여 준 뒤 치운다
+        void RetireDeadMonsters()
+        {
+            foreach (var kv in new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Enemy, GameObject>>(enemyObjs))
+            {
+                if (s.State.enemies.Contains(kv.Key)) continue;
+                enemyFlash.Remove(kv.Key);
+                var rig = kv.Value.GetComponent<MonsterRig>();
+                if (!Application.isPlaying || rig == null) continue;
+                enemyObjs.Remove(kv.Key);
+                ClearTint(kv.Value);
+                rig.Play(MonsterRig.Motion.Death);
+                wrecks.Add((kv.Value, Time.time + MonsterRig.DeathTime));
+                var p = kv.Value.transform.position + Vector3.up * MonsterAim[(int)kv.Key.type];
+                bool big = kv.Key.type == MonsterType.Stomper;
+                Spawn(FxKind.Flash, p, 0.16f, big ? 3f : 1.3f, FlashColor);
+                Sparks(p, big ? 20 : 7, big ? 9f : 6f, kv.Key.type == MonsterType.Spitter ? AcidColor : GooColor);
+            }
+        }
+
+        void FlashOnHit(Enemy e, GameObject go, MonsterRig rig)
+        {
+            if (!enemyFlash.TryGetValue(e, out float t)) return;
+            t -= Time.deltaTime;
+            if (t > 0f)
+            {
+                enemyFlash[e] = t;
+                rig.Flinch();
+                Tint(go, HitColor);
+                return;
+            }
+            enemyFlash.Remove(e);
+            ClearTint(go);
+        }
+
+        static void ClearTint(GameObject go)
+        {
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.SetPropertyBlock(null);
+        }
+
+        // 철거와 구분되게, 몬스터가 부순 시설만 터뜨린다
+        void BurstLostStructures()
+        {
+            if (!Application.isPlaying) return;
+            foreach (var kv in buildingObjs)
+                if (kv.Key.harm >= s.MaxHpOf(kv.Key) && !s.State.buildings.Contains(kv.Key)) Collapse(kv.Value.transform.position);
+            foreach (var kv in minerObjs)
+                if (kv.Key.harm >= s.Config.minerHp && !s.State.miners.Contains(kv.Key)) Collapse(kv.Value.transform.position);
+        }
+
+        void Collapse(Vector3 at)
+        {
+            Spawn(FxKind.Flash, at + Vector3.up, 0.25f, 3.2f, ShellColor);
+            Sparks(at + Vector3.up, 18, 9f, ShellColor);
+            Sparks(at + Vector3.up, 10, 6f, DustColor);
+        }
+
+        static Color Worn(Color c, float harm, float maxHp) => c * Color.Lerp(Color.white, HurtTint, harm / maxHp);
+    }
+}

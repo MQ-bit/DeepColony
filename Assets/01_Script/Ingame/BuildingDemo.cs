@@ -65,7 +65,7 @@ namespace DeepColony.Game
             foreach (var (type, level, lx, ly) in Layout)
             {
                 bool leveled = type == BuildingType.Gun || type == BuildingType.Solar;
-                labels.Add(($"{GameHud.NameOf(type)}{(leveled ? $" Lv{level}" : "")}", view.AreaCenter(Ox + lx, Oy + ly, GameSession.SizeOf(type).w, GameSession.SizeOf(type).h)));
+                labels.Add(($"{GameSession.NameOf(type)}{(leveled ? $" Lv{level}" : "")}", view.AreaCenter(Ox + lx, Oy + ly, GameSession.SizeOf(type).w, GameSession.SizeOf(type).h)));
             }
             labels.Add(("본부", view.Hq));
             labels.Add(("채굴기 (광맥)", view.AreaCenter(Ox + 12, Oy + 4, 2, 2)));

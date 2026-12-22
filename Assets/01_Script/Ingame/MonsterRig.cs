@@ -1,0 +1,155 @@
+using DeepColony.Core;
+using UnityEngine;
+
+namespace DeepColony.Game
+{
+    // 몬스터 절차적 동작. 로컬 +Z가 정면이고, 발 위치가 원점이다.
+    public sealed class MonsterRig : MonoBehaviour
+    {
+        public enum Motion { Idle, Attack, Death }
+
+        public MonsterType kind;
+        public Transform pivot, body, head, jaw, eyes;
+        public Transform[] arms, legs;
+        [Tooltip("침이나 물기가 나가는 자리")]
+        public Transform mouth;
+        [Tooltip("등껍질까지의 높이. 죽을 때 뒤집힌 채 바닥에 닿게 한다")]
+        public float height = 1f;
+
+        // 인덱스 = MonsterType
+        static readonly float[] AttackTime = { 0.5f, 1.1f, 1.3f };
+        static readonly float[] Stride = { 0.7f, 0.75f, 1.6f };
+        static readonly float[] Hop = { 0.16f, 0.1f, 0.06f };
+        static readonly float[] Reach = { 0.24f, 0.14f, 0.3f };
+        const float StrikeAt = 0.55f;
+        public const float DeathTime = 1.5f;
+
+        public Motion Current { get; private set; }
+        /// <summary>걸은 거리로 다리를 움직여 발이 미끄러지지 않게 한다.</summary>
+        public bool walking;
+        public float odometer;
+
+        Vector3 bodyRest, eyesRest, jawScale;
+        Quaternion jawRest;
+        Quaternion[] armRest;
+        Vector3[] feet;
+        float cycle, elapsed, gait, flinch;
+        bool struck, strike;
+
+        void Awake()
+        {
+            bodyRest = body.localPosition;
+            eyesRest = eyes.localScale;
+            jawRest = jaw.localRotation;
+            jawScale = jaw.localScale;
+            armRest = System.Array.ConvertAll(arms, a => a.localRotation);
+            feet = System.Array.ConvertAll(legs, l => l.localPosition);
+            // 같은 종이 한 몸처럼 숨 쉬고 깜박이지 않게 한다
+            cycle = Random.value * 10f;
+        }
+
+        public void Play(Motion motion)
+        {
+            Current = motion;
+            elapsed = 0f;
+            struck = strike = false;
+            pivot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            pivot.localScale = Vector3.one;
+        }
+
+        /// <summary>맞았을 때 몸을 움찔한다. 다른 동작 위에 겹친다.</summary>
+        public void Flinch() => flinch = 1f;
+
+        /// <summary>공격이 닿는 순간 한 번만 true.</summary>
+        public bool TakeStrike()
+        {
+            bool hit = strike;
+            strike = false;
+            return hit;
+        }
+
+        void Update() => Step(Time.deltaTime);
+
+        public void Step(float dt)
+        {
+            cycle += dt;
+            elapsed += dt;
+            flinch = Mathf.MoveTowards(flinch, 0f, dt * 5f);
+            gait = Mathf.MoveTowards(gait, walking && Current != Motion.Death ? 1f : 0f, dt * 6f);
+            if (Current == Motion.Attack)
+            {
+                float u = elapsed / AttackTime[(int)kind];
+                if (!struck && u >= StrikeAt) struck = strike = true;
+                if (u >= 1f) Current = Motion.Idle;
+            }
+            Pose();
+        }
+
+        // 뒤로 젖혔다가(-1) 순식간에 앞으로 뻗고(1) 천천히 돌아온다
+        static float Lunge(float u)
+        {
+            if (u < 0.42f) return -Mathf.SmoothStep(0f, 1f, u / 0.42f);
+            if (u < StrikeAt) return Mathf.Lerp(-1f, 1f, (u - 0.42f) / (StrikeAt - 0.42f));
+            return 1f - Mathf.SmoothStep(0f, 1f, (u - StrikeAt) / (1f - StrikeAt));
+        }
+
+        void Pose()
+        {
+            int k = (int)kind;
+            float phase = odometer / Stride[k] * Mathf.PI;
+            float sway = Mathf.Sin(phase) * gait, hop = Mathf.Abs(Mathf.Sin(phase)) * gait;
+            float breath = Mathf.Sin(cycle * 3.4f);
+            float lunge = Current == Motion.Attack ? Lunge(elapsed / AttackTime[k]) : 0f;
+            float windup = Mathf.Max(0f, -lunge), thrust = Mathf.Max(0f, lunge);
+            float recoil = flinch * Mathf.Cos(flinch * 9f);
+
+            // 부피를 지키며 늘었다 눌렸다 해야 말랑해 보인다
+            float stretch = 1f + 0.035f * breath + 0.14f * (hop - 0.5f * gait) + 0.16f * windup - 0.2f * thrust - 0.2f * recoil;
+            float wide = 1f / Mathf.Sqrt(stretch);
+            body.localScale = new Vector3(wide, stretch, wide);
+            body.localPosition = bodyRest + new Vector3(0f, Hop[k] * hop, Reach[k] * (thrust - 0.6f * windup));
+            float tilt = kind == MonsterType.Stomper ? 13f : 20f;
+            body.localRotation = Quaternion.Euler(tilt * lunge, 0f, 7f * sway);
+            head.localRotation = Quaternion.Euler(3f * breath - 0.6f * tilt * lunge,
+                10f * Mathf.Sin(cycle * 0.9f) * (1f - gait) * (1f - windup - thrust), -9f * sway);
+
+            // 침뱉이의 jaw는 주둥이라 벌리지 않고 부풀렸다 쏜다
+            if (kind == MonsterType.Spitter) jaw.localScale = jawScale * (1f + 0.4f * windup - 0.25f * thrust);
+            else jaw.localRotation = jawRest * Quaternion.Euler(38f * windup + 9f * hop + 2f * (1f + breath), 0f, 0f);
+
+            for (int i = 0; i < arms.Length; i++)
+            {
+                float side = i == 0 ? -1f : 1f;
+                float swing = kind == MonsterType.Stomper ? -75f * windup + 30f * thrust : -50f * windup + 25f * thrust;
+                arms[i].localRotation = armRest[i] * Quaternion.Euler(swing + 14f * side * sway + 4f * breath, 0f, 0f);
+            }
+
+            bool blink = Mathf.Repeat(cycle, 3.3f) < 0.13f || flinch > 0.5f;
+            float open = Current == Motion.Death ? 0.16f : blink ? 0.12f : 1f + 0.18f * windup;
+            eyes.localScale = new Vector3(eyesRest.x, eyesRest.y * open, eyesRest.z);
+
+            for (int i = 0; i < legs.Length; i++)
+            {
+                // 네 다리는 대각선끼리, 두 다리는 번갈아 딛는다
+                float a = phase + ((i ^ (i >> 1)) & 1) * Mathf.PI;
+                legs[i].localPosition = feet[i] + new Vector3(0f,
+                    Stride[k] * 0.22f * Mathf.Max(0f, Mathf.Sin(a)), -Stride[k] * 0.25f * Mathf.Cos(a)) * gait;
+                legs[i].localRotation = Quaternion.identity;
+            }
+            if (Current == Motion.Death) Topple(elapsed / DeathTime);
+        }
+
+        // 튀어 올라 뒤집힌 뒤 다리를 버둥거리다 납작해진다
+        void Topple(float u)
+        {
+            float flip = Mathf.SmoothStep(0f, 1f, u / 0.32f);
+            float flat = Mathf.SmoothStep(0f, 1f, (u - 0.8f) / 0.2f);
+            pivot.localRotation = Quaternion.Euler(0f, 0f, 180f * flip);
+            pivot.localPosition = Vector3.up * (height * (flip + 0.7f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(u / 0.32f))) * (1f - 0.94f * flat));
+            pivot.localScale = new Vector3(1f + 0.35f * flat, 1f - 0.94f * flat, 1f + 0.35f * flat);
+            float kick = flip * (1f - Mathf.Clamp01((u - 0.5f) / 0.25f));
+            for (int i = 0; i < legs.Length; i++)
+                legs[i].localRotation = Quaternion.Euler(35f * kick * Mathf.Sin(elapsed * 26f + i * 1.9f), 0f, 0f);
+        }
+    }
+}
