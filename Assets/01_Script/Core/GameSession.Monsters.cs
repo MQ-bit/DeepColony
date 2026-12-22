@@ -60,13 +60,13 @@ namespace DeepColony.Core
         static string CauseOf(Enemy e) => $"{Dirs.Names[e.dir]}쪽에서 들어온 {NameOf(e.type)}";
 
         // 큰 시설도 옆에 붙으면 닿도록 중심이 아니라 가장 가까운 변까지 잰다
-        float DistToArea(Enemy e, int gx, int gy, int w, int h)
+        float DistToArea(float x, float z, int gx, int gy, int w, int h)
         {
             float half = Config.cellSize * 0.5f;
             var lo = CellCenter(gx, gy);
             var hi = CellCenter(gx + w - 1, gy + h - 1);
-            float dx = Math.Max(0f, Math.Max(lo.x - half - e.x, e.x - hi.x - half));
-            float dz = Math.Max(0f, Math.Max(lo.z - half - e.z, e.z - hi.z - half));
+            float dx = Math.Max(0f, Math.Max(lo.x - half - x, x - hi.x - half));
+            float dz = Math.Max(0f, Math.Max(lo.z - half - z, z - hi.z - half));
             return Dist(dx, dz, 0f, 0f);
         }
 
@@ -92,13 +92,13 @@ namespace DeepColony.Core
             {
                 var size = SizeOf(b.type);
                 var c = BuildingCenter(b);
-                Consider(DistToArea(e, b.gx, b.gy, size.w, size.h), range, new MonsterTarget { building = b, x = c.x, z = c.z });
+                Consider(DistToArea(e.x, e.z, b.gx, b.gy, size.w, size.h), range, new MonsterTarget { building = b, x = c.x, z = c.z });
             }
             foreach (var m in State.miners)
             {
                 var c = CellCenter(m.gx, m.gy);
                 float shift = (MinerSize - 1) * Config.cellSize * 0.5f;
-                Consider(DistToArea(e, m.gx, m.gy, MinerSize, MinerSize), range, new MonsterTarget { miner = m, x = c.x + shift, z = c.z + shift });
+                Consider(DistToArea(e.x, e.z, m.gx, m.gy, MinerSize, MinerSize), range, new MonsterTarget { miner = m, x = c.x + shift, z = c.z + shift });
             }
             if (e.type == MonsterType.Nibbler) return found;
             foreach (var m in State.mechs)

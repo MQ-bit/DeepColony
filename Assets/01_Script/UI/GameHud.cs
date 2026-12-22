@@ -90,7 +90,7 @@ namespace DeepColony.Game
             GUI.Label(new Rect(12f, 6f, w, 24f),
                 $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{S.HqMaxHp}</b></color>     생존 <b>{Clock(St.survived)}</b>     " +
                 $"광물 <b>{Mathf.FloorToInt(St.ore)}</b> (+{S.OreIncome:0.#}/초)     " +
-                $"결정 <b>{St.crystals}</b>     ⚡ 전력 {power}{stored}     {day}     로봇 {S.CrewTotal}/{S.CrewCap} (돌 {S.IdleCrew}, 채굴기 {S.CrewUsed}, 건설 {S.Builders}, 메카 {S.CrewInMechs}{(St.crewOff > 0 ? $", <color=#ffb040>전력 부족 정지 {St.crewOff}</color>" : "")})     방어 {St.defenses}회", label);
+                $"결정 <b>{St.crystals}</b>     ⚡ 전력 {power}{stored}     {day}     로봇 {S.CrewTotal}/{S.CrewCap} (페라이트 {S.IdleCrew}, 채굴기 {S.CrewUsed}, 건설 {S.Builders}, 메카 {S.CrewInMechs}{(St.crewOff > 0 ? $", <color=#ffb040>전력 부족 정지 {St.crewOff}</color>" : "")})     방어 {St.defenses}회", label);
 
             float vib = Mathf.Clamp01(St.vibration / C.alarmThreshold);
             var barRect = new Rect(12f, 32f, 220f, 18f);
@@ -187,7 +187,7 @@ namespace DeepColony.Game
             if (Game.Sel.kind == SelKind.None) return default;
             bool menu = Game.Sel.kind == SelKind.Cell && S.CanBuildAt(Game.Sel.a, Game.Sel.b);
             bool bay = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b)?.type == BuildingType.RepairBay;
-            float ph = menu ? 330f : bay ? 300f : Game.Sel.kind == SelKind.Hq ? 350f : 220f, pw = menu || bay ? 490f : 370f;
+            float ph = menu ? 365f : bay ? 300f : Game.Sel.kind == SelKind.Hq ? 350f : 220f, pw = menu || bay ? 490f : 370f;
             var r = Block(new Rect(12f, h - ph - 30f, pw, ph));
             GUI.Box(r, GUIContent.none);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
@@ -226,10 +226,10 @@ namespace DeepColony.Game
                 case BuildingType.Gun: return $"초당 {S.GunDps(1):0.#} 피해, 사거리 {C.gunRange}";
                 case BuildingType.Solar: return $"전력 낮 +{C.solarDay} · 밤 +{C.solarNight}";
                 case BuildingType.Battery: return $"남는 전력 {C.batteryCapacity:0} 저장, 부족할 때 +{C.batteryOutput}";
-                case BuildingType.Cooler: return $"채굴 진동 -{C.coolerNoiseCut * 100f:0}% (최대 {C.coolerMax}기)";
-                case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초, 다음 침공 방향 표시";
-                case BuildingType.RepairBay: return $"본부 +{C.repairBayHps} HP/초 (전투 외)";
-                case BuildingType.Depot: return $"광물 +{C.depotIncome}/초";
+                case BuildingType.Cooler: return $"채굴 진동 -{C.coolerNoiseCut * 100f:0}%, 침공이 늦게 옴";
+                case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초 (한 번만), 다음 침공 방향 표시";
+                case BuildingType.RepairBay: return $"메카 생산, 가까운 메카 수리 (+{C.mechRepairHps} HP/초)";
+                case BuildingType.Depot: return $"가까운 채굴기 속도 +{100f * (C.depotSpeed - 1f):0}% (한 번만)";
                 default: return $"작업 로봇 상한 +{C.landingPadCrew}";
             }
         }
@@ -243,6 +243,12 @@ namespace DeepColony.Game
                 MinerPanel(miner);
                 return;
             }
+            if (S.RockAt(gx, gy) > 0f)
+            {
+                GUILayout.Label($"<b>페라이트</b> — 남은 광물 {S.RockAt(gx, gy) * S.BonusOf(Research.Mining):0}", label);
+                GUILayout.Label("노는 로봇이 다 캐면 이 자리에 지을 수 있습니다", label);
+                return;
+            }
             if (b == null && S.LevelAt(gx, gy) > 0)
             {
                 GUILayout.Label("암반 대지 — 위에는 지을 수 없습니다", label);
@@ -252,8 +258,8 @@ namespace DeepColony.Game
             {
                 int region = S.RegionOfCell(gx, gy);
                 var deposit = S.DepositAt(gx, gy);
-                string place = deposit == Deposit.Vein ? $"<b>광맥</b> — 채굴기 생산 ×{S.VeinBonus(region)}, 다른 시설은 못 지음"
-                    : deposit == Deposit.Crystal ? $"<b>결정맥</b> — 결정 채굴기만 설치 (결정 1개/{C.crystalInterval}초)"
+                string place = deposit == Deposit.Vein ? $"<b>황금 페라이트</b> — 채굴기 생산 ×{S.VeinBonus(region)}, 다른 시설은 못 지음"
+                    : deposit == Deposit.Crystal ? $"<b>제노 결정맥</b> — 결정 채굴기만 설치 (결정 1개/{C.crystalInterval}초)"
                     : S.GroundAt(gx, gy) < 1f ? $"다 캔 자리 — 칸 {RegionName(region)}"
                     : $"빈 자리 — 칸 {RegionName(region)}";
                 GUILayout.Label($"{place} · 남은 전력 {S.PowerSupply - S.PowerCommitted()}", label);
@@ -267,7 +273,7 @@ namespace DeepColony.Game
                     string power = p > 0 ? $" · ⚡{p}" : "";
                     var size = GameSession.SizeOf(t);
                     bool fits = S.CanBuildAt(gx, gy, t);
-                    GUI.enabled = fits && S.CountOf(t, false) < S.MaxOf(t);
+                    GUI.enabled = fits;
                     if (GUILayout.Button($"<b>{GameSession.NameOf(t)}</b> {size.w}×{size.h} · {S.CostOf(t)}{power} — {EffectOf(t)}")) Do(S.Build(gx, gy, t));
                     PreviewButton(gx, gy, size.w, size.h, fits);
                 }
@@ -291,8 +297,14 @@ namespace DeepColony.Game
                 case BuildingType.Battery:
                     GUILayout.Label($"저장 {Mathf.FloorToInt(St.stored)}/{S.BatteryCapacity:0} (저장소 전체) · 부족할 때 +{C.batteryOutput}", label);
                     break;
+                case BuildingType.Cooler:
+                    GUILayout.Label($"{EffectOf(b.type)} (모두 합쳐 -{100f * (1f - S.NoiseLeft):0}%) · 전력 {S.PowerOf(b)}", label);
+                    break;
+                case BuildingType.Depot:
+                    GUILayout.Label($"가까운 채굴기 {St.miners.FindAll(m => m.Active && S.DepotFor(m) == b).Count}대가 {100f * (C.depotSpeed - 1f):0}% 빨리 캠 · 전력 {S.PowerOf(b)}", label);
+                    break;
                 case BuildingType.RepairBay:
-                    GUILayout.Label(EffectOf(b.type) + $" · 근처 메카 +{C.mechRepairHps} HP/초 · 전력 {S.PowerOf(b)}", label);
+                    GUILayout.Label(EffectOf(b.type) + $" · 전력 {S.PowerOf(b)}", label);
                     ProductionPanel(b);
                     break;
                 default:
@@ -332,13 +344,13 @@ namespace DeepColony.Game
             {
                 Landscape.Plain => "평원 · 넓은 건설 부지",
                 Landscape.Ridge => $"암릉 · 채굴 진동 {C.ridgeNoiseScale:0%}",
-                Landscape.OreBelt => $"광맥 지대 · 광맥 생산 ×{S.VeinBonus(region)}",
+                Landscape.OreBelt => $"황금 페라이트 지대 · 광맥 생산 ×{S.VeinBonus(region)}",
                 Landscape.Wreck => $"추락선 · 개척 시 광물 +{S.Salvage(region)}",
                 _ => "착륙지"
             };
             GUILayout.Label($"<b>{RegionName(region)} · {title}</b>", label);
-            string crystal = r.tier >= C.crystalMinTier ? " · 결정맥 1" : "";
-            GUILayout.Label($"등급 {r.tier + 1} · 광맥 {S.DepositsIn(region, Deposit.Vein).Count}{crystal} · 기본 {C.tierRate[r.tier]}/초", label);
+            string crystal = r.tier >= C.crystalMinTier ? " · 제노 결정맥 1" : "";
+            GUILayout.Label($"등급 {r.tier + 1} · 황금 페라이트 {S.DepositsIn(region, Deposit.Vein).Count}{crystal} · 기본 {C.tierRate[r.tier]}/초", label);
             if (!S.IsClaimable(region))
             {
                 GUILayout.Label("개척한 칸과 붙어 있어야 개척할 수 있습니다.", label);
@@ -362,18 +374,17 @@ namespace DeepColony.Game
 
         void MinerButton(int gx, int gy, int region, Deposit deposit)
         {
-            string count = $"칸 {S.MinerCount(region)}/{C.minersPerDepth}대";
             bool fits = S.CanPlaceMinerAt(gx, gy);
-            GUI.enabled = fits && S.MinerCount(region) < C.minersPerDepth;
+            GUI.enabled = fits;
             if (deposit == Deposit.Crystal)
             {
-                if (GUILayout.Button($"<b>결정 채굴기</b> 2×2 · {C.crystalMinerCost} · ⚡{C.crystalMinerPower} — {count}")) Do(S.PlaceMiner(gx, gy));
+                if (GUILayout.Button($"<b>결정 채굴기</b> 2×2 · {C.crystalMinerCost} · ⚡{C.crystalMinerPower} — 로봇 1")) Do(S.PlaceMiner(gx, gy));
             }
             else
             {
                 int tier = St.regions[region].tier;
                 float rate = C.tierRate[tier] * (deposit == Deposit.Vein ? S.VeinBonus(region) : 1f) * S.BonusOf(Research.Mining);
-                if (GUILayout.Button($"<b>채굴기</b> {C.minerCost} · ⚡{C.minerPower} — 광물 +{rate:0.#}/초, 진동 +{S.BaseNoise(region):0.##}/초, {count}")) Do(S.PlaceMiner(gx, gy));
+                if (GUILayout.Button($"<b>채굴기</b> {C.minerCost} · ⚡{C.minerPower} — 광물 +{rate:0.#}/초, 진동 +{S.BaseNoise(region):0.##}/초, 로봇 1")) Do(S.PlaceMiner(gx, gy));
             }
             PreviewButton(gx, gy, GameSession.MinerSize, GameSession.MinerSize, fits);
             GUI.enabled = true;
@@ -398,10 +409,10 @@ namespace DeepColony.Game
 
         void MinerPanel(Miner m)
         {
-            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (광맥)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active, m.harm, S.MinerMaxHp);
+            FacilityHeader(m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}{(m.onVein ? " (황금 페라이트)" : "")}", m.Built, SiteState(m.builder, m.walk, m.build), m.Active, m.harm, S.MinerMaxHp);
             GUILayout.Label(m.crystal
-                ? $"남은 결정 {S.ReserveOf(m):0} · 결정 1개/{C.crystalInterval}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
-                : $"남은 양 {S.ReserveOf(m):0} · 광물 +{S.OreRateOf(m):0.#}/초{(m.level > 1 ? $" · 결정 1개/{C.deepCrystalInterval:0}초" : "")} · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);
+                ? $"남은 결정 {S.ReserveOf(m):0} · 결정 1개/{C.crystalInterval / S.DigSpeedOf(m):0.#}초 · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}"
+                : $"남은 양 {S.ReserveOf(m):0} · 광물 +{S.OreRateOf(m):0.#}/초{(m.level > 1 ? $" · 결정 1개/{C.deepCrystalInterval / S.DigSpeedOf(m):0}초" : "")} · 진동 {S.NoiseOf(m):0.#}/초 · 전력 {S.PowerOf(m)}", label);
             if (!m.crystal)
             {
                 if (m.level == 1) GUILayout.Label($"깊이 파면 생산 ×{C.minerUpgradeOutputMul}, 남은 양 ×{C.minerUpgradeYieldMul}, 결정 1개/{C.deepCrystalInterval:0}초, 대신 진동 ×{C.minerUpgradeNoiseMul}", label);
@@ -438,7 +449,7 @@ namespace DeepColony.Game
                 if (GUILayout.Button($"{GameSession.NameOf(t)}{progress} ✕", GUILayout.Width(140f))) S.CancelMech(b, i);
             }
             GUILayout.EndHorizontal();
-            if (!b.Active) GUILayout.Label("<color=#ffb040>정비소가 멈춰 생산도 멈췄습니다</color>", label);
+            if (!b.Active) GUILayout.Label("<color=#ffb040>공장이 멈춰 생산도 멈췄습니다</color>", label);
         }
 
         void MechPanel()

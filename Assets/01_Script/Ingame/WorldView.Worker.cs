@@ -140,7 +140,7 @@ namespace DeepColony.Game
                     if (bot.job != null && Equals(j.key, bot.job)) (site, size) = (j.site, j.size);
                 if (bot.carrying)
                 {
-                    if (Digs(bot)) (site, size) = HqSite();
+                    if (Digs(bot)) (site, size) = DropSite(bot);
                     else DropCargo(bot);
                 }
                 if (site == bot.site && bot.planned) continue;

@@ -636,7 +636,12 @@ namespace DeepColony.Game
                 else if (s.DepositAt(sel.a, sel.b) != Deposit.None)
                     ShowFootprint(sel.a, sel.b, GameSession.MinerSize, GameSession.MinerSize, Selected);
                 else ShowFootprint(sel.a, sel.b, 1, 1, Selected);
-                if (b != null ? b.type == BuildingType.Gun : s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.gunRange);
+                if (b != null && b.type == BuildingType.Depot)
+                {
+                    var (x, z) = s.BuildingCenter(b);
+                    ShowRing(V(x, z), s.Config.depotRange);
+                }
+                else if (b != null ? b.type == BuildingType.Gun : s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.gunRange);
             }
             else if (sel.kind == SelKind.Hq) ShowRing(Hq, s.Config.hqCannonRange);
             if (previewArea.HasValue && sel.kind == SelKind.Cell &&
