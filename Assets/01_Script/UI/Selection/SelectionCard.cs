@@ -9,9 +9,8 @@ namespace DeepColony.Game
     // 왼쪽 아래 선택 정보. 고른 것마다 카드 하나를 만든다
     public class SelectionCard : HudPanel
     {
-        const int MaxMechsShown = 12;
-
         readonly BuildMenu menu;
+        readonly SquadCard squad;
         readonly VisualElement card;
         VisualElement lines, actions;
         // 이 값이 달라질 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다
@@ -22,6 +21,7 @@ namespace DeepColony.Game
         public SelectionCard(GameHud hud, BuildMenu menu) : base(hud)
         {
             this.menu = menu;
+            squad = new SquadCard(hud);
             card = hud.Root.Q("card");
         }
 
@@ -56,6 +56,7 @@ namespace DeepColony.Game
             if (shape == cardShape)
             {
                 base.Refresh();
+                if (seen.kind == SelKind.Mech) squad.Refresh();
                 return;
             }
             cardShape = shape;
@@ -67,7 +68,7 @@ namespace DeepColony.Game
                 {
                     case SelKind.Region: RegionCard(gx); break;
                     case SelKind.Hq: HqCard(); break;
-                    case SelKind.Mech: SquadCard(); break;
+                    case SelKind.Mech: squad.Build(card); break;
                     case SelKind.Cell when miner != null: MinerCard(miner); break;
                     case SelKind.Cell when building != null: BuildingCard(building); break;
                     case SelKind.Cell when menu.Hovered != null: PlanCard(menu.Hovered); break;
@@ -300,26 +301,6 @@ namespace DeepColony.Game
         IEnumerable<int> MechIds()
         {
             foreach (var m in Game.View.Mechs.Picked) yield return m.id;
-        }
-
-        // 메카의 명령은 오른쪽 클릭뿐이라 버튼 없이 상태만 보여 준다
-        void SquadCard()
-        {
-            var squad = Box(card, "screen squad");
-            // 줄바꿈하는 상자는 내용에 맞춰 넓어지지 않아서 너비를 직접 준다
-            squad.style.width = 16f + 52f * Mathf.Min(seenMechs, MaxMechsShown / 2);
-            int n = 0;
-            foreach (var m in Game.View.Mechs.Picked)
-            {
-                if (n++ == MaxMechsShown) break;
-                var chip = Box(squad, "mech");
-                Thumb(chip, m.type.ToString());
-                Gauge(chip, "gauge-thin", () => m.hp / m.maxHp);
-                var off = Icon(chip, "power");
-                Bind(() => Show(off, !m.Active));
-                Tip(chip, () => $"{Names.Of(m.type)} HP {Mathf.CeilToInt(m.hp)}/{m.maxHp:0}" + (m.Active ? "" : "\n<color=#ffae3b>전력이 모자라 멈췄습니다</color>"));
-            }
-            if (seenMechs > MaxMechsShown) Text(squad, "mech-more", () => $"외 {seenMechs - MaxMechsShown}기");
         }
     }
 }

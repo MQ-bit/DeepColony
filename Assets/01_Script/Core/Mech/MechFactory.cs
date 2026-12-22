@@ -4,7 +4,7 @@ using static DeepColony.Core.ColonyMap;
 
 namespace DeepColony.Core
 {
-    // 메카 생산과 수리. 인원은 생산을 걸 때 메카로 넘어가며, 파괴되면 돌아오지 않는다.
+    // 메카 생산, 수리, 해체. 인원은 생산을 걸 때 메카로 넘어가며, 파괴되면 돌아오지 않는다.
     public class MechFactory
     {
         readonly GameConfig config;
@@ -80,6 +80,44 @@ namespace DeepColony.Core
             if (index == 0) b.produce = 0f;
         }
 
+        /// <summary>가장 가까운 켜진 메카 공장. 없으면 null.</summary>
+        public Building NearestBay(Mech m)
+        {
+            Building best = null;
+            float bestD = float.MaxValue;
+            foreach (var b in state.buildings)
+            {
+                if (b.type != BuildingType.RepairBay || !b.Active) continue;
+                float d = DistTo(b, m);
+                if (d >= bestD) continue;
+                bestD = d;
+                best = b;
+            }
+            return best;
+        }
+
+        /// <summary>메카가 그 범위 안에 들어와 있는 켜진 메카 공장. 없으면 null.</summary>
+        public Building BayFor(Mech m) => NearestBay(m) is Building b && DistTo(b, m) <= config.Of(BuildingType.RepairBay).range ? b : null;
+
+        float DistTo(Building b, Mech m)
+        {
+            var c = map.BuildingCenter(b);
+            return Dist(m.x, m.z, c.x, c.z);
+        }
+
+        public float OreRefundOf(Mech m) => (float)Math.Floor(config.mechs[(int)m.type].ore / 2f);
+
+        public int CrystalRefundOf(Mech m) => config.mechs[(int)m.type].crystal / 2;
+
+        internal void Dismantle(Mech m)
+        {
+            state.mechs.Remove(m);
+            state.ore += OreRefundOf(m);
+            state.crystals += CrystalRefundOf(m);
+            state.crew += config.mechs[(int)m.type].crew;
+            power.SettleWorkers();
+        }
+
         internal void StepMechProduction(float dt)
         {
             foreach (var b in state.buildings)
@@ -101,15 +139,7 @@ namespace DeepColony.Core
             }
             foreach (var m in state.mechs)
             {
-                if (m.hp >= m.maxHp) continue;
-                foreach (var b in state.buildings)
-                {
-                    if (b.type != BuildingType.RepairBay || !b.Active) continue;
-                    var c = map.BuildingCenter(b);
-                    if (Dist(m.x, m.z, c.x, c.z) > config.Of(BuildingType.RepairBay).range) continue;
-                    m.hp = Math.Min(m.maxHp, m.hp + config.Of(BuildingType.RepairBay).repairHps * dt);
-                    break;
-                }
+                if (m.hp < m.maxHp && BayFor(m) != null) m.hp = Math.Min(m.maxHp, m.hp + config.Of(BuildingType.RepairBay).repairHps * dt);
             }
         }
     }

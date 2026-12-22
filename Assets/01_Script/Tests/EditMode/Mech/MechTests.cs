@@ -43,6 +43,108 @@ public class MechTests : SessionTestBase
     }
 
     [Test]
+    public void Dismantle_WalksToTheBay_ThenReturnsAllCrewAndHalfTheCost()
+    {
+        var c = s.Map.BuildingCenter(Bay());
+        var m = Spawn(MechType.Cinder, -12f, 0f);
+        var stats = s.Config.mechs[(int)MechType.Cinder];
+        int crew = s.State.crew, crystals = s.State.crystals, total = s.Crew.CrewTotal;
+        Assert.IsNull(s.Squad.OrderDismantle(m));
+        Run(0.5f);
+        Assert.IsTrue(s.State.mechs.Contains(m), "공장에 닿기 전에는 그대로다");
+        Assert.AreEqual(crew, s.State.crew);
+        for (int i = 0; i < 200 && s.State.mechs.Contains(m); i++)
+        {
+            float ore = s.State.ore;
+            Run(s.Config.tick);
+            if (!s.State.mechs.Contains(m)) Assert.AreEqual(ore + (float)System.Math.Floor(stats.ore / 2f), s.State.ore, 1f, "한 틱에 캔 광물만큼만 다르다");
+        }
+        Assert.IsFalse(s.State.mechs.Contains(m));
+        Assert.LessOrEqual(ColonyMap.Dist(m.x, m.z, c.x, c.z), s.Config.Of(BuildingType.RepairBay).range);
+        Assert.AreEqual(crew + stats.crew, s.State.crew);
+        Assert.AreEqual(total, s.Crew.CrewTotal, "메카에 탄 로봇도 상한에 들어 있었으므로 전체 수는 그대로다");
+        Assert.AreEqual(crystals + stats.crystal / 2, s.State.crystals);
+        Assert.IsFalse(s.Notices.Exists(n => n.Contains("파괴")), "해체는 파괴로 알리지 않는다");
+    }
+
+    [Test]
+    public void Dismantle_IsCancelledByAnotherOrder()
+    {
+        Bay();
+        var m = Spawn(MechType.Kestrel, -12f, 0f);
+        s.Squad.OrderDismantle(m);
+        Run(0.5f);
+        s.Squad.OrderMove(m, -12f, 0f);
+        Run(10f);
+        Assert.IsTrue(s.State.mechs.Contains(m));
+        s.Squad.OrderDismantle(m);
+        s.Squad.OrderAttack(m, Scout(-12f, 5f, 9999f));
+        Run(10f);
+        Assert.IsTrue(s.State.mechs.Contains(m));
+    }
+
+    [Test]
+    public void Dismantle_NeedsARunningBay_AndStopsWhenItIsLost()
+    {
+        var bay = Bay();
+        var m = Spawn(MechType.Kestrel, -12f, 0f);
+        bay.enabled = false;
+        Assert.IsNotNull(s.Squad.OrderDismantle(m));
+        Assert.IsFalse(m.dismantling);
+        bay.enabled = true;
+        Assert.IsNull(s.Squad.OrderDismantle(m));
+        Run(0.5f);
+        s.Construction.DemolishBuilding(bay);
+        Run(0.2f);
+        Assert.IsFalse(m.dismantling || m.moving);
+        Assert.IsTrue(s.State.mechs.Contains(m));
+        Assert.IsTrue(s.Notices.Exists(n => n.Contains("해체 취소")));
+    }
+
+    [Test]
+    public void Dismantle_BayLostOnTheWay_GoesToAnother()
+    {
+        var bay = Bay();
+        BuildAndFinish(0, 2, BuildingType.RepairBay);
+        var m = Spawn(MechType.Kestrel, 12f, -12f);
+        Assert.AreSame(bay, s.Factory.NearestBay(m));
+        s.Squad.OrderDismantle(m);
+        s.Construction.DemolishBuilding(bay);
+        Run(20f);
+        Assert.IsFalse(s.State.mechs.Contains(m));
+    }
+
+    [Test]
+    public void Dismantle_UnreachableBay_GivesUp()
+    {
+        Bay();
+        var m = Spawn(MechType.Kestrel, -12f, 0f);
+        // 꺼진 채굴기 네 대로 메카가 선 칸을 바람개비처럼 둘러막는다
+        int x = (int)((m.x + s.Map.HalfWorld) / s.Config.cellSize), y = (int)((m.z + s.Map.HalfWorld) / s.Config.cellSize);
+        foreach (var (gx, gy) in new[] { (x - 2, y), (x, y + 1), (x + 1, y - 1), (x - 1, y - 2) })
+            s.State.miners.Add(new Miner { gx = gx, gy = gy, region = s.Map.RegionOfCell(gx, gy) });
+        s.Squad.OrderDismantle(m);
+        Run(2f);
+        Assert.IsTrue(s.State.mechs.Contains(m));
+        Assert.IsFalse(m.dismantling);
+        Assert.IsTrue(s.Notices.Exists(notice => notice.Contains("길이 없습니다")));
+    }
+
+    [Test]
+    public void Dismantle_ParkedMech_WaitsForPower()
+    {
+        Bay();
+        var m = Spawn(MechType.Kestrel, -12f, 0f);
+        m.enabled = false;
+        s.Squad.OrderDismantle(m);
+        Run(5f);
+        Assert.IsTrue(s.State.mechs.Contains(m) && m.dismantling, "멈춘 메카는 걷지 못하지만 명령은 남는다");
+        m.enabled = true;
+        Run(20f);
+        Assert.IsFalse(s.State.mechs.Contains(m));
+    }
+
+    [Test]
     public void Mech_PowerShortageParksIt_ThenRestartsAtDawn()
     {
         var bay = Bay();
