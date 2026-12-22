@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+
+namespace DeepColony.Core
+{
+    public enum Phase { Mining, Alarm, Combat, Maintenance, Lost }
+
+    [Serializable]
+    public class GameState
+    {
+        public Phase phase = Phase.Mining;
+        public float time;
+        /// <summary>본부 체력.</summary>
+        public float hp;
+        public bool hqLost;
+        public float ore;
+        public int crystals;
+        public float vibration;
+        public int startRegion;
+        public List<Region> regions = new List<Region>();
+        public List<Miner> miners = new List<Miner>();
+        public List<Building> buildings = new List<Building>();
+        public List<Enemy> enemies = new List<Enemy>();
+        public List<Mech> mechs = new List<Mech>();
+        public List<PendingSpawn> spawnQueue = new List<PendingSpawn>();
+        public int nextId = 1;
+        public int nextOrder = 1;
+
+        public bool envClockStarted;
+        /// <summary>침공 시계가 돈 시간. 침공 세기와 최고 기록의 기준이다.</summary>
+        public float survived;
+        public float sinceMaintenance;
+        public float phaseTimer;
+        public int defenses;
+        public int waveNumber;
+        public int[] waveDirs = new int[0];
+        /// <summary>다음 침공 방향 후보 넷. 앞에서부터 몇 개를 쓸지는 InvasionClock.NextDirs가 정한다.</summary>
+        public int[] nextDirs = new int[0];
+        public int crew;
+        /// <summary>전력이 모자라 멈춘 작업 로봇 수. crew에 포함된다.</summary>
+        public int crewOff;
+        /// <summary>작업 로봇 생산 대기열. 취소하면 돌려줄 광물을 담고, 맨 앞을 crewProgress초째 만드는 중이다.</summary>
+        public List<float> crewQueue = new List<float>();
+        public float crewProgress;
+        /// <summary>본부 연구 단계. 인덱스 = Research.</summary>
+        public int[] research = new int[4];
+        /// <summary>끝낸 첫 안내 목표 수. 건물이 부서져도 되돌아가지 않는다.</summary>
+        public int goal;
+        /// <summary>칸마다 남은 지표 암석 광물. 0이면 돌이 없다.</summary>
+        public float[] rocks = new float[0];
+        /// <summary>칸마다 채굴기가 캘 수 있는 남은 양. 결정맥 칸은 결정 개수다.</summary>
+        public float[] ground = new float[0];
+        /// <summary>채굴기가 다 캐서 구덩이가 남은 자리(2×2의 남서쪽 칸 번호).</summary>
+        public List<int> pits = new List<int>();
+        public float stored;
+        public int waveSize;
+        public float waveHp;
+
+        public float repairCooldown;
+        public float emergencyCooldown;
+
+        public float totalOreMined;
+        public string lastDamageCause = "";
+        public uint rng = 2463534242u;
+        public uint mapSeed;
+
+        public bool Over => phase == Phase.Lost;
+
+        /// <summary>로봇 생산과 연구를 할 수 있는 본부가 하나라도 있는지.</summary>
+        public bool HasHq => !hqLost || CountOf(BuildingType.Hq, true) > 0;
+
+        public int CountOf(BuildingType t, bool activeOnly)
+        {
+            int n = 0;
+            foreach (var b in buildings) if (b.type == t && (activeOnly ? b.Active : true)) n++;
+            return n;
+        }
+    }
+}

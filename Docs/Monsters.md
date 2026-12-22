@@ -57,7 +57,7 @@
 
 | 위치 | 하는 일 |
 |---|---|
-| `Core/GameSession.Monsters.cs` | 표적 선택, 공격, 시설 파괴와 회복, 웨이브 구성 |
+| `Core/Monster/MonsterBattle.cs`, `Core/Invasion/InvasionClock.cs` | 표적 선택, 공격, 시설 파괴와 회복. 웨이브 구성은 `InvasionClock` |
 | `Ingame/MonsterRig.cs` | 절차적 동작 (걷기, 날갯짓, 공격, 움찔, 뒤집히거나 추락해 죽기) |
 | `Ingame/WorldView.Monsters.cs` | 프리팹 표시, 산성 침·뼈 침·내려치기 효과 |
 | `Ingame/WorldView.Impact.cs` | 몬스터와 메카가 맞고 죽는 순간의 반응 (밀림, 번쩍임, 얼룩, 먼지, 연쇄 폭발). RTS라서 카메라는 흔들지 않는다 |

@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using static DeepColony.Core.ColonyMap;
+
+namespace DeepColony.Core
+{
+    // 몬스터의 이동·공격과 이를 막는 기관포·본부포, 시설 파괴. Nibbler는 메카를 지나치며 물고, 나머지는 표적 앞에 멈춰 선다.
+    public class MonsterBattle
+    {
+        readonly GameConfig config;
+        readonly GameState state;
+        readonly List<string> notices;
+        readonly ColonyMap map;
+        readonly ResearchLab lab;
+        readonly Construction construction;
+
+        internal MonsterBattle(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab, Construction construction)
+        {
+            this.config = config;
+            this.state = state;
+            this.notices = notices;
+            this.map = map;
+            this.lab = lab;
+            this.construction = construction;
+        }
+
+        internal void StepGuns(float dt)
+        {
+            var s = state;
+            foreach (var b in s.buildings)
+            {
+                var target = TargetOf(b);
+                if (target != null) target.hp -= lab.GunDps(b.level) * dt;
+            }
+            var hqTarget = HqTarget();
+            if (hqTarget != null) hqTarget.hp -= lab.HqCannonDps * dt;
+        }
+
+        public Enemy TargetOf(Building b)
+        {
+            if (!b.Active || b.type != BuildingType.Gun) return null;
+            var c = map.CellCenter(b.gx, b.gy);
+            return PickTarget(e => Dist(e.x, e.z, c.x, c.z) <= config.Of(BuildingType.Gun).range);
+        }
+
+        public Enemy HqTarget() => state.hqLost ? null : PickTarget(e => map.DistToHq(e) <= config.hq.range);
+
+        // 본부에 가장 가까운 적, 같으면 먼저 등장한 적
+        Enemy PickTarget(Predicate<Enemy> inRange)
+        {
+            Enemy best = null;
+            float bestD = 0f;
+            foreach (var e in state.enemies)
+            {
+                if (e.hp <= 0f || !inRange(e)) continue;
+                float d = map.DistToHq(e);
+                if (best == null || d < bestD - 1e-4f || (Math.Abs(d - bestD) <= 1e-4f && e.id < best.id))
+                {
+                    best = e;
+                    bestD = d;
+                }
+            }
+            return best;
+        }
+
+        public string EmergencyFire(float x, float z)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (state.emergencyCooldown > 0f) return $"재사용까지 {Math.Ceiling(state.emergencyCooldown)}초";
+            foreach (var e in state.enemies)
+                if (Dist(e.x, e.z, x, z) <= config.emergencyRadius) e.hp -= lab.EmergencyDamage;
+            RemoveDead();
+            state.emergencyCooldown = config.emergencyCooldown;
+            return null;
+        }
+
+        internal void RemoveDead()
+        {
+            foreach (var e in state.enemies)
+            {
+                int drop = config.monsterCrystals[(int)e.type];
+                if (e.hp > 0f || drop == 0) continue;
+                state.crystals += drop;
+                notices.Add($"{Names.Of(e.type)} 처치 — 결정 +{drop}");
+            }
+            state.enemies.RemoveAll(e => e.hp <= 0f);
+        }
+
+        internal void StepMovement(float dt)
+        {
+            var s = state;
+            for (int i = s.enemies.Count - 1; i >= 0; i--)
+            {
+                var e = s.enemies[i];
+                if (StepMonsterAttack(e, dt)) continue;
+                var goal = GoalOf(e);
+                float d = Dist(e.x, e.z, goal.x, goal.z), stop = s.hqLost ? 0f : config.hqRadius;
+                if (d > stop)
+                {
+                    // 블록 중심에 도착하고 남은 거리는 같은 틱의 다음 구간으로 넘긴다.
+                    float step = (d > 14f ? config.approachSpeed * config.monsterSpeed[(int)e.type] / config.monsterSpeed[0] : e.speed) * PaceOf(e) * dt;
+                    while (step > 0 && Dist(e.x, e.z, goal.x, goal.z) > stop)
+                    {
+                        float tx = goal.x, tz = goal.z;
+                        int target = e.targetBlock;
+                        if (target >= 0 && map.NextBlock(target) != target)
+                        {
+                            tx = (target % map.BlocksPerSide * 2 + 1) * config.cellSize - map.HalfWorld;
+                            tz = (target / map.BlocksPerSide * 2 + 1) * config.cellSize - map.HalfWorld;
+                        }
+                        float remaining = Dist(e.x, e.z, tx, tz);
+                        if (remaining <= step)
+                        {
+                            e.x = tx;
+                            e.z = tz;
+                            step -= remaining;
+                            if (target >= 0) e.targetBlock = map.NextBlock(target);
+                        }
+                        else
+                        {
+                            e.x += (tx - e.x) / remaining * step;
+                            e.z += (tz - e.z) / remaining * step;
+                            break;
+                        }
+                    }
+                    if (Dist(e.x, e.z, goal.x, goal.z) > stop) continue;
+                }
+                if (s.hqLost) continue;
+                s.hp -= e.damage;
+                s.lastDamageCause = CauseOf(e);
+                s.enemies.RemoveAt(i);
+            }
+        }
+
+        static string CauseOf(Enemy e) => $"{Dirs.Names[e.dir]}쪽에서 들어온 {Names.Of(e.type)}";
+
+        /// <summary>사거리 안에서 가장 가까운 표적. 붙잡는 메카(Bastion)가 있으면 먼저 노린다. Nibbler는 길을 막은 시설만 노린다.</summary>
+        public MonsterTarget? TargetOf(Enemy e)
+        {
+            float range = config.monsterRange[(int)e.type], best = float.PositiveInfinity;
+            MonsterTarget? found = null;
+            void Consider(float d, float limit, MonsterTarget t)
+            {
+                if (d > limit || d >= best) return;
+                best = d;
+                found = t;
+            }
+            if (e.type != MonsterType.Nibbler)
+            {
+                foreach (var m in state.mechs)
+                    if (m.hp > 0f && config.mechs[(int)m.type].block > 0f)
+                        Consider(Dist(e.x, e.z, m.x, m.z), range, new MonsterTarget { mech = m, x = m.x, z = m.z });
+                if (found != null) return found;
+            }
+            foreach (var b in state.buildings)
+            {
+                var size = SizeOf(b.type);
+                var c = map.BuildingCenter(b);
+                Consider(map.DistToArea(e.x, e.z, b.gx, b.gy, size.w, size.h), range, new MonsterTarget { building = b, x = c.x, z = c.z });
+            }
+            foreach (var m in state.miners)
+            {
+                var c = map.CellCenter(m.gx, m.gy);
+                float shift = (MinerSize - 1) * config.cellSize * 0.5f;
+                Consider(map.DistToArea(e.x, e.z, m.gx, m.gy, MinerSize, MinerSize), range, new MonsterTarget { miner = m, x = c.x + shift, z = c.z + shift });
+            }
+            if (e.type == MonsterType.Nibbler) return found;
+            foreach (var m in state.mechs)
+                if (m.hp > 0f) Consider(Dist(e.x, e.z, m.x, m.z), range, new MonsterTarget { mech = m, x = m.x, z = m.z });
+            if (state.hqLost) return found;
+            var hq = map.HqPos;
+            Consider(map.DistToHq(e) - config.hqRadius, Math.Min(range, config.monsterHqRange), new MonsterTarget { x = hq.x, z = hq.z });
+            return found;
+        }
+
+        /// <summary>적이 향하는 곳. 본부를 잃으면 가장 가까운 시설이다.</summary>
+        (float x, float z) GoalOf(Enemy e)
+        {
+            var goal = map.HqPos;
+            if (!state.hqLost) return goal;
+            float best = float.PositiveInfinity;
+            foreach (var b in state.buildings)
+            {
+                var size = SizeOf(b.type);
+                float d = map.DistToArea(e.x, e.z, b.gx, b.gy, size.w, size.h);
+                if (d < best) (best, goal) = (d, map.BuildingCenter(b));
+            }
+            foreach (var m in state.miners)
+            {
+                float d = map.DistToArea(e.x, e.z, m.gx, m.gy, MinerSize, MinerSize);
+                var c = map.CellCenter(m.gx, m.gy);
+                float shift = (MinerSize - 1) * config.cellSize * 0.5f;
+                if (d < best) (best, goal) = (d, (c.x + shift, c.z + shift));
+            }
+            return goal;
+        }
+
+        public static bool IsRanged(MonsterType type) => type == MonsterType.Spitter || type == MonsterType.Flapper;
+
+        // 원거리는 같은 방향의 근접을 앞세운다. 아주 멈추면 근접이 막혔을 때 침공이 끝나지 않아 늦추기만 한다
+        float PaceOf(Enemy e)
+        {
+            if (!IsRanged(e.type) || state.hqLost) return 1f;
+            float pace = 1f, d = map.DistToHq(e);
+            foreach (var o in state.enemies)
+            {
+                if (IsRanged(o.type) || o.dir != e.dir || o.hp <= 0f) continue;
+                if (map.DistToHq(o) < d - MechSquad.FormationGap) return 1f;
+                pace = 0.3f;
+            }
+            return pace;
+        }
+
+        // 멈춰 서서 공격 중이면 true
+        bool StepMonsterAttack(Enemy e, float dt)
+        {
+            float damage = config.monsterDps[(int)e.type] * dt;
+            if (e.type == MonsterType.Nibbler)
+            {
+                var contact = ContactOf(e, out bool blocked);
+                if (contact != null) contact.hp -= damage;
+                if (blocked) return true;
+            }
+            if (!(TargetOf(e) is MonsterTarget t)) return false;
+            if (t.mech != null) t.mech.hp -= damage;
+            else if (t.building != null) t.building.harm += damage;
+            else if (t.miner != null) t.miner.harm += damage;
+            else state.hp -= damage;
+            if (t.mech == null) state.lastDamageCause = CauseOf(e);
+            return true;
+        }
+
+        /// <summary>본부·시설·채굴기·메카의 시야에 들어왔거나 켜진 레이더에 잡힌 적인지.</summary>
+        public bool IsSpotted(Enemy e)
+        {
+            if (!state.hqLost && Dist(e.x, e.z, 0f, 0f) <= config.hqRadius + config.sightRange) return true;
+            foreach (var b in state.buildings)
+            {
+                if (!b.Built) continue;
+                var c = map.BuildingCenter(b);
+                if (Dist(e.x, e.z, c.x, c.z) <= (b.type == BuildingType.Radar && b.Active ? config.Of(BuildingType.Radar).range : config.sightRange)) return true;
+            }
+            foreach (var m in state.miners)
+            {
+                var c = map.CellCenter(m.gx, m.gy);
+                if (m.Built && Dist(e.x, e.z, c.x, c.z) <= config.sightRange) return true;
+            }
+            foreach (var m in state.mechs)
+                if (Dist(e.x, e.z, m.x, m.z) <= config.sightRange) return true;
+            return false;
+        }
+
+        /// <summary>적이 닿아 공격하는 메카. 붙잡는 메카(block)면 적은 그 자리에 멈춘다.</summary>
+        public Mech ContactOf(Enemy e, out bool blocked)
+        {
+            blocked = false;
+            Mech touch = null;
+            foreach (var m in state.mechs)
+            {
+                if (m.hp <= 0f) continue;
+                float d = Dist(e.x, e.z, m.x, m.z);
+                float block = config.mechs[(int)m.type].block;
+                if (block > 0f && d <= block)
+                {
+                    blocked = true;
+                    return m;
+                }
+                if (touch == null && d <= config.monsterRange[(int)e.type]) touch = m;
+            }
+            return touch;
+        }
+
+        // 파괴되면 환급은 없지만 안에 있던 작업 로봇과 생산 대기열 비용은 돌아온다
+        internal void StepStructures(float dt)
+        {
+            bool fighting = state.phase == Phase.Combat || state.enemies.Count > 0;
+            float heal = fighting ? 0f : config.structureRepairHps * dt;
+            for (int i = state.buildings.Count - 1; i >= 0; i--)
+            {
+                var b = state.buildings[i];
+                if (b.harm < lab.MaxHpOf(b))
+                {
+                    b.harm = Math.Max(0f, b.harm - heal);
+                    continue;
+                }
+                construction.RemoveBuilding(b);
+                notices.Add($"{Names.Of(b.type)} 파괴");
+            }
+            for (int i = state.miners.Count - 1; i >= 0; i--)
+            {
+                var m = state.miners[i];
+                if (m.harm < lab.MaxHpOf(m))
+                {
+                    m.harm = Math.Max(0f, m.harm - heal);
+                    continue;
+                }
+                construction.RemoveMiner(m);
+                notices.Add("채굴기 파괴");
+            }
+        }
+    }
+}

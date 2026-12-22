@@ -47,17 +47,17 @@ namespace DeepColony.Game
             DrawView(cam);
 
             var st = s.State;
-            foreach (var m in st.miners) FillCells(m.gx, m.gy, GameSession.MinerSize, GameSession.MinerSize, BuildingColor, m.Built);
+            foreach (var m in st.miners) FillCells(m.gx, m.gy, ColonyMap.MinerSize, ColonyMap.MinerSize, BuildingColor, m.Built);
             foreach (var b in st.buildings)
             {
-                var size = GameSession.SizeOf(b.type);
+                var size = ColonyMap.SizeOf(b.type);
                 FillCells(b.gx, b.gy, size.w, size.h, BuildingColor, b.Built);
             }
-            if (!st.hqLost) Dot(s.HqPos.x, s.HqPos.z, Mathf.RoundToInt(GameSession.HqSize * s.Config.cellSize * Side / span), BuildingColor);
+            if (!st.hqLost) Dot(s.Map.HqPos.x, s.Map.HqPos.z, Mathf.RoundToInt(ColonyMap.HqSize * s.Config.cellSize * Side / span), BuildingColor);
             foreach (var p in view.WorkerPositions) Dot(p.x, p.z, 3, UnitColor);
             foreach (var m in st.mechs) Dot(m.x, m.z, 5, UnitColor);
             foreach (var e in st.enemies)
-                if (s.IsSpotted(e)) Dot(e.x, e.z, e.type == MonsterType.Stomper ? 8 : 4, EnemyColor);
+                if (s.Battle.IsSpotted(e)) Dot(e.x, e.z, e.type == MonsterType.Stomper ? 8 : 4, EnemyColor);
 
             texture.SetPixels32(pixels);
             texture.Apply(false);
@@ -78,8 +78,8 @@ namespace DeepColony.Game
             int size = Mathf.Min(n, Mathf.Max(x1 - x0, y1 - y0) + 3);
             float meters = session.Config.cellsPerRegion * session.Config.cellSize;
             span = size * meters;
-            left = Mathf.Clamp((x0 + x1 + 1 - size) / 2, 0, n - size) * meters - session.HalfWorld;
-            bottom = Mathf.Clamp((y0 + y1 + 1 - size) / 2, 0, n - size) * meters - session.HalfWorld;
+            left = Mathf.Clamp((x0 + x1 + 1 - size) / 2, 0, n - size) * meters - session.Map.HalfWorld;
+            bottom = Mathf.Clamp((y0 + y1 + 1 - size) / 2, 0, n - size) * meters - session.Map.HalfWorld;
         }
 
         void BakeGround()
@@ -91,13 +91,13 @@ namespace DeepColony.Game
                 texture = new Texture2D(Side, Side, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             }
             float cells = span / Side / session.Config.cellSize;
-            int left0 = Mathf.RoundToInt((left + session.HalfWorld) / session.Config.cellSize), bottom0 = Mathf.RoundToInt((bottom + session.HalfWorld) / session.Config.cellSize);
+            int left0 = Mathf.RoundToInt((left + session.Map.HalfWorld) / session.Config.cellSize), bottom0 = Mathf.RoundToInt((bottom + session.Map.HalfWorld) / session.Config.cellSize);
             for (int y = 0; y < Side; y++)
                 for (int x = 0; x < Side; x++)
                 {
-                    int gx = left0 + (int)(x * cells), gy = bottom0 + (int)(y * cells), level = session.BlockLevel(gx / 2, gy / 2);
+                    int gx = left0 + (int)(x * cells), gy = bottom0 + (int)(y * cells), level = session.Map.BlockLevel(gx / 2, gy / 2);
                     // 개척하지 않은 칸은 어둡게 깔아 기지 범위를 드러낸다
-                    float light = session.State.regions[session.RegionOfCell(gx, gy)].claimed ? 1f : 0.5f;
+                    float light = session.State.regions[session.Map.RegionOfCell(gx, gy)].claimed ? 1f : 0.5f;
                     ground[y * Side + x] = new Color32((byte)((SoilColor.r + SoilStep.r * level) * light),
                         (byte)((SoilColor.g + SoilStep.g * level) * light), (byte)((SoilColor.b + SoilStep.b * level) * light), 255);
                 }
@@ -105,16 +105,16 @@ namespace DeepColony.Game
 
         void DrawResources()
         {
-            float cell = session.Config.cellSize, half = session.HalfWorld;
+            float cell = session.Config.cellSize, half = session.Map.HalfWorld;
             int x0 = Mathf.RoundToInt((left + half) / cell), y0 = Mathf.RoundToInt((bottom + half) / cell), n = Mathf.RoundToInt(span / cell);
             for (int gy = y0; gy < y0 + n; gy++)
                 for (int gx = x0; gx < x0 + n; gx++)
                 {
                     // 아직 캘 수 없는 칸의 자원은 어둡게 해 적과 기지가 먼저 보이게 한다
-                    float light = session.State.regions[session.RegionOfCell(gx, gy)].claimed ? 1f : 0.5f;
-                    if (session.RockAt(gx, gy) > 0f) Dot((gx + 0.5f) * cell - half, (gy + 0.5f) * cell - half, 2, Color32.Lerp(SoilColor, OreColor, light));
-                    if (gx % GameSession.MinerSize != 0 || gy % GameSession.MinerSize != 0) continue;
-                    var deposit = session.DepositAt(gx, gy);
+                    float light = session.State.regions[session.Map.RegionOfCell(gx, gy)].claimed ? 1f : 0.5f;
+                    if (session.Ore.RockAt(gx, gy) > 0f) Dot((gx + 0.5f) * cell - half, (gy + 0.5f) * cell - half, 2, Color32.Lerp(SoilColor, OreColor, light));
+                    if (gx % ColonyMap.MinerSize != 0 || gy % ColonyMap.MinerSize != 0) continue;
+                    var deposit = session.Ore.DepositAt(gx, gy);
                     if (deposit != Deposit.None) Dot((gx + 1) * cell - half, (gy + 1) * cell - half, 6, Color32.Lerp(SoilColor, deposit == Deposit.Crystal ? CrystalColor : OreColor, light));
                 }
         }
@@ -150,7 +150,7 @@ namespace DeepColony.Game
         void FillCells(int gx, int gy, int w, int h, Color32 c, bool built)
         {
             if (!built) c = Color32.Lerp(SoilColor, c, 0.5f);
-            float cell = session.Config.cellSize, half = session.HalfWorld;
+            float cell = session.Config.cellSize, half = session.Map.HalfWorld;
             Vector2Int a = ToPixel(gx * cell - half, gy * cell - half), b = ToPixel((gx + w) * cell - half, (gy + h) * cell - half);
             // 한 칸짜리 시설도 눈에 띄게 최소 크기를 둔다
             Fill(a.x, a.y, Mathf.Max(4, b.x - a.x), Mathf.Max(4, b.y - a.y), c);

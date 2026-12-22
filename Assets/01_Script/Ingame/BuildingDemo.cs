@@ -51,15 +51,15 @@ namespace DeepColony.Game
             st.ore = 99999f;
             st.crystals = 99;
             st.defenses = 9;
-            session.ClaimRegion(Start + 1);
-            foreach (var (type, _, lx, ly) in Layout) session.Build(Ox + lx, Oy + ly, type);
+            session.Construction.ClaimRegion(Start + 1);
+            foreach (var (type, _, lx, ly) in Layout) session.Construction.Build(Ox + lx, Oy + ly, type);
             // 시드 0 고정 매장물: 광맥 (2,12) (12,12) (12,4), 결정맥 (14,8)
-            session.PlaceMiner(Ox + 12, Oy + 4);
-            session.PlaceMiner(Ox + 14, Oy + 8);
-            session.PlaceMiner(Ox + 19, Oy + 6);
+            session.Construction.PlaceMiner(Ox + 12, Oy + 4);
+            session.Construction.PlaceMiner(Ox + 14, Oy + 8);
+            session.Construction.PlaceMiner(Ox + 19, Oy + 6);
             Advance(2.1f);
             foreach (var (_, level, lx, ly) in Layout)
-                if (level > 1) session.UpgradeBuilding(session.BuildingAt(Ox + lx, Oy + ly));
+                if (level > 1) session.Construction.UpgradeBuilding(session.Map.BuildingAt(Ox + lx, Oy + ly));
             Advance(2.1f);
 
             view = new WorldView(session, transform, art);
@@ -70,7 +70,7 @@ namespace DeepColony.Game
             foreach (var (type, level, lx, ly) in Layout)
             {
                 bool leveled = type == BuildingType.Gun || type == BuildingType.Solar;
-                labels.Add(($"{GameSession.NameOf(type)}{(leveled ? $" Lv{level}" : "")}", view.AreaCenter(Ox + lx, Oy + ly, GameSession.SizeOf(type).w, GameSession.SizeOf(type).h)));
+                labels.Add(($"{Names.Of(type)}{(leveled ? $" Lv{level}" : "")}", view.AreaCenter(Ox + lx, Oy + ly, ColonyMap.SizeOf(type).w, ColonyMap.SizeOf(type).h)));
             }
             labels.Add(("본부", view.Hq));
             labels.Add(("채굴기 (광맥)", view.AreaCenter(Ox + 12, Oy + 4, 2, 2)));

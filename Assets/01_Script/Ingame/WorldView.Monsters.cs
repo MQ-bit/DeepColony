@@ -50,9 +50,9 @@ namespace DeepColony.Game
                 foreach (var m in s.State.mechs)
                     if (m.hp > 0f && !Flies(a)) drift += Apart(a, drift, V(m.x, m.z), girth + s.Config.mechs[(int)m.type].radius, step);
                 // 근접은 사방으로 벌어져 표적을 에워싸고, 원거리는 옆으로만 벌어져 한 줄로 선다
-                if (GameSession.IsRanged(a.type) && s.TargetOf(a) is GameSession.MonsterTarget t)
+                if (MonsterBattle.IsRanged(a.type) && s.Battle.TargetOf(a) is MonsterTarget t)
                     drift = before + Vector3.ProjectOnPlane(drift - before, V(t.x - a.x, t.z - a.z).normalized);
-                monsterDrift[a] = Vector3.ClampMagnitude(drift, GameSession.IsRanged(a.type) ? RangedDriftMax : MonsterDriftMax);
+                monsterDrift[a] = Vector3.ClampMagnitude(drift, MonsterBattle.IsRanged(a.type) ? RangedDriftMax : MonsterDriftMax);
             }
         }
 
@@ -92,7 +92,7 @@ namespace DeepColony.Game
             step.y = 0f;
             t.position = at;
 
-            var target = s.TargetOf(e);
+            var target = s.Battle.TargetOf(e);
             var face = target.HasValue ? V(target.Value.x - e.x, target.Value.z - e.z) : step;
             if (face.sqrMagnitude > 1e-5f)
                 t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 420f * dt);
@@ -102,20 +102,20 @@ namespace DeepColony.Game
             FlashOnHit(e, go, rig);
             rig.walking = step.magnitude > 0.2f * dt;
             rig.odometer += step.magnitude;
-            bool biting = target.HasValue || (e.type == MonsterType.Nibbler && s.ContactOf(e, out _) != null);
+            bool biting = target.HasValue || (e.type == MonsterType.Nibbler && s.Battle.ContactOf(e, out _) != null);
             if (biting && rig.Current == MonsterRig.Motion.Idle) rig.Play(MonsterRig.Motion.Attack);
             if (e.type == MonsterType.Stomper && rig.TakeStep()) DustRing(at, 1.6f, 0.9f, 5);
             if (rig.TakeStrike()) Strike(e, rig, target);
         }
 
-        void Strike(Enemy e, MonsterRig rig, GameSession.MonsterTarget? target)
+        void Strike(Enemy e, MonsterRig rig, MonsterTarget? target)
         {
             var mouth = rig.mouth.position;
             var prey = target?.mech;
             if (e.type == MonsterType.Nibbler)
             {
                 Sparks(mouth, 3, 4f, TracerColor);
-                prey ??= s.ContactOf(e, out _);
+                prey ??= s.Battle.ContactOf(e, out _);
                 if (prey != null) HitMech(prey, rig.transform.position, 0.35f);
             }
             else if (e.type == MonsterType.Stomper)
@@ -182,16 +182,16 @@ namespace DeepColony.Game
         {
             if (!Application.isPlaying) return;
             foreach (var kv in buildingObjs)
-                if (kv.Key.harm >= s.MaxHpOf(kv.Key) && !s.State.buildings.Contains(kv.Key)) Collapse(kv.Value.transform.position);
+                if (kv.Key.harm >= s.Lab.MaxHpOf(kv.Key) && !s.State.buildings.Contains(kv.Key)) Collapse(kv.Value.transform.position);
             foreach (var kv in minerObjs)
-                if (kv.Key.harm >= s.MaxHpOf(kv.Key) && !s.State.miners.Contains(kv.Key)) Collapse(kv.Value.transform.position);
+                if (kv.Key.harm >= s.Lab.MaxHpOf(kv.Key) && !s.State.miners.Contains(kv.Key)) Collapse(kv.Value.transform.position);
         }
 
         void BurstHq()
         {
             Kill(hqView);
             hqView = null;
-            float side = GameSession.HqSize * s.Config.cellSize * 0.35f;
+            float side = ColonyMap.HqSize * s.Config.cellSize * 0.35f;
             for (int i = 0; i < 5; i++) Collapse(Hq + (i == 4 ? Vector3.up * 2f : Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward * side));
         }
 

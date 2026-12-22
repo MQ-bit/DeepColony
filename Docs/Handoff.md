@@ -38,12 +38,15 @@ cd DeepColony
 
 | 위치 | 하는 일 |
 |---|---|
-| `Core/GameSession.cs` | 고정 틱 시뮬레이션(순수 C#). 명령은 실패하면 이유 문자열을, 성공하면 null을 돌려준다 |
-| `Core/GameSession.Research.cs` | 본부 연구의 가격과 배수. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
-| `Core/GameSession.Mechs.cs` | 메카 생산 대기열, 이동 길찾기(A*. 몬스터는 `GameSession.cs`의 길 지도를 함께 쓴다), 표적 선택, 공격, 파괴 |
-| `Core/GameState.cs`, `GameConfig.cs` | 저장되는 상태와 모든 수치 |
+| `Core/Session/GameSession.cs` | 고정 틱 시뮬레이션(순수 C#)의 입구. 기능별 클래스를 만들어 잇고 정해진 순서로 돌린다. 화면은 `session.Map`, `session.Power`처럼 기능을 골라 부른다. 명령은 실패하면 이유 문자열을, 성공하면 null을 돌려준다 |
+| `Core/Session/` (그 밖) | 저장되는 상태(`GameState`)와 모든 수치(`GameConfig`), 낮밤, 목표, 화면에 보이는 이름 |
+| `Core/Map/` | `ColonyMap`은 지형·좌표·구역과 몬스터가 따라가는 길 지도, `OreField`는 광맥과 칸마다 남은 매장량, 돌 |
+| `Core/Building/`, `Core/Power/`, `Core/Crew/`, `Core/Mining/` | 짓기·강화·철거와 건설 현장, 전력 영역과 부족할 때 끄는 순서, 작업 로봇 생산, 채굴 |
+| `Core/Invasion/`, `Core/Monster/` | 경보와 침공의 시기·방향·구성, 몬스터의 이동·공격과 기관포·본부포 |
+| `Core/Mech/` | `MechFactory` 생산 대기열, `MechSquad` 명령·표적·사격, `MechMovement` 길찾기(A*. 몬스터는 `ColonyMap`의 길 지도를 함께 쓴다)와 걷기 |
+| `Core/Research/ResearchLab.cs` | 본부 연구의 가격과 배수. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
 | `Assets/07_Data/Mech/*.asset` (`Ingame/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
-| `Assets/07_Data/Building/*.asset` (`Ingame/HqSpec.cs`, `MinerSpec.cs`, `BuildingSpec.cs`) | 본부, 채굴기 두 종, 건물 9종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `GameSession.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
+| `Assets/07_Data/Building/*.asset` (`Ingame/HqSpec.cs`, `MinerSpec.cs`, `BuildingSpec.cs`) | 본부, 채굴기 두 종, 건물 9종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `ColonyMap.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
 | `Ingame/WorldView*.cs` | 상태를 읽어 화면에 그리기만 한다. 파일별 담당은 Fx(사격 효과), Economy(돌·낮밤 조명), Mining(채광·운반 연출), Mechs(메카 표시), Assembly(로봇이 메카 공장에 들어가 메카로 나오는 연출), Monsters(몬스터 표시), Worker(작업 로봇), PowerLines(전력관과 전류), Cliffs(지형) |
 | `Ingame/GameBootstrap.cs` | 입력, 카메라, `Session.Tick` 호출, `View.Sync` 호출 |
 | `Ingame/WorldView.Construction.cs` | 건설 연출. 비계 안에서 시설이 땅 위로 솟고, 강화는 제자리에 비계만 두른다 |
@@ -58,7 +61,7 @@ cd DeepColony
 
 ### 지켜 온 원칙
 
-- **시뮬레이션과 화면을 분리한다.** 게임 규칙은 GameSession에만 둔다. 화면은 읽기만 하고, 피해는 시뮬레이션의 연속 DPS로 계산한다. 예광탄 같은 효과는 보여 주기만 한다.
+- **시뮬레이션과 화면을 분리한다.** 게임 규칙은 `Core`에만 둔다. 화면은 읽기만 하고, 피해는 시뮬레이션의 연속 DPS로 계산한다. 예광탄 같은 효과는 보여 주기만 한다.
 - **Web 빌드를 고려한다.** 새 셰이더를 만들지 않는다. 기본 도형의 URP Lit 재질을 다시 쓰고, 색은 MaterialPropertyBlock으로 바꾼다. 효과 오브젝트는 풀링해서 다시 쓴다.
 - **메카 동작은 절차적 방식을 유지한다.** 사용자가 직접 정한 사항이다.
 - **주석은 코드로 알 수 없는 '왜'만 한 줄로 쓴다.** 고친 경위는 커밋 메시지에 쓴다. 한계를 알고 택한 지름길에는 `shortcut:` 주석을 단다.
@@ -92,7 +95,7 @@ cd DeepColony
   - 메카와 마주치면 언제나 로봇이 비킨다. 메카는 로봇 때문에 멈추거나 돌아가지 않는다.
 - **전력**
   - 본부는 제 전력으로 돌아가고, 남는 6을 둘레에 나눠 준다. 태양광, 전력 저장소, 전력 중계기를 뺀 모든 건물이 전력을 쓴다.
-  - 전력은 영역 안에만 간다(`Core/GameSession.PowerGrid.cs`). 원을 펼치는 것은 본부(반경 24), 태양광과 저장소(14), 전력 중계기(16)뿐이고, 원이 본부(본부를 잃으면 남은 태양광)에서부터 이어져야 한다. 건물은 원 안에 완전히 들어가야 켜진다. 걸치기만 하면 꺼져 있다.
+  - 전력은 영역 안에만 간다(`Core/Power/PowerGrid.cs`). 원을 펼치는 것은 본부(반경 24), 태양광과 저장소(14), 전력 중계기(16)뿐이고, 원이 본부(본부를 잃으면 남은 태양광)에서부터 이어져야 한다. 건물은 원 안에 완전히 들어가야 켜진다. 걸치기만 하면 꺼져 있다.
   - 영역 밖에도 지을 수는 있다. 멈춰 있다가 이어지면 켜진다. 이어지지 않은 태양광과 저장소는 전력에 보태지 못한다. 중계기가 부서지면 그 너머가 모두 꺼진다.
   - 전력 수치는 전체 합계 하나만 본다. 로봇과 메카는 영역과 상관없이 움직인다.
   - 본부, 태양광, 저장소, 중계기 사이에는 전력관이 저절로 놓인다. 가까운 것끼리 잇고 직각으로만 꺾인다. 보여 주기만 할 뿐 공격받거나 길을 막지 않는다. 연결이 바뀌면 바뀐 관만 다시 만든다.
@@ -128,5 +131,5 @@ cd DeepColony
 
 ## 5. 남은 일
 
-1. **걷는 시간 어림.** `GameSession.WalkTime`은 맨해튼 거리에 30%를 더해 계산한다. 그래서 화면 로봇의 도착과 실제 건설 시작이 1~2초쯤 어긋날 수 있다.
+1. **걷는 시간 어림.** `Construction.WalkTime`은 맨해튼 거리에 30%를 더해 계산한다. 그래서 화면 로봇의 도착과 실제 건설 시작이 1~2초쯤 어긋날 수 있다.
 2. **확인하지 못한 것.** 인페르노의 화염 효과는 화면으로 따로 보지 못했다. 수치 균형(건설 시간, 메카 비용 등)도 실제로 한 판을 해 보며 맞춰 보지 않았다.

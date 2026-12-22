@@ -115,13 +115,13 @@ namespace DeepColony.Game
 
         public Vector3 Cell(int gx, int gy)
         {
-            var c = s.CellCenter(gx, gy);
+            var c = s.Map.CellCenter(gx, gy);
             return V(c.x, c.z);
         }
 
         public Vector3 RegionCenter(int region)
         {
-            var c = s.RegionCenter(region);
+            var c = s.Map.RegionCenter(region);
             return V(c.x, c.z);
         }
 
@@ -132,15 +132,15 @@ namespace DeepColony.Game
 
         public Vector3 SpawnCenter(int dir)
         {
-            var p = s.SpawnPoint(dir, 0f);
+            var p = s.Map.SpawnPoint(dir, 0f);
             return V(p.x, p.z);
         }
 
         public bool PointToCell(Vector3 p, out int gx, out int gy)
         {
-            gx = Mathf.FloorToInt((p.x + s.HalfWorld) / s.Config.cellSize);
-            gy = Mathf.FloorToInt((p.z + s.HalfWorld) / s.Config.cellSize);
-            return s.InGrid(gx, gy);
+            gx = Mathf.FloorToInt((p.x + s.Map.HalfWorld) / s.Config.cellSize);
+            gy = Mathf.FloorToInt((p.z + s.Map.HalfWorld) / s.Config.cellSize);
+            return s.Map.InGrid(gx, gy);
         }
 
         void BuildSurface()
@@ -178,7 +178,7 @@ namespace DeepColony.Game
                 regionGrids[i] = grid.gameObject;
 
                 regionDecor[i] = new List<GameObject>();
-                if (s.LandscapeOf(i) == Landscape.Wreck)
+                if (s.Map.LandscapeOf(i) == Landscape.Wreck)
                 {
                     regionDecor[i].Add(BuildWreck(c, Hash(i, (int)s.State.mapSeed)));
                     continue;
@@ -188,7 +188,7 @@ namespace DeepColony.Game
                     int h = Hash(i * 17 + k, (int)s.State.mapSeed);
                     int gx = reg.x * cfg.cellsPerRegion + h % per + k * per;
                     int gy = reg.y * cfg.cellsPerRegion + h / per % cfg.cellsPerRegion;
-                    if (s.DepositAt(gx, gy) != Deposit.None || s.LevelAt(gx, gy) != 0) continue;
+                    if (s.Ore.DepositAt(gx, gy) != Deposit.None || s.Map.LevelAt(gx, gy) != 0) continue;
                     var go = Model(art.decor[h % art.decor.Length], SurfaceRoot, Cell(gx, gy),
                         cfg.cellSize * (0.55f + 0.12f * (h % 4)), h % 360);
                     if (go != null) regionDecor[i].Add(go);
@@ -197,14 +197,14 @@ namespace DeepColony.Game
 
             hqView = new GameObject("Hq");
             hqView.transform.SetParent(SurfaceRoot, false);
-            var hq = Prim(PrimitiveType.Cube, hqView.transform, Hq + Vector3.up, new Vector3(cfg.cellSize * GameSession.HqSize, 2f, cfg.cellSize * GameSession.HqSize), HqColor);
+            var hq = Prim(PrimitiveType.Cube, hqView.transform, Hq + Vector3.up, new Vector3(cfg.cellSize * ColonyMap.HqSize, 2f, cfg.cellSize * ColonyMap.HqSize), HqColor);
             AddClick(hq, ClickKind.Hq);
-            var hqModel = Model(art.hq, hqView.transform, Hq, cfg.cellSize * GameSession.HqSize);
+            var hqModel = Model(art.hq, hqView.transform, Hq, cfg.cellSize * ColonyMap.HqSize);
             hqTop = Hq + Vector3.up * 2f;
             if (hqModel != null)
             {
                 hq.GetComponent<Renderer>().enabled = false;
-                var roof = Model(art.hqRoof, hqView.transform, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 225f);
+                var roof = Model(art.hqRoof, hqView.transform, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * ColonyMap.HqSize * 0.85f, 225f);
                 hqTop.y = WorldBounds(roof != null ? roof : hqModel).max.y;
             }
             BuildRim();
@@ -214,7 +214,7 @@ namespace DeepColony.Game
             {
                 var marker = new GameObject("Entry " + Dirs.Names[d]);
                 marker.transform.SetParent(SurfaceRoot, false);
-                marker.transform.position = V(Dirs.X[d], Dirs.Z[d]) * s.HalfWorld + Vector3.up * 0.04f;
+                marker.transform.position = V(Dirs.X[d], Dirs.Z[d]) * s.Map.HalfWorld + Vector3.up * 0.04f;
                 marker.transform.rotation = Quaternion.Euler(0, d * 90f, 0);
                 for (int k = -2; k <= 2; k++)
                     for (int sign = -1; sign <= 1; sign += 2)
@@ -279,7 +279,7 @@ namespace DeepColony.Game
             cam.backgroundColor = haze;
         }
 
-        float GroundSize => (s.HalfWorld + s.Config.cellSize * 2 * (RimRings + 2)) * 2;
+        float GroundSize => (s.Map.HalfWorld + s.Config.cellSize * 2 * (RimRings + 2)) * 2;
 
         // 바닥 전체에 한 장의 흙 무늬를 공유한다. 클릭과 강조 표시만 구역 단위다.
         void BuildGround()
@@ -288,7 +288,7 @@ namespace DeepColony.Game
             soilTexture = new Texture2D(res, res, TextureFormat.RGBA32, true)
             { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             var px = new Color32[res * res];
-            float half = s.HalfWorld, size = GroundSize;
+            float half = s.Map.HalfWorld, size = GroundSize;
             uint seed = s.State.mapSeed;
             var clay = new Color(0.48f, 0.225f, 0.16f);
             var dust = new Color(0.81f, 0.47f, 0.30f);
@@ -306,7 +306,7 @@ namespace DeepColony.Game
                     // 경사로는 양 끝까지 부드럽게 이어지는 밝은 모래 길로 읽히게 한다.
                     if (PointToCell(V(wx, wz), out int gx, out int gy))
                     {
-                        int down = s.RampDirs[gy / 2 * s.BlocksPerSide + gx / 2];
+                        int down = s.Map.RampDirs[gy / 2 * s.Map.BlocksPerSide + gx / 2];
                         if (down >= 0)
                         {
                             var local = (V(wx, wz) - BlockCenter(gx / 2, gy / 2)) / s.Config.cellSize;
@@ -351,7 +351,7 @@ namespace DeepColony.Game
         Vector3 BlockCenter(int bx, int by)
         {
             float block = s.Config.cellSize * 2f;
-            return new Vector3(-s.HalfWorld + (bx + 0.5f) * block, 0f, -s.HalfWorld + (by + 0.5f) * block);
+            return new Vector3(-s.Map.HalfWorld + (bx + 0.5f) * block, 0f, -s.Map.HalfWorld + (by + 0.5f) * block);
         }
 
         // 각 구역의 윗면과 경사면을 한 메시로 묶고 월드 좌표로 UV를 연결한다.
@@ -387,10 +387,10 @@ namespace DeepColony.Game
                 for (int x = 0; x < per; x++)
                 {
                     int bx = reg.x * per + x, by = reg.y * per + y;
-                    int index = by * s.BlocksPerSide + bx;
+                    int index = by * s.Map.BlocksPerSide + bx;
                     var pos = BlockCenter(bx, by);
                     int h = Hash(bx, by * 31 + 3 + (int)s.State.mapSeed);
-                    if (s.Terrain[index] == 0)
+                    if (s.Map.Terrain[index] == 0)
                     {
                         if (CanPlaceImpact(bx, by, per, h))
                         {
@@ -402,7 +402,7 @@ namespace DeepColony.Game
                     else
                     {
                         HillTop(bx, by, Triangle);
-                        if (!s.Reachable(index)) PlateauRocks(pos + Vector3.up * half, 2, h);
+                        if (!s.Map.Reachable(index)) PlateauRocks(pos + Vector3.up * half, 2, h);
                     }
                     for (int k = 0; k < 4; k++)
                         corners[k] = pos + V(k == 0 || k == 3 ? -half : half, k < 2 ? half : -half);
@@ -433,14 +433,14 @@ namespace DeepColony.Game
         // 광맥은 금빛 광석 덩어리, 결정맥은 보랏빛 뾰족 바위로 칸 위에 드러낸다. 채굴기가 서면 숨긴다
         void BuildDeposits()
         {
-            for (int gy = 0; gy < s.GridSide; gy += GameSession.MinerSize)
-                for (int gx = 0; gx < s.GridSide; gx += GameSession.MinerSize)
+            for (int gy = 0; gy < s.Map.GridSide; gy += ColonyMap.MinerSize)
+                for (int gx = 0; gx < s.Map.GridSide; gx += ColonyMap.MinerSize)
                 {
-                    var d = s.DepositAt(gx, gy);
+                    var d = s.Ore.DepositAt(gx, gy);
                     if (d == Deposit.None) continue;
                     var holder = new GameObject(d.ToString());
                     holder.transform.SetParent(SurfaceRoot, false);
-                    var c = AreaCenter(gx, gy, GameSession.MinerSize, GameSession.MinerSize);
+                    var c = AreaCenter(gx, gy, ColonyMap.MinerSize, ColonyMap.MinerSize);
                     int h = Hash(gx * 5 + 2, gy * 11 + 7);
                     bool crystal = d == Deposit.Crystal;
                     var set = crystal && art.rockSpires.Length > 0 ? art.rockSpires : art.rocksSmall;
@@ -494,14 +494,14 @@ namespace DeepColony.Game
             for (int d = 0; d < Dirs.Count && !nearCliff; d++)
             {
                 int x = bx + (int)Dirs.X[d], y = by + (int)Dirs.Z[d];
-                nearCliff = x >= 0 && y >= 0 && x < s.BlocksPerSide && y < s.BlocksPerSide && s.BlockLevel(x, y) > 0;
+                nearCliff = x >= 0 && y >= 0 && x < s.Map.BlocksPerSide && y < s.Map.BlocksPerSide && s.Map.BlockLevel(x, y) > 0;
             }
             // 일부 블록은 잔돌이 흩어진 돌밭으로 만들어 평지를 덜 단조롭게 한다
             bool field = Hash(bx * 3 + 11, by * 5 + 7) % 6 == 2;
             for (int k = 0; k < 4; k++)
             {
                 int gx = bx * 2 + k % 2, gy = by * 2 + k / 2, h = Hash(gx * 7 + 1, gy * 13 + 5);
-                if (s.IsReservedCell(gx, gy) || s.DepositAt(gx, gy) != Deposit.None) continue;
+                if (s.Map.IsReservedCell(gx, gy) || s.Ore.DepositAt(gx, gy) != Deposit.None) continue;
                 int count = field ? 1 + h % 3 : h % (nearCliff ? 3 : 29) == 0 ? 1 : 0;
                 for (int j = 0; j < count; j++)
                 {
@@ -515,7 +515,7 @@ namespace DeepColony.Game
 
         /// <summary>그 지점 지형 윗면 높이.</summary>
         public float TopAt(Vector3 p) =>
-            s.GroundHeight(p.x, p.z);
+            s.Map.GroundHeight(p.x, p.z);
 
         void Line(Transform parent, Vector3 pos, Vector3 scale)
         {
@@ -565,17 +565,17 @@ namespace DeepColony.Game
         {
             if (sel.kind == SelKind.Hq) return true;
             if (sel.kind != SelKind.Cell) return false;
-            var b = s.BuildingAt(sel.a, sel.b);
-            if (b != null) return !b.linked || s.PowerRangeOf(b.type) > 0f;
-            var m = s.MinerAt(sel.a, sel.b);
-            return m != null ? !m.linked : s.CanBuildAt(sel.a, sel.b) || s.CanPlaceMinerAt(sel.a, sel.b);
+            var b = s.Map.BuildingAt(sel.a, sel.b);
+            if (b != null) return !b.linked || s.Power.PowerRangeOf(b.type) > 0f;
+            var m = s.Map.MinerAt(sel.a, sel.b);
+            return m != null ? !m.linked : s.Construction.CanBuildAt(sel.a, sel.b) || s.Construction.CanPlaceMinerAt(sel.a, sel.b);
         }
 
         void SyncPowerRings(bool show)
         {
             int n = 0;
             if (show)
-                foreach (var (x, z, range) in s.PowerAreas())
+                foreach (var (x, z, range) in s.Power.PowerAreas())
                 {
                     if (n == powerRings.Count)
                     {
@@ -589,7 +589,7 @@ namespace DeepColony.Game
             for (; n < powerRings.Count; n++) powerRings[n].enabled = false;
         }
 
-        bool Occupied(int gx, int gy) => s.BuildingAt(gx, gy) != null || s.MinerAt(gx, gy) != null;
+        bool Occupied(int gx, int gy) => s.Map.BuildingAt(gx, gy) != null || s.Map.MinerAt(gx, gy) != null;
 
         /// <summary>hover는 마우스 아래 격자 칸(없으면 null).</summary>
         void ShowFootprint(int x, int y, int w, int h, Color color)
@@ -609,8 +609,8 @@ namespace DeepColony.Game
             UpdateWorker();
             SyncHarvestRocks();
             ApplyDaylight();
-            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!Occupied(gx, gy) && st.ground[gy * s.GridSide + gx] > 0f);
-            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.MinerAt(gx, gy) == null && s.DepositAt(gx, gy) != Deposit.None);
+            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!Occupied(gx, gy) && st.ground[gy * s.Map.GridSide + gx] > 0f);
+            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.Map.MinerAt(gx, gy) == null && s.Ore.DepositAt(gx, gy) != Deposit.None);
             SyncPits();
             foreach (var impact in impacts)
             {
@@ -631,9 +631,9 @@ namespace DeepColony.Game
             {
                 var r = st.regions[i];
                 bool picked = sel.kind == SelKind.Region && sel.a == i;
-                bool hovered = hover.HasValue && s.RegionOfCell(hover.Value.x, hover.Value.y) == i;
+                bool hovered = hover.HasValue && s.Map.RegionOfCell(hover.Value.x, hover.Value.y) == i;
                 // 칸 경계가 늘 직선으로 보이지 않게, 개척 상태 색은 마우스를 올린 칸에만 입힌다
-                int look = picked ? 3 : r.claimed || !hovered ? 0 : s.IsClaimable(i) ? 1 : 2;
+                int look = picked ? 3 : r.claimed || !hovered ? 0 : s.Map.IsClaimable(i) ? 1 : 2;
                 if (look != regionLook[i])
                 {
                     regionLook[i] = look;
@@ -655,30 +655,30 @@ namespace DeepColony.Game
             {
                 var h = hover.Value;
                 hoverMarker.transform.position = Cell(h.x, h.y) + Vector3.up * 0.06f;
-                bool ok = s.CanBuildAt(h.x, h.y) || s.CanPlaceMinerAt(h.x, h.y) || Occupied(h.x, h.y);
+                bool ok = s.Construction.CanBuildAt(h.x, h.y) || s.Construction.CanPlaceMinerAt(h.x, h.y) || Occupied(h.x, h.y);
                 SetColor(hoverMarker, ok ? HoverOk : HoverBad);
             }
             selectMarker.enabled = sel.kind == SelKind.Cell;
             rangeRing.enabled = false;
             if (sel.kind == SelKind.Cell)
             {
-                var b = s.BuildingAt(sel.a, sel.b);
-                var miner = s.MinerAt(sel.a, sel.b);
+                var b = s.Map.BuildingAt(sel.a, sel.b);
+                var miner = s.Map.MinerAt(sel.a, sel.b);
                 if (b != null)
                 {
-                    var size = GameSession.SizeOf(b.type);
+                    var size = ColonyMap.SizeOf(b.type);
                     ShowFootprint(b.gx, b.gy, size.w, size.h, Selected);
                 }
-                else if (miner != null) ShowFootprint(miner.gx, miner.gy, GameSession.MinerSize, GameSession.MinerSize, Selected);
-                else if (s.DepositAt(sel.a, sel.b) != Deposit.None)
-                    ShowFootprint(sel.a, sel.b, GameSession.MinerSize, GameSession.MinerSize, Selected);
+                else if (miner != null) ShowFootprint(miner.gx, miner.gy, ColonyMap.MinerSize, ColonyMap.MinerSize, Selected);
+                else if (s.Ore.DepositAt(sel.a, sel.b) != Deposit.None)
+                    ShowFootprint(sel.a, sel.b, ColonyMap.MinerSize, ColonyMap.MinerSize, Selected);
                 else ShowFootprint(sel.a, sel.b, 1, 1, Selected);
                 if (b != null && s.Config.Of(b.type).range > 0f)
                 {
-                    var (x, z) = s.BuildingCenter(b);
+                    var (x, z) = s.Map.BuildingCenter(b);
                     ShowRing(V(x, z), s.Config.Of(b.type).range);
                 }
-                else if (b == null && s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.Of(BuildingType.Gun).range);
+                else if (b == null && s.Construction.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.Of(BuildingType.Gun).range);
             }
             else if (sel.kind == SelKind.Hq && !s.State.hqLost) ShowRing(Hq, s.Config.hq.range);
             SyncPowerRings(ShowsPower(sel));
@@ -687,7 +687,7 @@ namespace DeepColony.Game
                 previewArea.Value.x == sel.a && previewArea.Value.y == sel.b && !Occupied(sel.a, sel.b))
             {
                 var p = previewArea.Value;
-                ShowFootprint(p.x, p.y, p.w, p.h, !p.free ? HoverBad : s.HasPowerAt(p.x, p.y, p.w, p.h) ? HoverOk : HoverNoPower);
+                ShowFootprint(p.x, p.y, p.w, p.h, !p.free ? HoverBad : s.Power.HasPowerAt(p.x, p.y, p.w, p.h) ? HoverOk : HoverNoPower);
                 if (p.w > 1) rangeRing.enabled = false;
             }
             previewArea = null;
@@ -704,10 +704,10 @@ namespace DeepColony.Game
             if (s.State.hqLost && hqView != null) BurstHq();
             SyncSet(buildingObjs, st.buildings, CreateBuilding, (b, go) =>
             {
-                var size = GameSession.SizeOf(b.type);
+                var size = ColonyMap.SizeOf(b.type);
                 go.transform.localScale = Raise(b, go, size.w, size.h, b.Built ? 0f : b.build / s.Config.Of(b.type).buildTime, b.builder && b.walk <= 0f, b.level > 1);
                 bool running = b.Active;
-                var look = Worn(running || !b.Built ? Color.white : OffColor, b.harm, s.MaxHpOf(b));
+                var look = Worn(running || !b.Built ? Color.white : OffColor, b.harm, s.Lab.MaxHpOf(b));
                 if (gunHeads.TryGetValue(b, out var head))
                 {
                     Tint(go, look);
@@ -715,7 +715,7 @@ namespace DeepColony.Game
                 }
                 else
                     Tint(go, look);
-                if (head != null) AimGun(b, head, s.TargetOf(b));
+                if (head != null) AimGun(b, head, s.Battle.TargetOf(b));
             });
             foreach (var b in new List<Building>(gunHeads.Keys))
                 if (!buildingObjs.ContainsKey(b)) { gunHeads.Remove(b); gunCooldown.Remove(b); }
@@ -724,15 +724,15 @@ namespace DeepColony.Game
 
             SyncSet(minerObjs, st.miners, CreateMiner, (m, go) =>
             {
-                var k = Raise(m, go, GameSession.MinerSize, GameSession.MinerSize, m.Built ? 0f : m.build / s.Config.Of(m).buildTime, m.builder && m.walk <= 0f, m.level > 1);
+                var k = Raise(m, go, ColonyMap.MinerSize, ColonyMap.MinerSize, m.Built ? 0f : m.build / s.Config.Of(m).buildTime, m.builder && m.walk <= 0f, m.level > 1);
                 float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
                 go.transform.localScale = k + Vector3.up * bob;
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                Tint(go, Worn(m.Active || !m.Built ? tint : OffColor, m.harm, s.MaxHpOf(m)));
+                Tint(go, Worn(m.Active || !m.Built ? tint : OffColor, m.harm, s.Lab.MaxHpOf(m)));
                 DrillOre(m, go);
             });
             ClearSites();
-            SyncSet(spoilObjs, st.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.DugOf(m)));
+            SyncSet(spoilObjs, st.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.Ore.DugOf(m)));
 
             RetireDeadMonsters();
             SpreadMonsters();
@@ -746,7 +746,7 @@ namespace DeepColony.Game
         {
             var holder = new GameObject(BuildingName(b));
             holder.transform.SetParent(SurfaceRoot, false);
-            var size = GameSession.SizeOf(b.type);
+            var size = ColonyMap.SizeOf(b.type);
             var basePos = AreaCenter(b.gx, b.gy, size.w, size.h) + Vector3.up * 0.05f;
             holder.transform.position = basePos;
             float cell = s.Config.cellSize * size.h;
@@ -825,9 +825,9 @@ namespace DeepColony.Game
         {
             var holder = new GameObject("Miner").transform;
             holder.SetParent(SurfaceRoot, false);
-            var basePos = AreaCenter(m.gx, m.gy, GameSession.MinerSize, GameSession.MinerSize) + Vector3.up * 0.05f;
+            var basePos = AreaCenter(m.gx, m.gy, ColonyMap.MinerSize, ColonyMap.MinerSize) + Vector3.up * 0.05f;
             holder.position = basePos;
-            if (Model(art.drill, holder, basePos, s.Config.cellSize * GameSession.MinerSize * 0.9f) == null)
+            if (Model(art.drill, holder, basePos, s.Config.cellSize * ColonyMap.MinerSize * 0.9f) == null)
             {
                 var go = Prim(PrimitiveType.Cylinder, holder, basePos + Vector3.up * 0.7f, new Vector3(3.6f, 0.7f, 3.6f), m.crystal ? CrystalColor : MinerColor);
                 Kill(go.GetComponent<Collider>());
@@ -918,7 +918,7 @@ namespace DeepColony.Game
             foreach (var mark in impacts)
                 if (Mathf.Abs(mark.bx - bx) <= 1 && Mathf.Abs(mark.by - by) <= 1) return false;
             for (int k = 0; k < 4; k++)
-                if (s.DepositAt(bx * 2 + k % 2, by * 2 + k / 2) != Deposit.None) return false;
+                if (s.Ore.DepositAt(bx * 2 + k % 2, by * 2 + k / 2) != Deposit.None) return false;
             return true;
         }
 

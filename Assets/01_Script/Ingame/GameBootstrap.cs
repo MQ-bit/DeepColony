@@ -178,7 +178,7 @@ namespace DeepColony.Game
             bool hit = Physics.Raycast(cam.ScreenPointToRay(pos), out var info, 1000f);
             var click = hit ? info.collider.GetComponent<Clickable>() : null;
             if (click != null && click.kind == ClickKind.Ground && View.PointToCell(info.point, out int hx, out int hy) &&
-                Session.State.regions[Session.RegionOfCell(hx, hy)].claimed && !Session.IsReservedCell(hx, hy))
+                Session.State.regions[Session.Map.RegionOfCell(hx, hy)].claimed && !Session.Map.IsReservedCell(hx, hy))
                 hover = new Vector2Int(hx, hy);
 
             if (order)
@@ -193,7 +193,7 @@ namespace DeepColony.Game
             {
                 if (!mouse.leftButton.wasPressedThisFrame) return;
                 if (click == null) { ClearSelection(); return; }
-                var err = Session.EmergencyFire(info.point.x, info.point.z);
+                var err = Session.Battle.EmergencyFire(info.point.x, info.point.z);
                 if (err != null) hud.Toast(err);
                 else View.Explosion(info.point);
                 AimingFire = false;
@@ -276,25 +276,25 @@ namespace DeepColony.Game
 
         void OrderMove(Vector3 point)
         {
-            Session.OrderMove(View.MechSelection, point.x, point.z);
+            Session.Squad.OrderMove(View.MechSelection, point.x, point.z);
             View.MoveMarker(point);
         }
 
         void OrderAttack(Enemy e)
         {
-            foreach (var m in View.MechSelection) Session.OrderAttack(m, e);
+            foreach (var m in View.MechSelection) Session.Squad.OrderAttack(m, e);
             View.AttackMarker(e);
         }
 
         void ClickGround(Vector3 point)
         {
             if (!View.PointToCell(point, out int gx, out int gy)) { Sel = default; return; }
-            (gx, gy) = Session.MinerOrigin(gx, gy);
-            int region = Session.RegionOfCell(gx, gy);
+            (gx, gy) = Session.Ore.MinerOrigin(gx, gy);
+            int region = Session.Map.RegionOfCell(gx, gy);
             var r = Session.State.regions[region];
             if (!r.claimed)
                 Sel = new Selection { kind = SelKind.Region, a = region };
-            else if (Session.IsReservedCell(gx, gy))
+            else if (Session.Map.IsReservedCell(gx, gy))
                 Sel = new Selection { kind = SelKind.Hq };
             else
                 Sel = new Selection { kind = SelKind.Cell, a = gx, b = gy };
@@ -330,7 +330,7 @@ namespace DeepColony.Game
         Vector3 ClampPan(Vector3 p)
         {
             // 맵 끝 절벽이 화면 가장자리에 걸리도록 가장자리보다 두 칸 안쪽까지만 움직인다
-            float lim = Session.HalfWorld - Session.Config.cellSize * 2f;
+            float lim = Session.Map.HalfWorld - Session.Config.cellSize * 2f;
             return new Vector3(Mathf.Clamp(p.x, -lim, lim), 0f, Mathf.Clamp(p.z, -lim, lim));
         }
 

@@ -33,13 +33,13 @@ namespace DeepColony.Game
                 float seed = b.gx * 0.37f + b.gy * 0.61f;
                 if (b.Active) Operate(b, kv.Value, seed);
                 else if (kv.Value.transform.Find("Arc") is Transform arc) arc.GetComponent<LineRenderer>().enabled = false;
-                if (b.harm > 0f) Burn(BodyBounds(kv.Value), 1f - b.harm / s.MaxHpOf(b), seed);
+                if (b.harm > 0f) Burn(BodyBounds(kv.Value), 1f - b.harm / s.Lab.MaxHpOf(b), seed);
             }
             foreach (var kv in minerObjs)
-                if (kv.Key.harm > 0f) Burn(BodyBounds(kv.Value), 1f - kv.Key.harm / s.MaxHpOf(kv.Key), kv.Key.id * 0.37f);
+                if (kv.Key.harm > 0f) Burn(BodyBounds(kv.Value), 1f - kv.Key.harm / s.Lab.MaxHpOf(kv.Key), kv.Key.id * 0.37f);
             if (s.State.hqLost) return;
-            float side = GameSession.HqSize * s.Config.cellSize;
-            Burn(new Bounds(new Vector3(Hq.x, hqTop.y * 0.4f, Hq.z), new Vector3(side, hqTop.y * 0.8f, side)), s.State.hp / s.HqMaxHp, 0f);
+            float side = ColonyMap.HqSize * s.Config.cellSize;
+            Burn(new Bounds(new Vector3(Hq.x, hqTop.y * 0.4f, Hq.z), new Vector3(side, hqTop.y * 0.8f, side)), s.State.hp / s.Lab.HqMaxHp, 0f);
         }
 
         // 덧붙인 번개 선이나 로봇 팔까지 재면 효과 자리가 밀려나므로 첫 자식인 본체만 잰다
@@ -48,12 +48,12 @@ namespace DeepColony.Game
         void Operate(Building b, GameObject go, float seed)
         {
             var at = go.transform.position;
-            var size = GameSession.SizeOf(b.type);
+            var size = ColonyMap.SizeOf(b.type);
             float w = size.w * s.Config.cellSize, h = size.h * s.Config.cellSize;
             switch (b.type)
             {
                 case BuildingType.Gun:
-                    if (gunHeads.TryGetValue(b, out var head) && s.TargetOf(b) == null)
+                    if (gunHeads.TryGetValue(b, out var head) && s.Battle.TargetOf(b) == null)
                         head.rotation = Quaternion.RotateTowards(head.rotation, Quaternion.Euler(0f, 60f * Mathf.Sin(Time.time * 0.7f + seed), 0f), 60f * Time.deltaTime);
                     break;
                 case BuildingType.Solar:
@@ -211,12 +211,12 @@ namespace DeepColony.Game
                     Kill(Prim(PrimitiveType.Cube, gauge, go.transform.position + new Vector3((i - 1.5f) * w * 0.19f, top * 0.5f, -w * 0.45f),
                         new Vector3(w * 0.14f, top * 0.55f, w * 0.05f), LampOff).GetComponent<Collider>());
             }
-            float full = s.State.stored / Mathf.Max(0.01f, s.BatteryCapacity) * Lamps;
-            bool charging = s.GeneratedPower > s.PowerUsed && Mathf.Repeat(Time.time, 0.8f) < 0.4f;
+            float full = s.State.stored / Mathf.Max(0.01f, s.Power.BatteryCapacity) * Lamps;
+            bool charging = s.Power.GeneratedPower > s.Power.PowerUsed && Mathf.Repeat(Time.time, 0.8f) < 0.4f;
             // 등은 밤에도 읽혀야 하므로 어두워진 만큼 밝힌다
             var lit = (full > 2f ? LampGreen : full > 1f ? LampAmber : LampRed) * Mathf.Lerp(3f, 1.3f, Daylight);
             for (int i = 0; i < Lamps; i++)
-                SetColor(gauge.GetChild(i).GetComponent<Renderer>(), full > i + 0.05f && (full >= i + 0.95f || charging || s.GeneratedPower <= s.PowerUsed) ? lit : LampOff);
+                SetColor(gauge.GetChild(i).GetComponent<Renderer>(), full > i + 0.05f && (full >= i + 0.95f || charging || s.Power.GeneratedPower <= s.Power.PowerUsed) ? lit : LampOff);
         }
 
         void Burn(Bounds area, float left, float seed)

@@ -12,7 +12,7 @@ namespace DeepColony.Game
 
         void BuildHarvestRocks()
         {
-            int side = s.GridSide;
+            int side = s.Map.GridSide;
             for (int i = 0; i < s.State.rocks.Length; i++)
             {
                 if (s.State.rocks[i] <= 0f) continue;
@@ -30,7 +30,7 @@ namespace DeepColony.Game
 
         void SyncHarvestRocks()
         {
-            int dug = bots.Exists(b => b.servicing && b.route.Count == 0 && !b.carrying && b.job is string) ? s.HarvestCell : -1;
+            int dug = bots.Exists(b => b.servicing && b.route.Count == 0 && !b.carrying && b.job is string) ? s.Ore.HarvestCell : -1;
             foreach (var kv in harvestRocks)
             {
                 float left = s.State.rocks[kv.Key];
@@ -79,7 +79,7 @@ namespace DeepColony.Game
                 groundColor = RenderSettings.ambientGroundColor;
                 flatAmbient = RenderSettings.ambientLight;
             }
-            float t = s.State.time % s.CycleLength, day = s.Config.dayLength, cycle = s.CycleLength;
+            float t = s.State.time % s.Day.CycleLength, day = s.Config.dayLength, cycle = s.Day.CycleLength;
             float light = t < day - DaylightFade ? 1f
                 : t < day ? 1f - (t - (day - DaylightFade)) / DaylightFade
                 : t < cycle - DaylightFade ? 0f

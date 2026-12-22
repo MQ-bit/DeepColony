@@ -72,7 +72,7 @@ namespace DeepColony.Game
         void FireHqCannon()
         {
             hqCooldown = Mathf.Max(0f, hqCooldown - Time.deltaTime);
-            var target = s.HqTarget();
+            var target = s.Battle.HqTarget();
             if (target == null || hqCooldown > 0f || !Application.isPlaying) return;
             hqCooldown = HqInterval;
             var to = EnemyPos(target);

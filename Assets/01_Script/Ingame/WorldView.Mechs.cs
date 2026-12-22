@@ -155,7 +155,7 @@ namespace DeepColony.Game
                 v.last = pos;
                 var t = v.go.transform;
                 t.position = pos;
-                var target = s.TargetOf(m);
+                var target = s.Squad.TargetOf(m);
                 var face = ordered || v.emerging ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
                 if (face.sqrMagnitude > 1e-8f)
                     t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 360f * dt);

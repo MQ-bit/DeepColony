@@ -1,0 +1,301 @@
+using System;
+using System.Collections.Generic;
+using static DeepColony.Core.ColonyMap;
+
+namespace DeepColony.Core
+{
+    // 짓기·강화·철거·개척 명령과 건설 현장. 명령은 실패 사유 문자열을 돌려주고 성공이면 null.
+    public class Construction
+    {
+        readonly GameConfig config;
+        readonly GameState state;
+        readonly List<string> notices;
+        readonly ColonyMap map;
+        readonly OreField ore;
+        readonly Crew crew;
+        readonly PowerGrid power;
+        readonly MechFactory factory;
+
+        internal Construction(GameConfig config, GameState state, List<string> notices, ColonyMap map, OreField ore, Crew crew, PowerGrid power, MechFactory factory)
+        {
+            this.config = config;
+            this.state = state;
+            this.notices = notices;
+            this.map = map;
+            this.ore = ore;
+            this.crew = crew;
+            this.power = power;
+            this.factory = factory;
+        }
+
+        // 남서쪽 칸이 기준점이다. 시설 하나는 한 구역 안에 있어야 한다.
+        bool AreaFree(int gx, int gy, int w, int h, bool miner)
+        {
+            if (!map.InGrid(gx, gy) || !map.InGrid(gx + w - 1, gy + h - 1)) return false;
+            int region = map.RegionOfCell(gx, gy);
+            if (!state.regions[region].claimed || region != map.RegionOfCell(gx + w - 1, gy + h - 1)) return false;
+            for (int y = gy; y < gy + h; y++)
+                for (int x = gx; x < gx + w; x++)
+                {
+                    if (map.IsReservedCell(x, y) || ore.RockAt(x, y) > 0f || map.LevelAt(x, y) != 0 || map.BuildingAt(x, y) != null || map.MinerAt(x, y) != null)
+                        return false;
+                    if (ore.DepositAt(x, y) != Deposit.None && (!miner || ore.MinerOrigin(x, y) != (gx, gy))) return false;
+                }
+            return true;
+        }
+
+        public bool CanBuildAt(int gx, int gy, BuildingType type = BuildingType.Gun)
+        {
+            var size = SizeOf(type);
+            return AreaFree(gx, gy, size.w, size.h, false);
+        }
+
+        public bool CanPlaceMinerAt(int gx, int gy)
+        {
+            var origin = ore.MinerOrigin(gx, gy);
+            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true) && ore.GroundAt(gx, gy) >= 1f;
+        }
+
+        public float CostOf(BuildingType t) => config.Of(t).ore;
+
+        public string PlaceMiner(int gx, int gy)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            (gx, gy) = ore.MinerOrigin(gx, gy);
+            if (ore.GroundAt(gx, gy) < 1f) return "이미 다 캔 자리입니다";
+            if (!CanPlaceMinerAt(gx, gy)) return "같은 구역 안에 2×2 평지가 필요합니다";
+            int region = map.RegionOfCell(gx, gy);
+            var deposit = ore.DepositAt(gx, gy);
+            bool crystal = deposit == Deposit.Crystal;
+            float cost = (crystal ? config.crystalMiner : config.miner).ore;
+            if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
+            state.ore -= cost;
+            state.miners.Add(new Miner
+            {
+                id = state.nextId++,
+                region = region,
+                gx = gx,
+                gy = gy,
+                crystal = crystal,
+                onVein = deposit == Deposit.Vein,
+                build = (crystal ? config.crystalMiner : config.miner).buildTime,
+                spent = cost,
+                order = state.nextOrder++,
+            });
+            map.BuildRoutes();
+            state.envClockStarted = true;
+            return null;
+        }
+
+        public string Build(int gx, int gy, BuildingType type)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (!CanBuildAt(gx, gy, type)) return "같은 구역 안에 건물 크기만큼 빈 평지가 필요합니다";
+            float cost = CostOf(type);
+            if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
+            state.ore -= cost;
+            state.buildings.Add(new Building
+            {
+                id = state.nextId++,
+                gx = gx,
+                gy = gy,
+                type = type,
+                build = config.Of(type).buildTime,
+                spent = cost,
+                order = state.nextOrder++,
+            });
+            map.BuildRoutes();
+            state.envClockStarted = true;
+            return null;
+        }
+
+        public string UpgradeMiner(Miner m)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (m.crystal) return "결정 채굴기는 강화할 수 없습니다";
+            if (m.level > 1) return "이미 강화했습니다";
+            if (!m.Built) return "건설 중입니다";
+            if (state.ore < config.miner.upgradeOre) return $"광물 {Math.Ceiling(config.miner.upgradeOre - state.ore)} 부족";
+            state.ore -= config.miner.upgradeOre;
+            m.spent += config.miner.upgradeOre;
+            m.level = 2;
+            m.enabled = false;
+            m.starved = false;
+            m.build = config.Of(m).buildTime;
+            m.order = state.nextOrder++;
+            return null;
+        }
+
+        public string UpgradeBuilding(Building b)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (b.type != BuildingType.Gun && b.type != BuildingType.Solar) return "강화할 수 없는 시설입니다";
+            if (b.level > 1) return "이미 강화했습니다";
+            if (!b.Built) return "건설 중입니다";
+            float cost = config.Of(b.type).upgradeOre;
+            int crystals = config.Of(b.type).upgradeCrystal;
+            if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
+            if (state.crystals < crystals) return $"결정 {crystals - state.crystals}개 부족";
+            state.ore -= cost;
+            state.crystals -= crystals;
+            b.spent += cost;
+            b.level = 2;
+            b.enabled = false;
+            b.starved = false;
+            b.build = config.Of(b.type).buildTime;
+            b.order = state.nextOrder++;
+            return null;
+        }
+
+        public string SetMinerEnabled(Miner m, bool on)
+        {
+            if (!m.Built) return "건설 중입니다";
+            if (on && !m.enabled)
+            {
+                int lack = power.PowerCommitted(1) + power.PowerOf(m) - power.PowerSupply;
+                if (lack > 0) return $"전력 {lack} 부족";
+                if (crew.CrewUsed >= state.crew) return "작업 로봇 부족 — 본부에서 생산하세요";
+            }
+            m.enabled = on;
+            m.starved = false;
+            return null;
+        }
+
+        public string SetBuildingEnabled(Building b, bool on)
+        {
+            if (power.IsPassive(b.type)) return "끌 수 없는 시설입니다";
+            if (!b.Built) return "건설 중입니다";
+            if (on && !b.enabled)
+            {
+                int lack = power.PowerCommitted() + power.PowerOf(b) - power.PowerSupply;
+                if (lack > 0) return $"전력 {lack} 부족";
+            }
+            b.enabled = on;
+            b.starved = false;
+            return null;
+        }
+
+        public void DemolishMiner(Miner m)
+        {
+            state.ore += (float)Math.Floor(m.spent / 2f);
+            RemoveMiner(m);
+        }
+
+        internal void RemoveMiner(Miner m)
+        {
+            state.miners.Remove(m);
+            map.BuildRoutes();
+        }
+
+        public int CrystalRefundOf(Building b) => b.level > 1 ? config.Of(b.type).upgradeCrystal / 2 : 0;
+
+        public void DemolishBuilding(Building b)
+        {
+            state.ore += (float)Math.Floor(b.spent / 2f);
+            state.crystals += CrystalRefundOf(b);
+            RemoveBuilding(b);
+        }
+
+        internal void RemoveBuilding(Building b)
+        {
+            while (b.queue.Count > 0) factory.CancelMech(b, b.queue.Count - 1);
+            state.buildings.Remove(b);
+            if (!state.HasHq) crew.RefundCrewQueue();
+            map.BuildRoutes();
+            power.EnforcePower();
+        }
+
+        public string ClaimRegion(int region)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (region < 0 || region >= state.regions.Count) return "잘못된 칸입니다";
+            var r = state.regions[region];
+            if (r.claimed) return "이미 개척했습니다";
+            if (!map.IsClaimable(region)) return "개척한 칸과 붙은 칸만 개척할 수 있습니다";
+            int need = config.claimDefenses[r.tier];
+            if (state.defenses < need) return $"침공 방어 {need}회 필요 (현재 {state.defenses}회)";
+            float cost = config.claimCost[r.tier];
+            if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
+            state.ore -= cost;
+            r.claimed = true;
+            float salvage = map.Salvage(region);
+            if (salvage > 0)
+            {
+                state.ore += salvage;
+                notices.Add($"추락선 잔해 회수! 광물 +{salvage}");
+            }
+            return null;
+        }
+
+        // 놀고 있는 로봇은 캐던 돌(없으면 본부 가장자리)에서 출발한다
+        // shortcut: 맨해튼 거리에 30%를 더해 길이 꺾이는 것을 어림한다. 화면 로봇이 늦게 닿으면 실제 경로 길이로 바꾼다
+        public float WalkTime(int gx, int gy)
+        {
+            var c = map.CellCenter(gx, gy);
+            // 움직이는 로봇이 없으면 본부 앞에서 쉬던 로봇이 나간다
+            int rock = crew.IdleCrew > 0 ? ore.HarvestCell : -1;
+            var from = rock >= 0 ? map.CellCenter(rock % map.GridSide, rock / map.GridSide) : map.HqPos;
+            float d = Math.Abs(c.x - from.x) + Math.Abs(c.z - from.z) - (rock >= 0 ? 0f : HqSize * config.cellSize * 0.5f);
+            return Math.Max(0f, d) * 1.3f / config.workerSpeed;
+        }
+
+        // 놀고 있는 로봇이 있는 동안 먼저 주문한 현장부터 한 기씩 보낸다
+        void AssignBuilders()
+        {
+            while (crew.IdleCrew + state.crewOff > 0)
+            {
+                Miner miner = null;
+                Building building = null;
+                int first = int.MaxValue;
+                foreach (var m in state.miners)
+                    if (!m.Built && !m.builder && m.order < first) { miner = m; first = m.order; }
+                foreach (var b in state.buildings)
+                    if (!b.Built && !b.builder && b.order < first) { building = b; first = b.order; }
+                if (building != null)
+                {
+                    building.walk = WalkTime(building.gx, building.gy);
+                    building.builder = true;
+                }
+                else if (miner != null)
+                {
+                    miner.walk = WalkTime(miner.gx, miner.gy);
+                    miner.builder = true;
+                }
+                else return;
+                power.SettleWorkers();
+            }
+        }
+
+        // 로봇이 도착한 뒤에야 건설이 진행된다
+        static bool StepSite(ref bool builder, ref float walk, ref float build, float dt)
+        {
+            if (!builder) return false;
+            if (walk > 0f)
+            {
+                walk -= dt;
+                return false;
+            }
+            build -= dt;
+            if (build > 1e-3f) return false;
+            builder = false;
+            return true;
+        }
+
+        internal void StepConstruction(float dt)
+        {
+            AssignBuilders();
+            foreach (var m in state.miners)
+            {
+                if (m.Built || !StepSite(ref m.builder, ref m.walk, ref m.build, dt)) continue;
+                m.enabled = power.PowerCommitted(1) + power.PowerOf(m) <= power.PowerSupply && crew.CrewUsed < state.crew;
+                m.starved = !m.enabled;
+            }
+            foreach (var b in state.buildings)
+            {
+                if (b.Built || !StepSite(ref b.builder, ref b.walk, ref b.build, dt)) continue;
+                b.enabled = power.IsPassive(b.type) || power.PowerCommitted() + power.PowerOf(b) <= power.PowerSupply;
+                b.starved = !b.enabled;
+            }
+        }
+    }
+}

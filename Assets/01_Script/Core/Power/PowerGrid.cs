@@ -1,0 +1,255 @@
+using System;
+using System.Collections.Generic;
+using static DeepColony.Core.ColonyMap;
+
+namespace DeepColony.Core
+{
+    // 전력의 생산과 사용, 전력 영역. 본부와 추가 본부(첫 본부를 잃으면 남은 태양광도)에서 시작하고, 원 안에 완전히 들어간 태양광·저장소·중계기가 다시 원을 펼친다
+    public class PowerGrid
+    {
+        readonly GameConfig config;
+        readonly GameState state;
+        readonly ColonyMap map;
+        readonly Crew crew;
+        readonly DayCycle day;
+
+        internal PowerGrid(GameConfig config, GameState state, ColonyMap map, Crew crew, DayCycle day)
+        {
+            this.config = config;
+            this.state = state;
+            this.map = map;
+            this.crew = crew;
+            this.day = day;
+        }
+
+        public int SolarOf(Building b) => b.type == BuildingType.Solar && b.Active
+            ? (day.IsNight ? config.Of(BuildingType.Solar).solarNight : config.Of(BuildingType.Solar).solarDay) * b.level : 0;
+
+        /// <summary>본부 여유 전력과 태양광. 저장소 방전은 뺀다.</summary>
+        public int GeneratedPower
+        {
+            get
+            {
+                int s = (state.CountOf(BuildingType.Hq, true) + (state.hqLost ? 0 : 1)) * config.hq.power;
+                foreach (var b in state.buildings) s += SolarOf(b);
+                return s;
+            }
+        }
+
+        public float BatteryCapacity => config.Of(BuildingType.Battery).batteryCapacity * state.CountOf(BuildingType.Battery, true);
+
+        /// <summary>저장소에 전력이 남아 있으면 부족분을 이만큼까지 메운다.</summary>
+        public int BatteryOutput => state.stored > 1e-3f ? config.Of(BuildingType.Battery).batteryOutput * state.CountOf(BuildingType.Battery, true) : 0;
+
+        public int PowerSupply => GeneratedPower + BatteryOutput;
+
+        // 저장소가 바닥났다가 조금 차자마자 다시 켜면 켜졌다 꺼졌다를 되풀이하므로 4분의 1은 찰 때까지 기다린다
+        int RestartSupply => GeneratedPower + (state.stored >= 0.25f * BatteryCapacity ? BatteryOutput : 0);
+
+        int CrewPowerOf(int running) => Math.Max(0, running - config.freeCrew) * config.crewPower;
+
+        // 건설하는 로봇은 본부가 충전한다. 전력이 꽉 차도 태양광을 지을 수 있어야 한다
+        public int PowerUsed => DevicePower + CrewPowerOf(crew.CrewUsed + crew.IdleCrew);
+
+        /// <summary>돌 캐는 로봇을 모두 멈췄을 때의 사용량. 그 로봇들은 남는 전력만 쓰므로 무엇을 켤 수 있는지는 이 값으로 정한다.</summary>
+        public int PowerCommitted(int moreCrew = 0) => DevicePower + CrewPowerOf(Math.Min(state.crew, crew.CrewUsed + moreCrew));
+
+        int DevicePower
+        {
+            get
+            {
+                int u = 0;
+                foreach (var m in state.miners) if (m.Active) u += PowerOf(m);
+                foreach (var b in state.buildings) if (b.Active) u += PowerOf(b);
+                foreach (var m in state.mechs) if (m.Active) u += PowerOf(m);
+                return u;
+            }
+        }
+
+        public int PowerOf(Miner m) =>
+            config.Of(m).power + (m.level - 1) * config.Of(m).upgradePower;
+
+        public int PowerOf(Building b) => PowerOf(b.type) + (b.level - 1) * config.Of(b.type).upgradePower;
+
+        public int PowerOf(BuildingType t) => config.Of(t).power;
+
+        public int PowerOf(Mech m) => config.mechs[(int)m.type].power;
+
+        // 전력을 쓰지 않는 시설은 완공되면 항상 켜져 있고 끌 수 없다
+        public bool IsPassive(BuildingType t) => PowerOf(t) == 0;
+
+        public float PowerRangeOf(BuildingType t) => config.Of(t).powerRange;
+
+        // 강화하는 동안 원이 사라지면 그 너머가 모두 꺼지므로 한 번 지은 것은 계속 잇는다
+        bool Spreads(Building b) => PowerRangeOf(b.type) > 0f && (b.Built || b.level > 1);
+
+        // 이어진 곳이 없어도 스스로 전력을 내는 것
+        bool IsPowerRoot(Building b) => Spreads(b) && (b.type == BuildingType.Hq || (state.hqLost && b.type == BuildingType.Solar));
+
+        public bool SendsPower(Building b) => b.linked && Spreads(b);
+
+        /// <summary>전력이 닿는 원들.</summary>
+        public IEnumerable<(float x, float z, float range)> PowerAreas()
+        {
+            var hq = map.HqPos;
+            if (!state.hqLost) yield return (hq.x, hq.z, config.hq.powerRange);
+            foreach (var b in state.buildings)
+            {
+                if (!SendsPower(b)) continue;
+                var c = map.BuildingCenter(b);
+                yield return (c.x, c.z, PowerRangeOf(b.type));
+            }
+        }
+
+        /// <summary>본부에서 뻗는 연결. from이 null이면 본부다. 이미 이어진 것 가운데 가장 가까운 것에 붙인다.</summary>
+        public List<(Building from, Building to)> PowerLinks()
+        {
+            var links = new List<(Building from, Building to)>();
+            var joined = new List<Building>();
+            if (!state.hqLost) joined.Add(null);
+            var rest = state.buildings.FindAll(SendsPower);
+            while (rest.Count > 0)
+            {
+                Building from = null, to = null;
+                float best = float.MaxValue;
+                foreach (var a in joined)
+                {
+                    var p = a == null ? map.HqPos : map.BuildingCenter(a);
+                    float range = a == null ? config.hq.powerRange : PowerRangeOf(a.type);
+                    foreach (var b in rest)
+                    {
+                        var c = map.BuildingCenter(b);
+                        var size = SizeOf(b.type);
+                        float d = Math.Abs(c.x - p.x) + Math.Abs(c.z - p.z);
+                        if (d >= best || !map.Covers(p.x, p.z, range, b.gx, b.gy, size.w, size.h)) continue;
+                        best = d;
+                        from = a;
+                        to = b;
+                    }
+                }
+                if (to == null)
+                {
+                    int root = rest.FindIndex(IsPowerRoot);
+                    if (root < 0) break;
+                    joined.Add(rest[root]);
+                    rest.RemoveAt(root);
+                    continue;
+                }
+                links.Add((from, to));
+                joined.Add(to);
+                rest.Remove(to);
+            }
+            return links;
+        }
+
+        public bool HasPowerAt(int gx, int gy, int w, int h)
+        {
+            foreach (var a in PowerAreas()) if (map.Covers(a.x, a.z, a.range, gx, gy, w, h)) return true;
+            return false;
+        }
+
+        internal void LinkPower()
+        {
+            foreach (var b in state.buildings) b.linked = IsPowerRoot(b);
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                foreach (var b in state.buildings)
+                {
+                    var size = SizeOf(b.type);
+                    if (b.linked || !HasPowerAt(b.gx, b.gy, size.w, size.h)) continue;
+                    b.linked = true;
+                    grew |= Spreads(b);
+                }
+            }
+            foreach (var m in state.miners) m.linked = HasPowerAt(m.gx, m.gy, MinerSize, MinerSize);
+        }
+
+        // 남는 발전량은 저장소에 모으고 모자라는 만큼 꺼내 쓴다
+        internal void StepBattery(float dt) =>
+            state.stored = Math.Max(0f, Math.Min(BatteryCapacity, state.stored + (GeneratedPower - PowerUsed) * dt));
+
+        // 정지한 포탑을 설치 순서대로 켜고, 모자란 전력은 등급 낮은 칸의 채굴기부터 꺼서 마련한다.
+        public void DefensePriority()
+        {
+            foreach (var b in state.buildings)
+            {
+                if (b.type != BuildingType.Gun || !b.Built || !b.linked || b.enabled) continue;
+                while (PowerCommitted() + PowerOf(b) > PowerSupply)
+                {
+                    var m = LowestTierActiveMiner();
+                    if (m == null) break;
+                    m.enabled = false;
+                }
+                if (PowerCommitted() + PowerOf(b) <= PowerSupply) b.enabled = true;
+            }
+        }
+
+        // 모자라면 끄고, 여유가 생기면 부족해서 꺼졌던 것을 시설·채굴기 순서로 다시 켠다
+        internal void EnforcePower()
+        {
+            while (crew.CrewUsed > state.crew)
+            {
+                Miner last = null;
+                foreach (var m in state.miners) if (m.Active) last = m;
+                last.enabled = false;
+                last.starved = true;
+            }
+            while (PowerCommitted() > PowerSupply)
+            {
+                var m = LowestTierActiveMiner();
+                if (m != null) { m.enabled = false; m.starved = true; continue; }
+                Mech lastMech = null;
+                foreach (var x in state.mechs) if (x.Active) lastMech = x;
+                if (lastMech != null) { lastMech.enabled = false; lastMech.starved = true; continue; }
+                Building last = null;
+                foreach (var b in state.buildings) if (b.Active && PowerOf(b) > 0) last = b;
+                if (last == null) break;
+                last.enabled = false;
+                last.starved = true;
+            }
+            int supply = RestartSupply;
+            foreach (var b in state.buildings)
+                if (b.starved && b.Built && !b.enabled && PowerCommitted() + PowerOf(b) <= supply)
+                {
+                    b.enabled = true;
+                    b.starved = false;
+                }
+            foreach (var x in state.mechs)
+                if (x.starved && !x.enabled && x.hp > 0f && PowerCommitted() + PowerOf(x) <= supply)
+                {
+                    x.enabled = true;
+                    x.starved = false;
+                }
+            foreach (var m in state.miners)
+                if (m.starved && m.Built && !m.enabled && PowerCommitted(1) + PowerOf(m) <= supply && crew.CrewUsed < state.crew)
+                {
+                    m.enabled = true;
+                    m.starved = false;
+                }
+            SettleWorkers();
+        }
+
+        // 놀고 있는 로봇은 다른 곳에 쓰고 남은 전력만큼만 움직인다.
+        // 움직이던 로봇은 저장소가 바닥날 때까지, 멈춘 로봇은 저장소가 4분의 1 찬 뒤에 움직인다
+        internal void SettleWorkers()
+        {
+            int busy = crew.CrewUsed, idle = Math.Max(0, state.crew - busy - crew.Builders), power = DevicePower;
+            int Running(int supply)
+            {
+                int n = Math.Min(idle, Math.Max(0, config.freeCrew - busy));
+                while (n < idle && power + CrewPowerOf(busy + n + 1) <= supply) n++;
+                return n;
+            }
+            state.crewOff = idle - Math.Max(Math.Min(idle - state.crewOff, Running(PowerSupply)), Running(RestartSupply));
+        }
+
+        Miner LowestTierActiveMiner()
+        {
+            Miner best = null;
+            foreach (var m in state.miners)
+                if (m.Active && (best == null || map.TierOf(m) < map.TierOf(best))) best = m;
+            return best;
+        }
+    }
+}

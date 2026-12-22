@@ -59,7 +59,7 @@ namespace DeepColony.Game
             botPrefab = Resources.Load<GameObject>("ColonyWorker");
             if (!botPrefab) return;
             PointToCell(Hq, out int x, out int y);
-            var dock = new Vector2Int(x, y - GameSession.HqSize / 2 - 1);
+            var dock = new Vector2Int(x, y - ColonyMap.HqSize / 2 - 1);
             workerHome = dock;
             int best = int.MaxValue;
             for (int j = -3; j <= 2; j++)
@@ -93,23 +93,23 @@ namespace DeepColony.Game
             return bot;
         }
 
-        bool Standable(Vector2Int p) => s.InGrid(p.x, p.y) && s.LevelAt(p.x, p.y) == 0
-            && !s.IsReservedCell(p.x, p.y) && !Occupied(p.x, p.y) &&
-            s.DepositAt(p.x, p.y) == Deposit.None && s.State.regions[s.RegionOfCell(p.x, p.y)].claimed;
+        bool Standable(Vector2Int p) => s.Map.InGrid(p.x, p.y) && s.Map.LevelAt(p.x, p.y) == 0
+            && !s.Map.IsReservedCell(p.x, p.y) && !Occupied(p.x, p.y) &&
+            s.Ore.DepositAt(p.x, p.y) == Deposit.None && s.State.regions[s.Map.RegionOfCell(p.x, p.y)].claimed;
 
         // 일의 키는 현장 객체(건설·채굴기) 또는 "rockN"이다. 키가 같으면 같은 로봇이 계속 맡는다.
         List<(object key, Vector2Int site, (int w, int h) size)> Jobs()
         {
             var jobs = new List<(object, Vector2Int, (int, int))>();
             foreach (var b in s.State.buildings)
-                if (!b.Built && b.builder) jobs.Add((b, new Vector2Int(b.gx, b.gy), GameSession.SizeOf(b.type)));
-            var minerSize = (GameSession.MinerSize, GameSession.MinerSize);
+                if (!b.Built && b.builder) jobs.Add((b, new Vector2Int(b.gx, b.gy), ColonyMap.SizeOf(b.type)));
+            var minerSize = (ColonyMap.MinerSize, ColonyMap.MinerSize);
             foreach (var m in s.State.miners)
                 if ((!m.Built && m.builder) || m.Active) jobs.Add((m, new Vector2Int(m.gx, m.gy), minerSize));
-            int rock = s.HarvestCell;
+            int rock = s.Ore.HarvestCell;
             if (rock >= 0)
-                for (int i = 0; i < Mathf.Min(s.IdleCrew, MaxBots); i++)
-                    jobs.Add((RockJobs[i], new Vector2Int(rock % s.GridSide, rock / s.GridSide), (1, 1)));
+                for (int i = 0; i < Mathf.Min(s.Crew.IdleCrew, MaxBots); i++)
+                    jobs.Add((RockJobs[i], new Vector2Int(rock % s.Map.GridSide, rock / s.Map.GridSide), (1, 1)));
             return jobs;
         }
 

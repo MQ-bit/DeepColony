@@ -135,8 +135,8 @@ namespace DeepColony.Game
             RefreshSelection();
             RefreshTooltip();
             map.style.backgroundImage = miniMap.Paint(Game);
-            Show(goal, S.GoalText != null && !S.Over);
-            goal.text = $"<color=#f5d327>목표 {St.goal + 1}/{GameSession.GoalCount}</color>   {S.GoalText}";
+            Show(goal, S.Goals.GoalText != null && !S.Over);
+            goal.text = $"<color=#f5d327>목표 {St.goal + 1}/{Goals.GoalCount}</color>   {S.Goals.GoalText}";
             hint.text = Game.AimingFire ? "긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)"
                 : "좌클릭 선택  ·  드래그 메카 선택  ·  메카 선택 후 우클릭 이동·적 공격  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부  ·  P 일시정지";
             hint.EnableInClassList("hint-aim", Game.AimingFire);
@@ -243,25 +243,25 @@ namespace DeepColony.Game
         void BuildTopBar()
         {
             var left = root.Q("resources");
-            Cell(left, "ore", () => $"{Mathf.FloorToInt(St.ore)} <color=#62e67c>+{S.OreIncome:0.#}</color>", () => $"광물 {Mathf.FloorToInt(St.ore)} · 초당 +{S.OreIncome:0.#}");
+            Cell(left, "ore", () => $"{Mathf.FloorToInt(St.ore)} <color=#62e67c>+{S.Mining.OreIncome:0.#}</color>", () => $"광물 {Mathf.FloorToInt(St.ore)} · 초당 +{S.Mining.OreIncome:0.#}");
             Cell(left, "crystal", () => $"{St.crystals}", () => "결정. 스피터·브루트·글라이더를 잡거나 제노 결정맥에서 얻습니다");
-            Cell(left, "power", () => $"{S.PowerUsed}/{S.PowerSupply}", () => $"전력 {S.PowerSupply} 가운데 {S.PowerUsed}을 쓰고 있습니다", () => S.PowerUsed >= S.PowerSupply);
-            var battery = Cell(left, "battery", () => $"{Mathf.FloorToInt(St.stored)}", () => $"저장한 전력 {Mathf.FloorToInt(St.stored)}/{S.BatteryCapacity:0}");
-            Bind(() => Show(battery, S.BatteryCapacity > 0f));
-            Cell(left, "crew", () => $"{S.CrewTotal}/{S.CrewCap}",
-                () => $"작업 로봇과 메카 {S.CrewTotal}/{S.CrewCap}\n페라이트 {S.IdleCrew} · 채굴기 {S.CrewUsed} · 건설 {S.Builders} · 메카 {S.CrewInMechs}" +
+            Cell(left, "power", () => $"{S.Power.PowerUsed}/{S.Power.PowerSupply}", () => $"전력 {S.Power.PowerSupply} 가운데 {S.Power.PowerUsed}을 쓰고 있습니다", () => S.Power.PowerUsed >= S.Power.PowerSupply);
+            var battery = Cell(left, "battery", () => $"{Mathf.FloorToInt(St.stored)}", () => $"저장한 전력 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0}");
+            Bind(() => Show(battery, S.Power.BatteryCapacity > 0f));
+            Cell(left, "crew", () => $"{S.Crew.CrewTotal}/{S.Crew.CrewCap}",
+                () => $"작업 로봇과 메카 {S.Crew.CrewTotal}/{S.Crew.CrewCap}\n페라이트 {S.Crew.IdleCrew} · 채굴기 {S.Crew.CrewUsed} · 건설 {S.Crew.Builders} · 메카 {S.Crew.CrewInMechs}" +
                       (St.crewOff > 0 ? $"\n<color=#ffae3b>전력 부족으로 멈춤 {St.crewOff}</color>" : ""), () => St.crewOff > 0);
 
             var right = root.Q("clock");
             hqCell = Box(right, "screen cell");
             Icon(hqCell, "hq");
-            Gauge(hqCell, "hq-gauge", () => St.hqLost ? 0f : St.hp / S.HqMaxHp, () => St.hqLost ? "파괴됨" : $"{Mathf.CeilToInt(St.hp)}/{S.HqMaxHp}");
+            Gauge(hqCell, "hq-gauge", () => St.hqLost ? 0f : St.hp / S.Lab.HqMaxHp, () => St.hqLost ? "파괴됨" : $"{Mathf.CeilToInt(St.hp)}/{S.Lab.HqMaxHp}");
             Bind(() => hqCell.EnableInClassList("hurt", Time.unscaledTime < hurtUntil));
             Tip(hqCell, () => St.hqLost ? $"본부가 부서졌습니다. 남은 건물 {St.buildings.Count + St.miners.Count}채가 모두 부서지면 끝납니다" : "본부 체력. 본부를 누르면 수리할 수 있습니다");
             Cell(right, "clock", () => Clock(St.survived), () => "생존 시간");
-            var day = Cell(right, "sun", () => Clock(Mathf.Ceil(S.SecondsToSwitch)), () => S.IsNight ? "밤. 태양광 전력이 줄어듭니다" : "낮. 끝나면 태양광 전력이 줄어듭니다");
+            var day = Cell(right, "sun", () => Clock(Mathf.Ceil(S.Day.SecondsToSwitch)), () => S.Day.IsNight ? "밤. 태양광 전력이 줄어듭니다" : "낮. 끝나면 태양광 전력이 줄어듭니다");
             var sky = day[0];
-            Bind(() => { sky.EnableInClassList("icon-sun", !S.IsNight); sky.EnableInClassList("icon-moon", S.IsNight); });
+            Bind(() => { sky.EnableInClassList("icon-sun", !S.Day.IsNight); sky.EnableInClassList("icon-moon", S.Day.IsNight); });
             Cell(right, "shield", () => $"{St.defenses}", () => $"막아 낸 침공 {St.defenses}회");
             var pause = Slot(right, "square cell", () => Game.SetPaused(!Game.Paused), () => !S.Over);
             var mark = Icon(pause, "pause");
@@ -286,13 +286,13 @@ namespace DeepColony.Game
             threatFill.style.width = Length.Percent(100f * fill);
             threatFill.style.backgroundColor = Color.Lerp(new Color(0.25f, 0.75f, 0.36f), new Color(1f, 0.33f, 0.27f), fill);
             threatValue.text = Threatened ? "" : $"진동 {Mathf.FloorToInt(St.vibration)}/{C.alarmThreshold}";
-            string radar = S.HasRadar ? $" · 다음은 {GameSession.DirText(S.NextDirs)}쪽" : "";
+            string radar = S.Invasion.HasRadar ? $" · 다음은 {Dirs.Text(S.Invasion.NextDirs)}쪽" : "";
             threatText.text = St.phase switch
             {
-                Phase.Mining => (float.IsInfinity(S.SecondsToAlarm) ? "경보 대기" : $"경보까지 {Mathf.CeilToInt(S.SecondsToAlarm)}초") + radar,
-                Phase.Alarm => $"경보 {Mathf.CeilToInt(S.PhaseRemaining)}초 · {GameSession.DirText(St.waveDirs)}쪽 {St.waveSize}마리",
+                Phase.Mining => (float.IsInfinity(S.Invasion.SecondsToAlarm) ? "경보 대기" : $"경보까지 {Mathf.CeilToInt(S.Invasion.SecondsToAlarm)}초") + radar,
+                Phase.Alarm => $"경보 {Mathf.CeilToInt(S.Invasion.PhaseRemaining)}초 · {Dirs.Text(St.waveDirs)}쪽 {St.waveSize}마리",
                 Phase.Combat => $"침공 중 · 남은 적 {St.enemies.Count + St.spawnQueue.Count}",
-                Phase.Maintenance => $"<color=#62e67c>정비 {Mathf.CeilToInt(S.PhaseRemaining)}초</color>" + radar,
+                Phase.Maintenance => $"<color=#62e67c>정비 {Mathf.CeilToInt(S.Invasion.PhaseRemaining)}초</color>" + radar,
                 _ => ""
             };
         }
@@ -318,13 +318,13 @@ namespace DeepColony.Game
 
         void BuildAlerts()
         {
-            Alert("skull", () => Threatened && St.waveDirs.Length > 0 ? $"{GameSession.DirText(St.waveDirs)}쪽에서 침공합니다" : null,
+            Alert("skull", () => Threatened && St.waveDirs.Length > 0 ? $"{Dirs.Text(St.waveDirs)}쪽에서 침공합니다" : null,
                 () => Game.FocusDir(St.waveDirs[look++ % St.waveDirs.Length])).AddToClassList("alert-red");
-            Alert("wave", () => S.DisasterActive ? $"지반 진동으로 채굴기 진동이 {C.disasterNoiseMul}배입니다"
-                : S.DisasterWarning ? $"{Mathf.CeilToInt(C.disasterDelay - St.sinceMaintenance)}초 뒤 지반 진동" : null, null);
+            Alert("wave", () => S.Invasion.DisasterActive ? $"지반 진동으로 채굴기 진동이 {C.disasterNoiseMul}배입니다"
+                : S.Invasion.DisasterWarning ? $"{Mathf.CeilToInt(C.disasterDelay - St.sinceMaintenance)}초 뒤 지반 진동" : null, null);
             SiteAlert("power", s => s.built && s.starved && s.linked, n => $"전력이나 로봇이 모자라 멈춘 시설 {n}곳");
             SiteAlert("unlink", s => s.built && !s.linked, n => $"전력 영역 밖이라 꺼진 시설 {n}곳. 중계기로 이으세요");
-            SiteAlert("crew", s => !s.built && !s.builder && S.IdleCrew == 0, n => $"로봇을 기다리는 현장 {n}곳. 채굴기를 세우면 로봇이 빠져나옵니다");
+            SiteAlert("crew", s => !s.built && !s.builder && S.Crew.IdleCrew == 0, n => $"로봇을 기다리는 현장 {n}곳. 채굴기를 세우면 로봇이 빠져나옵니다");
         }
 
         Button Alert(string icon, Func<string> text, Action go)
@@ -361,10 +361,10 @@ namespace DeepColony.Game
         {
             var list = new List<Site>();
             foreach (var m in St.miners)
-                list.Add(new Site { built = m.Built, starved = m.starved, linked = m.linked, builder = m.builder, at = Game.View.AreaCenter(m.gx, m.gy, GameSession.MinerSize, GameSession.MinerSize) });
+                list.Add(new Site { built = m.Built, starved = m.starved, linked = m.linked, builder = m.builder, at = Game.View.AreaCenter(m.gx, m.gy, ColonyMap.MinerSize, ColonyMap.MinerSize) });
             foreach (var b in St.buildings)
             {
-                var size = GameSession.SizeOf(b.type);
+                var size = ColonyMap.SizeOf(b.type);
                 list.Add(new Site { built = b.Built, starved = b.starved, linked = b.linked, builder = b.builder, at = Game.View.AreaCenter(b.gx, b.gy, size.w, size.h) });
             }
             return list;
@@ -381,8 +381,8 @@ namespace DeepColony.Game
             Icon(fire, "target");
             var lines = Box(fire, "card-lines");
             Text(lines, "line", () => Game.AimingFire ? "목표 지점을 클릭" : "긴급 사격");
-            Text(lines, "sub", () => St.emergencyCooldown > 0f ? $"{Mathf.CeilToInt(St.emergencyCooldown)}초 뒤 다시 사용" : $"반경 {C.emergencyRadius} · 피해 {S.EmergencyDamage:0}");
-            var guard = Slot(combat, "act", () => S.DefensePriority());
+            Text(lines, "sub", () => St.emergencyCooldown > 0f ? $"{Mathf.CeilToInt(St.emergencyCooldown)}초 뒤 다시 사용" : $"반경 {C.emergencyRadius} · 피해 {S.Lab.EmergencyDamage:0}");
+            var guard = Slot(combat, "act", () => S.Power.DefensePriority());
             Icon(guard, "turret");
             lines = Box(guard, "card-lines");
             Text(lines, "line", () => "방어 우선");
@@ -461,9 +461,9 @@ namespace DeepColony.Game
             string text = null;
             if (Game.Hover is Vector2Int h && !Game.AimingFire && Game.View.MechSelection.Count == 0)
             {
-                var miner = S.MinerAt(h.x, h.y);
-                if (miner != null) text = $"남은 양 {GroundText(miner.crystal, S.ReserveOf(miner))}";
-                else if (S.CanPlaceMinerAt(h.x, h.y)) text = $"매장량 {GroundText(S.DepositAt(h.x, h.y) == Deposit.Crystal, S.ReserveAt(h.x, h.y))}";
+                var miner = S.Map.MinerAt(h.x, h.y);
+                if (miner != null) text = $"남은 양 {GroundText(miner.crystal, S.Ore.ReserveOf(miner))}";
+                else if (S.Construction.CanPlaceMinerAt(h.x, h.y)) text = $"매장량 {GroundText(S.Ore.DepositAt(h.x, h.y) == Deposit.Crystal, S.Ore.ReserveAt(h.x, h.y))}";
             }
             Show(groundTip, text != null);
             if (text == null) return;

@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using static DeepColony.Core.ColonyMap;
+
+namespace DeepColony.Core
+{
+    // 메카 생산과 수리. 인원은 생산을 걸 때 메카로 넘어가며, 파괴되면 돌아오지 않는다.
+    public class MechFactory
+    {
+        readonly GameConfig config;
+        readonly GameState state;
+        readonly List<string> notices;
+        readonly ColonyMap map;
+        readonly Crew crew;
+        readonly PowerGrid power;
+        readonly ResearchLab lab;
+
+        internal MechFactory(GameConfig config, GameState state, List<string> notices, ColonyMap map, Crew crew, PowerGrid power, ResearchLab lab)
+        {
+            this.config = config;
+            this.state = state;
+            this.notices = notices;
+            this.map = map;
+            this.crew = crew;
+            this.power = power;
+            this.lab = lab;
+        }
+
+        public static BuildingType ProducerOf(MechType t) => BuildingType.RepairBay;
+
+        // 남·북·서·동 순으로 비어 있고 같은 높이인 바로 옆 칸에서 나온다. 여러 기가 겹치지 않게 id로 벽을 따라 벌려 세운다
+        (float x, float z) RallyOf(Building b, int id)
+        {
+            var size = SizeOf(b.type);
+            int n = map.BlocksPerSide, level = map.Terrain[b.gy / 2 * n + b.gx / 2];
+            int mx = b.gx + size.w / 2, my = b.gy + size.h / 2;
+            var sides = new[] { (mx, b.gy - 1), (mx, b.gy + size.h), (b.gx - 1, my), (b.gx + size.w, my) };
+            int side = 0;
+            for (int i = 0; i < sides.Length; i++)
+            {
+                var (gx, gy) = sides[i];
+                if (!map.InGrid(gx, gy) || map.IsReservedCell(gx, gy) || map.BuildingAt(gx, gy) != null || map.MinerAt(gx, gy) != null || map.Terrain[gy / 2 * n + gx / 2] != level) continue;
+                side = i;
+                break;
+            }
+            var c = map.CellCenter(sides[side].Item1, sides[side].Item2);
+            float offset = (id % 3 - 1) * config.cellSize * 0.9f;
+            return side < 2 ? (c.x + offset, c.z) : (c.x, c.z + offset);
+        }
+
+        public string QueueMech(Building b, MechType t)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (b.type != ProducerOf(t)) return "이 시설에서는 만들 수 없습니다";
+            if (!b.Built) return "건설 중입니다";
+            if (b.queue.Count >= config.mechQueueMax) return $"대기열은 {config.mechQueueMax}기까지입니다";
+            int i = (int)t;
+            if (state.ore < config.mechs[i].ore) return $"광물 {Math.Ceiling(config.mechs[i].ore - state.ore)} 부족";
+            if (state.crystals < config.mechs[i].crystal) return $"결정 {config.mechs[i].crystal - state.crystals}개 부족";
+            // 전력이 모자라 멈춘 로봇도 메카에는 탈 수 있다
+            int free = crew.IdleCrew + state.crewOff;
+            if (free < config.mechs[i].crew) return $"작업 로봇 {config.mechs[i].crew - free}기 부족";
+            if (crew.CrewTotal > crew.CrewCap) return $"로봇 상한 초과 {crew.CrewTotal}/{crew.CrewCap} — 격납고를 지으세요";
+            state.ore -= config.mechs[i].ore;
+            state.crystals -= config.mechs[i].crystal;
+            state.crew -= config.mechs[i].crew;
+            power.SettleWorkers();
+            b.queue.Add(t);
+            return null;
+        }
+
+        public void CancelMech(Building b, int index)
+        {
+            if (index < 0 || index >= b.queue.Count) return;
+            int i = (int)b.queue[index];
+            state.ore += config.mechs[i].ore;
+            state.crystals += config.mechs[i].crystal;
+            state.crew += config.mechs[i].crew;
+            b.queue.RemoveAt(index);
+            if (index == 0) b.produce = 0f;
+        }
+
+        internal void StepMechProduction(float dt)
+        {
+            foreach (var b in state.buildings)
+            {
+                if (b.queue.Count == 0 || !b.Active) continue;
+                b.produce += dt;
+                var t = b.queue[0];
+                if (b.produce < config.mechs[(int)t].buildTime - 1e-3f) continue;
+                b.produce = 0f;
+                b.queue.RemoveAt(0);
+                int id = state.nextId++;
+                var at = RallyOf(b, id);
+                float hp = lab.MaxHpOf(t);
+                var m = new Mech { id = id, type = t, x = at.x, z = at.z, hp = hp, maxHp = hp };
+                state.mechs.Add(m);
+                m.enabled = power.PowerCommitted() <= power.PowerSupply;
+                m.starved = !m.enabled;
+                notices.Add(m.enabled ? $"{Names.Of(t)} 출격" : $"{Names.Of(t)} 출격 — 전력 부족으로 대기");
+            }
+            foreach (var m in state.mechs)
+            {
+                if (m.hp >= m.maxHp) continue;
+                foreach (var b in state.buildings)
+                {
+                    if (b.type != BuildingType.RepairBay || !b.Active) continue;
+                    var c = map.BuildingCenter(b);
+                    if (Dist(m.x, m.z, c.x, c.z) > config.Of(BuildingType.RepairBay).range) continue;
+                    m.hp = Math.Min(m.maxHp, m.hp + config.Of(BuildingType.RepairBay).repairHps * dt);
+                    break;
+                }
+            }
+        }
+    }
+}

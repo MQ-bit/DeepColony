@@ -26,7 +26,7 @@ namespace DeepColony.Game
 
         Vector3 BayCenter(Building b)
         {
-            var (x, z) = s.BuildingCenter(b);
+            var (x, z) = s.Map.BuildingCenter(b);
             return V(x, z);
         }
 
@@ -83,7 +83,7 @@ namespace DeepColony.Game
                 best.job = b;
                 best.site = new Vector2Int(b.gx, b.gy);
                 // 아랫줄만 현장으로 잡아 화면에 보이는 정면으로 들어가게 한다
-                best.siteSize = (GameSession.SizeOf(b.type).w, 1);
+                best.siteSize = (ColonyMap.SizeOf(b.type).w, 1);
                 best.planned = best.servicing = best.inside = best.leaving = false;
                 best.wait = 0f;
                 best.route.Clear();
@@ -136,7 +136,7 @@ namespace DeepColony.Game
 
         Vector2Int DoorCell(Building b, int nth)
         {
-            var door = new Vector2Int(b.gx + nth % 2 * (GameSession.SizeOf(b.type).w - 1), b.gy - 1);
+            var door = new Vector2Int(b.gx + nth % 2 * (ColonyMap.SizeOf(b.type).w - 1), b.gy - 1);
             var best = workerHome;
             int bestD = int.MaxValue;
             for (int j = -4; j <= 4; j++)
@@ -178,7 +178,7 @@ namespace DeepColony.Game
                     // 정면이 막혔으면 옆과 뒤도 찾아보고, 거기도 막혔으면 잠깐 기다렸다가 곧장 들어간다
                     if (!bot.servicing && bot.siteSize.h == 1)
                     {
-                        bot.siteSize = GameSession.SizeOf(bot.bay.type);
+                        bot.siteSize = ColonyMap.SizeOf(bot.bay.type);
                         bot.planned = false;
                         continue;
                     }

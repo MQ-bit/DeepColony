@@ -9,7 +9,7 @@ namespace DeepColony.Game
         // 외곽 암석은 길을 비워 두고, 크기와 기울기가 다른 작은 사암 기둥으로 만든다.
         void BuildRim()
         {
-            int n = s.BlocksPerSide;
+            int n = s.Map.BlocksPerSide;
             float half = s.Config.cellSize;
             for (int y = -RimRings; y < n + RimRings; y++)
                 for (int x = -RimRings; x < n + RimRings; x++)
@@ -83,16 +83,16 @@ namespace DeepColony.Game
 
         float HeightAt(int index, Vector3 point)
         {
-            if (s.Terrain[index] == 0) return 0;
-            int down = s.RampDirs[index];
+            if (s.Map.Terrain[index] == 0) return 0;
+            int down = s.Map.RampDirs[index];
             if (down < 0) return s.Config.cellSize;
-            var center = BlockCenter(index % s.BlocksPerSide, index / s.BlocksPerSide);
+            var center = BlockCenter(index % s.Map.BlocksPerSide, index / s.Map.BlocksPerSide);
             return Mathf.Clamp((s.Config.cellSize - Vector3.Dot(point - center, Normal(down))) * 0.5f, 0, s.Config.cellSize);
         }
 
         RimPoint Corner(int bx, int by, int d)
         {
-            int n = s.BlocksPerSide;
+            int n = s.Map.BlocksPerSide;
             float half = s.Config.cellSize;
             var diagonal = Normal(d) + Normal((d + 3) % 4);
             var pos = BlockCenter(bx, by) + diagonal * half;
@@ -103,7 +103,7 @@ namespace DeepColony.Game
                 for (int z = 0; z <= 1; z++)
                 {
                     int index = (by + z * (int)diagonal.z) * n + bx + x * (int)diagonal.x;
-                    if (s.Terrain[index] == 0) continue;
+                    if (s.Map.Terrain[index] == 0) continue;
                     count++;
                     height = Mathf.Max(height, HeightAt(index, pos));
                     outward += V(diagonal.x * (1 - 2 * x), diagonal.z * (1 - 2 * z));
@@ -127,14 +127,14 @@ namespace DeepColony.Game
         void HillTop(int bx, int by, System.Action<Vector3, Vector3, Vector3> triangle)
         {
             const int steps = 8;
-            int n = s.BlocksPerSide, index = by * n + bx;
+            int n = s.Map.BlocksPerSide, index = by * n + bx;
             float half = s.Config.cellSize;
             var center = BlockCenter(bx, by);
             var peak = center + Vector3.up * HeightAt(index, center);
             for (int d = 0; d < 4; d++)
             {
                 int other = TerrainGen.Neighbor(index, d, n);
-                bool exposed = s.Terrain[other] == 0;
+                bool exposed = s.Map.Terrain[other] == 0;
                 var normal = Normal(d);
                 var tangent = Normal((d + 1) % 4);
                 var a = Corner(bx, by, d);
@@ -164,7 +164,7 @@ namespace DeepColony.Game
                             cur.foot = Vector3.Lerp(Vector3.Lerp(a.foot, b.foot, t),
                                 raw + normal * (half * (0.13f + 0.16f * noise - 0.06f * wave)), blend);
                             cur.fold = CliffNoise(raw, 1033);
-                            if (s.RampDirs[index] == d) cur.top = raw;
+                            if (s.Map.RampDirs[index] == d) cur.top = raw;
                             else if (h > half * 0.5f && CliffNoise(raw, 623) > 0.76f)
                             {
                                 float r = half * (0.12f + 0.24f * cur.fold);
@@ -174,7 +174,7 @@ namespace DeepColony.Game
                             }
                         }
                     }
-                    if (s.RampDirs[index] >= 0)
+                    if (s.Map.RampDirs[index] >= 0)
                     {
                         // 경사로 중앙의 경사는 이동 높이와 일치시키고 양옆에서만 이웃 언덕과 연결한다.
                         Vector3 Inner(Vector3 p)

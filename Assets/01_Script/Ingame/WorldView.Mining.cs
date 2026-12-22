@@ -60,13 +60,13 @@ namespace DeepColony.Game
         (Vector2Int site, (int w, int h) size) HqSite()
         {
             PointToCell(Hq, out int x, out int y);
-            return (new Vector2Int(x - GameSession.HqSize / 2, y - GameSession.HqSize / 2), (GameSession.HqSize, 1));
+            return (new Vector2Int(x - ColonyMap.HqSize / 2, y - ColonyMap.HqSize / 2), (ColonyMap.HqSize, 1));
         }
 
-        Building DepotOf(Bot bot) => bot.job is Miner m ? s.DepotFor(m) : null;
+        Building DepotOf(Bot bot) => bot.job is Miner m ? s.Mining.DepotFor(m) : null;
 
         (Vector2Int site, (int w, int h) size) DropSite(Bot bot) =>
-            DepotOf(bot) is Building d ? (new Vector2Int(d.gx, d.gy), GameSession.SizeOf(d.type)) : HqSite();
+            DepotOf(bot) is Building d ? (new Vector2Int(d.gx, d.gy), ColonyMap.SizeOf(d.type)) : HqSite();
 
         // 다른 일을 맡으면 들고 있던 돌은 내려놓는다
         void DropCargo(Bot bot)
@@ -132,7 +132,7 @@ namespace DeepColony.Game
         // 파낸 흙은 채굴기 앞 모서리에 쌓여 캔 만큼 커진다
         GameObject CreateSpoil(Miner m)
         {
-            var holder = Rubble("Spoil", AreaCenter(m.gx, m.gy, GameSession.MinerSize, GameSession.MinerSize) + V(-1.95f, -1.95f));
+            var holder = Rubble("Spoil", AreaCenter(m.gx, m.gy, ColonyMap.MinerSize, ColonyMap.MinerSize) + V(-1.95f, -1.95f));
             AddRock(holder, Vector3.zero, 1.3f, m.id * 7);
             AddRock(holder, V(0.75f, -0.2f), 0.8f, m.id * 7 + 3);
             AddRock(holder, V(-0.3f, 0.7f), 0.7f, m.id * 7 + 5);
@@ -144,7 +144,7 @@ namespace DeepColony.Game
             var pits = s.State.pits;
             for (int i = 0; i < pits.Count; i++)
             {
-                int gx = pits[i] % s.GridSide, gy = pits[i] / s.GridSide;
+                int gx = pits[i] % s.Map.GridSide, gy = pits[i] / s.Map.GridSide;
                 if (i == pitObjs.Count) pitObjs.Add(CreatePit(gx, gy));
                 pitObjs[i].SetActive(!Occupied(gx, gy) && !Occupied(gx + 1, gy) && !Occupied(gx, gy + 1) && !Occupied(gx + 1, gy + 1));
             }
@@ -152,7 +152,7 @@ namespace DeepColony.Game
 
         GameObject CreatePit(int gx, int gy)
         {
-            var holder = Rubble("Pit", AreaCenter(gx, gy, GameSession.MinerSize, GameSession.MinerSize));
+            var holder = Rubble("Pit", AreaCenter(gx, gy, ColonyMap.MinerSize, ColonyMap.MinerSize));
             Kill(Prim(PrimitiveType.Cylinder, holder, holder.position + Vector3.up * 0.02f, new Vector3(3.6f, 0.01f, 3.6f), PitColor).GetComponent<Collider>());
             Kill(Prim(PrimitiveType.Cylinder, holder, holder.position + Vector3.up * 0.035f, new Vector3(2.3f, 0.01f, 2.3f), PitDeepColor).GetComponent<Collider>());
             for (int i = 0; i < 11; i++)
@@ -178,7 +178,7 @@ namespace DeepColony.Game
             {
                 head.Rotate(Vector3.up, 260f * Time.deltaTime, Space.World);
                 // 1은 drill_structure 프리팹에서 드릴 머리가 달린 높이다
-                float depth = 0.1f + 0.3f * s.DugOf(m) + (m.level > 1 ? 0.25f : 0f);
+                float depth = 0.1f + 0.3f * s.Ore.DugOf(m) + (m.level > 1 ? 0.25f : 0f);
                 head.localPosition = new Vector3(0f, 1f - depth + 0.08f * Mathf.Sin(Time.time * 6f + m.id), 0f);
             }
             var foot = go.transform.position + Vector3.up * 0.3f;

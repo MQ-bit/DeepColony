@@ -41,11 +41,11 @@ namespace DeepColony.Game
         void SyncPowerLines()
         {
             int key = s.State.hqLost ? 19 : 17;
-            foreach (var b in s.State.buildings) if (s.SendsPower(b)) key = key * 31 + b.id;
+            foreach (var b in s.State.buildings) if (s.Power.SendsPower(b)) key = key * 31 + b.id;
             if (key != cableKey)
             {
                 cableKey = key;
-                var links = s.PowerLinks();
+                var links = s.Power.PowerLinks();
                 foreach (var old in new List<(Building from, Building to)>(cables.Keys))
                     if (!links.Contains(old)) CutCable(old);
                 foreach (var link in links)
@@ -111,7 +111,7 @@ namespace DeepColony.Game
         void AddPulses(Cable cable, ref int n)
         {
             // 태양광은 본부 쪽으로 보내고, 저장소는 모자랄 때만 내보낸다
-            bool back = cable.to.type == BuildingType.Solar || cable.to.type == BuildingType.Hq || (cable.to.type == BuildingType.Battery && s.GeneratedPower < s.PowerUsed);
+            bool back = cable.to.type == BuildingType.Solar || cable.to.type == BuildingType.Hq || (cable.to.type == BuildingType.Battery && s.Power.GeneratedPower < s.Power.PowerUsed);
             float bright = cable.to.type == BuildingType.Solar ? Mathf.Lerp(0.3f, 1f, Daylight) : 1f;
             int last = cable.path.Length - 1;
             float step = s.Config.cellSize * 0.25f, length = last * step;
@@ -150,14 +150,14 @@ namespace DeepColony.Game
 
         Vector3 CenterOf(Building b)
         {
-            var (x, z) = s.BuildingCenter(b);
+            var (x, z) = s.Map.BuildingCenter(b);
             return V(x, z);
         }
 
         // 관이 건물 모델 속까지 파고들지 않고 벽에 꽂히는 거리
         float Reach(Building b)
         {
-            int w = b == null ? GameSession.HqSize : GameSession.SizeOf(b.type).w;
+            int w = b == null ? ColonyMap.HqSize : ColonyMap.SizeOf(b.type).w;
             return w * s.Config.cellSize * 0.5f * (b == null ? 0.8f : w == 1 ? 0.45f : 0.5f);
         }
 
