@@ -29,6 +29,11 @@ namespace DeepColony.Game
         GameObject botPrefab;
         Vector2Int workerHome;
 
+        public IEnumerable<Vector3> WorkerPositions
+        {
+            get { foreach (var bot in bots) if (bot.t.gameObject.activeSelf) yield return bot.t.position; }
+        }
+
         static string[] BuildRockJobs()
         {
             var jobs = new string[MaxBots];

@@ -9,10 +9,12 @@ namespace DeepColony.Game
     {
         const float RefHeight = 720f;
         const float ToastSeconds = 3.5f;
+        const float MapSize = 180f;
 
         public GameBootstrap Game;
         public Font font;
 
+        readonly MiniMap miniMap = new MiniMap();
         readonly List<Rect> blockers = new List<Rect>();
         readonly List<(string text, float until)> toasts = new List<(string, float)>();
         float scale = 1f;
@@ -62,6 +64,7 @@ namespace DeepColony.Game
             DrawDragBox();
             DrawDirMarkers();
             DrawTopBar(w);
+            DrawMiniMap();
             DrawThreatButton(w);
             DrawCombatPanel(w, h, DrawSelection(h));
             DrawToasts(w);
@@ -125,6 +128,14 @@ namespace DeepColony.Game
         {
             var r = St.regions[region];
             return $"{(char)('A' + r.x)}{C.regionsPerSide - r.y}";
+        }
+
+        void DrawMiniMap()
+        {
+            var r = Block(new Rect(12f, 66f, MapSize + 8f, MapSize + 28f));
+            GUI.Box(r, GUIContent.none);
+            miniMap.Draw(new Rect(r.x + 4f, r.y + 4f, MapSize, MapSize), Game);
+            GUI.Label(new Rect(r.x, r.yMax - 25f, r.width, 24f), MiniMap.Legend, center);
         }
 
         void DrawThreatButton(float w)
