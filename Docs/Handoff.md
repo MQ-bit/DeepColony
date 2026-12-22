@@ -37,6 +37,7 @@ cd DeepColony
 | `Assets/07_Data/Mech/*.asset` (`Ingame/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
 | `Ingame/WorldView*.cs` | 상태를 읽어 화면에 그리기만 한다. 파일별 담당은 Fx(사격 효과), Economy(돌·낮밤 조명), Mechs(메카 표시), Worker(작업 로봇), Cliffs(지형) |
 | `Ingame/GameBootstrap.cs` | 입력, 카메라, `Session.Tick` 호출, `View.Sync` 호출 |
+| `Ingame/WorldView.BuildingFx.cs` | 시설 작동 연출과 체력에 따라 번지는 연기·불. 켜진 시설만 움직이고, 연기와 불빛은 파티클 두 개에 모아 그린다. 재질은 `03_Model/Fx/Resources/BuildingFx.mat` |
 | `UI/GameHud.cs` | IMGUI로 만든 임시 HUD |
 | `UI/MiniMap.cs` | 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
 | `Ingame/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
