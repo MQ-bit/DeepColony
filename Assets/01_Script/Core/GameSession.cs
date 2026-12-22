@@ -461,8 +461,8 @@ namespace DeepColony.Core
             get
             {
                 int n = 0;
-                foreach (var m in State.mechs) n += Config.mechCrew[(int)m.type];
-                foreach (var b in State.buildings) foreach (var t in b.queue) n += Config.mechCrew[(int)t];
+                foreach (var m in State.mechs) n += Config.mechs[(int)m.type].crew;
+                foreach (var b in State.buildings) foreach (var t in b.queue) n += Config.mechs[(int)t].crew;
                 return n;
             }
         }

@@ -134,7 +134,7 @@ namespace DeepColony.Game
                 // 시뮬레이션은 초당 10번만 움직여서 걷는 속도로 따라가며 이어 그린다. 많이 밀렸거나 멈출 때는 남은 거리에 맞춘다
                 Vector3 from = V(v.last.x, v.last.z), to = V(m.x, m.z);
                 bool ordered = m.Active && m.moving;
-                float pace = Mathf.Max(ordered ? s.Config.mechSpeed[(int)m.type] : 0f, Vector3.Distance(from, to) * 6f);
+                float pace = Mathf.Max(ordered ? s.Config.mechs[(int)m.type].speed : 0f, Vector3.Distance(from, to) * 6f);
                 var pos = Vector3.MoveTowards(from, to, pace * dt);
                 var step = pos - from;
                 bool walking = ordered || step.magnitude > 0.2f * dt;

@@ -581,7 +581,7 @@ public class GameSessionTests
         Assert.AreEqual(4, s.State.crew);
         Assert.AreEqual(6, s.CrewTotal, "생산 중인 메카에 들어간 로봇");
         Assert.IsNotNull(s.QueueWorker());
-        Run(s.Config.mechBuildTime[1] + 0.1f);
+        Run(s.Config.mechs[1].buildTime + 0.1f);
         Assert.AreEqual(6, s.CrewTotal, "출격한 메카에 탄 로봇");
         Assert.IsNotNull(s.QueueWorker());
         s.State.mechs[0].hp = -100f;
@@ -737,7 +737,7 @@ public class GameSessionTests
 
     Mech Spawn(MechType t, float x, float z)
     {
-        var m = new Mech { id = s.State.nextId++, type = t, x = x, z = z, hp = s.Config.mechHp[(int)t], maxHp = s.Config.mechHp[(int)t] };
+        var m = new Mech { id = s.State.nextId++, type = t, x = x, z = z, hp = s.Config.mechs[(int)t].hp, maxHp = s.Config.mechs[(int)t].hp };
         s.State.mechs.Add(m);
         return m;
     }
@@ -874,7 +874,7 @@ public class GameSessionTests
         s.CancelMech(bay, 1);
         Assert.AreEqual(ore - 70f, s.State.ore);
         Assert.AreEqual(2, s.State.crew);
-        Run(s.Config.mechBuildTime[0] + 0.1f);
+        Run(s.Config.mechs[0].buildTime + 0.1f);
         Assert.AreEqual(1, s.State.mechs.Count);
         var m = s.State.mechs[0];
         Assert.AreEqual(MechType.Kestrel, m.type);
@@ -979,7 +979,7 @@ public class GameSessionTests
 
     void RunOutsideBuildings(Mech m, float seconds)
     {
-        float r = s.Config.mechRadius[(int)m.type] - 0.01f;
+        float r = s.Config.mechs[(int)m.type].radius - 0.01f;
         for (float t = 0f; t < seconds; t += s.Config.tick)
         {
             s.Tick(s.Config.tick);
@@ -1007,7 +1007,7 @@ public class GameSessionTests
 
         s.OrderMove(m, 1f, 5.1f);
         RunOutsideBuildings(m, 5f);
-        Assert.AreEqual(5f + s.Config.mechRadius[(int)type], m.z, 0.01f, "본부에 바짝 찍어도 몸통이 박히지 않는다");
+        Assert.AreEqual(5f + s.Config.mechs[(int)type].radius, m.z, 0.01f, "본부에 바짝 찍어도 몸통이 박히지 않는다");
     }
 
     [Test]

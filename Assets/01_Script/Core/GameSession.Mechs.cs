@@ -8,7 +8,7 @@ namespace DeepColony.Core
     {
         public static BuildingType ProducerOf(MechType t) => BuildingType.RepairBay;
 
-        public int PowerOf(Mech m) => Config.mechPower[(int)m.type];
+        public int PowerOf(Mech m) => Config.mechs[(int)m.type].power;
 
         public (float x, float z) BuildingCenter(Building b)
         {
@@ -44,13 +44,13 @@ namespace DeepColony.Core
             if (!b.Built) return "건설 중입니다";
             if (b.queue.Count >= Config.mechQueueMax) return $"대기열은 {Config.mechQueueMax}기까지입니다";
             int i = (int)t;
-            if (State.ore < Config.mechOre[i]) return $"광물 {Math.Ceiling(Config.mechOre[i] - State.ore)} 부족";
+            if (State.ore < Config.mechs[i].ore) return $"광물 {Math.Ceiling(Config.mechs[i].ore - State.ore)} 부족";
             // 전력이 모자라 멈춘 로봇도 메카에는 탈 수 있다
             int free = IdleCrew + State.crewOff;
-            if (free < Config.mechCrew[i]) return $"작업 로봇 {Config.mechCrew[i] - free}기 부족";
+            if (free < Config.mechs[i].crew) return $"작업 로봇 {Config.mechs[i].crew - free}기 부족";
             if (CrewTotal > CrewCap) return $"로봇 상한 초과 {CrewTotal}/{CrewCap} — 착륙장을 지으세요";
-            State.ore -= Config.mechOre[i];
-            State.crew -= Config.mechCrew[i];
+            State.ore -= Config.mechs[i].ore;
+            State.crew -= Config.mechs[i].crew;
             SettleWorkers();
             b.queue.Add(t);
             return null;
@@ -60,8 +60,8 @@ namespace DeepColony.Core
         {
             if (index < 0 || index >= b.queue.Count) return;
             int i = (int)b.queue[index];
-            State.ore += Config.mechOre[i];
-            State.crew += Config.mechCrew[i];
+            State.ore += Config.mechs[i].ore;
+            State.crew += Config.mechs[i].crew;
             b.queue.RemoveAt(index);
             if (index == 0) b.produce = 0f;
         }
@@ -73,12 +73,12 @@ namespace DeepColony.Core
                 if (b.queue.Count == 0 || !b.Active) continue;
                 b.produce += dt;
                 var t = b.queue[0];
-                if (b.produce < Config.mechBuildTime[(int)t] - 1e-3f) continue;
+                if (b.produce < Config.mechs[(int)t].buildTime - 1e-3f) continue;
                 b.produce = 0f;
                 b.queue.RemoveAt(0);
                 int id = State.nextId++;
                 var at = RallyOf(b, id);
-                float hp = Config.mechHp[(int)t];
+                float hp = Config.mechs[(int)t].hp;
                 var m = new Mech { id = id, type = t, x = at.x, z = at.z, hp = hp, maxHp = hp };
                 State.mechs.Add(m);
                 m.enabled = PowerCommitted() <= PowerSupply;
@@ -145,8 +145,12 @@ namespace DeepColony.Core
             PathTo(m, Math.Max(-lim, Math.Min(lim, e.x)), Math.Max(-lim, Math.Min(lim, e.z)));
         }
 
-        // Bastion은 쏘는 거리가 아니라 붙잡는 거리까지 다가간다
-        float ChaseStop(Mech m) => 0.9f * (m.type == MechType.Bastion ? Config.bastionBlock : Config.mechRange[(int)m.type]);
+        // 적을 붙잡는 메카는 쏘는 거리가 아니라 붙잡는 거리까지 다가간다
+        float ChaseStop(Mech m)
+        {
+            var stats = Config.mechs[(int)m.type];
+            return 0.9f * (stats.block > 0f ? stats.block : stats.range);
+        }
 
         void StepMechChase()
         {
@@ -171,7 +175,7 @@ namespace DeepColony.Core
                     continue;
                 }
                 // 멈춘 뒤에는 사거리를 벗어날 때만 다시 쫓아, 밀려났다 다가가기를 되풀이하지 않게 한다
-                if (!m.moving && d <= Config.mechRange[(int)m.type]) continue;
+                if (!m.moving && d <= Config.mechs[(int)m.type].range) continue;
                 int cell = CellOf(e.x, e.z);
                 if (cell != m.chaseCell || (!m.moving && cell == CellOf(m.x, m.z))) ChaseTo(m, e);
             }
@@ -215,7 +219,7 @@ namespace DeepColony.Core
         (float x, float z) KeepClear(Mech m, int cell, float x, float z)
         {
             var c = CellCenter(cell);
-            float room = Config.cellSize * 0.5f - Config.mechRadius[(int)m.type];
+            float room = Config.cellSize * 0.5f - Config.mechs[(int)m.type].radius;
             for (int d = 0; d < 4; d++)
             {
                 int next = TerrainGen.Neighbor(cell, d, GridSide);
@@ -231,7 +235,7 @@ namespace DeepColony.Core
         public Enemy TargetOf(Mech m)
         {
             if (!m.Active) return null;
-            float range = Config.mechRange[(int)m.type];
+            float range = Config.mechs[(int)m.type].range;
             if (m.attackId != 0)
             {
                 var ordered = State.enemies.Find(e => e.id == m.attackId);
@@ -259,14 +263,15 @@ namespace DeepColony.Core
             {
                 var target = TargetOf(m);
                 if (target == null) continue;
-                float damage = Config.mechDps[(int)m.type] * dt;
-                if (m.type != MechType.Cinder)
+                var stats = Config.mechs[(int)m.type];
+                float damage = stats.dps * dt;
+                if (stats.splash <= 0f)
                 {
                     target.hp -= damage;
                     continue;
                 }
                 foreach (var e in State.enemies)
-                    if (Dist(e.x, e.z, target.x, target.z) <= Config.cinderSplash) e.hp -= damage;
+                    if (Dist(e.x, e.z, target.x, target.z) <= stats.splash) e.hp -= damage;
             }
         }
 
@@ -281,7 +286,7 @@ namespace DeepColony.Core
                 if (m.moving && !inside && m.path.Count > 0 && IsBlocked(m.path[0])) PathTo(m, m.tx, m.tz);
                 else if (!m.moving && inside) PathTo(m, m.x, m.z);
                 if (!m.moving) continue;
-                float step = Config.mechSpeed[(int)m.type] * dt;
+                float step = Config.mechs[(int)m.type].speed * dt;
                 while (step > 0f)
                 {
                     bool waypoint = m.path.Count > 0;
@@ -315,7 +320,7 @@ namespace DeepColony.Core
                     Mech a = State.mechs[i], b = State.mechs[j];
                     if (a.moving || b.moving) continue;
                     float d = Dist(a.x, a.z, b.x, b.z);
-                    float overlap = Config.mechRadius[(int)a.type] + Config.mechRadius[(int)b.type] - d;
+                    float overlap = Config.mechs[(int)a.type].radius + Config.mechs[(int)b.type].radius - d;
                     if (overlap <= 1e-3f) continue;
                     float dx = d > 1e-3f ? (b.x - a.x) / d : 1f, dz = d > 1e-3f ? (b.z - a.z) / d : 0f;
                     Push(a, -dx, -dz, overlap * 0.5f, dt);
@@ -326,9 +331,9 @@ namespace DeepColony.Core
         void Push(Mech m, float dx, float dz, float amount, float dt)
         {
             if (!m.Active) return;
-            amount = Math.Min(amount, Config.mechSpeed[(int)m.type] * dt);
+            amount = Math.Min(amount, Config.mechs[(int)m.type].speed * dt);
             float x = m.x + dx * amount, z = m.z + dz * amount;
-            float r = Config.mechRadius[(int)m.type];
+            float r = Config.mechs[(int)m.type].radius;
             if (!CanShift(m.x, m.z, x, z) || IsBlocked(CellOf(x + dx * r, z + dz * r))) return;
             m.x = x;
             m.z = z;
@@ -347,7 +352,7 @@ namespace DeepColony.Core
             return false;
         }
 
-        /// <summary>적이 닿아 공격하는 메카. Bastion이면 적은 그 자리에 멈춘다.</summary>
+        /// <summary>적이 닿아 공격하는 메카. 붙잡는 메카(block)면 적은 그 자리에 멈춘다.</summary>
         public Mech ContactOf(Enemy e, out bool blocked)
         {
             blocked = false;
@@ -356,7 +361,8 @@ namespace DeepColony.Core
             {
                 if (m.hp <= 0f) continue;
                 float d = Dist(e.x, e.z, m.x, m.z);
-                if (m.type == MechType.Bastion && d <= Config.bastionBlock)
+                float block = Config.mechs[(int)m.type].block;
+                if (block > 0f && d <= block)
                 {
                     blocked = true;
                     return m;
@@ -373,7 +379,7 @@ namespace DeepColony.Core
                 var m = State.mechs[i];
                 if (m.hp > 0f) continue;
                 State.mechs.RemoveAt(i);
-                Notices.Add($"{m.type} 파괴 — 작업 로봇 {Config.mechCrew[(int)m.type]}기 손실");
+                Notices.Add($"{m.type} 파괴 — 작업 로봇 {Config.mechs[(int)m.type].crew}기 손실");
             }
         }
     }

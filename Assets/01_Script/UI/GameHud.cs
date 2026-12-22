@@ -397,7 +397,7 @@ namespace DeepColony.Game
             {
                 int i = (int)t;
                 GUI.enabled = b.Built && b.queue.Count < C.mechQueueMax;
-                if (GUILayout.Button($"<b>{t}</b>  광물 {C.mechOre[i]} · 로봇 {C.mechCrew[i]} · ⚡{C.mechPower[i]} — {MechInfo[i]}")) Do(S.QueueMech(b, t));
+                if (GUILayout.Button($"<b>{t}</b>  광물 {C.mechs[i].ore} · 로봇 {C.mechs[i].crew} · ⚡{C.mechs[i].power} — {MechInfo[i]}")) Do(S.QueueMech(b, t));
             }
             GUI.enabled = true;
             if (b.queue.Count == 0) return;
@@ -405,7 +405,7 @@ namespace DeepColony.Game
             for (int i = 0; i < b.queue.Count; i++)
             {
                 var t = b.queue[i];
-                string progress = i == 0 ? $" {Mathf.FloorToInt(100f * b.produce / C.mechBuildTime[(int)t])}%" : "";
+                string progress = i == 0 ? $" {Mathf.FloorToInt(100f * b.produce / C.mechs[(int)t].buildTime)}%" : "";
                 if (GUILayout.Button($"{t}{progress} ✕", GUILayout.Width(140f))) S.CancelMech(b, i);
             }
             GUILayout.EndHorizontal();
@@ -427,7 +427,7 @@ namespace DeepColony.Game
                 }
                 int i = (int)m.type;
                 string state = m.Active ? (m.moving ? (m.attackId != 0 ? "<color=#ff9060>추격</color>" : "이동 중") : S.TargetOf(m) != null ? "<color=#ff9060>교전</color>" : "대기") : "<color=#ffb040>전력 부족 정지</color>";
-                GUILayout.Label($"{m.type}  HP {Mathf.CeilToInt(m.hp)}/{m.maxHp:0} · 사거리 {C.mechRange[i]} · ⚡{C.mechPower[i]} · {state}", label);
+                GUILayout.Label($"{m.type}  HP {Mathf.CeilToInt(m.hp)}/{m.maxHp:0} · 사거리 {C.mechs[i].range} · ⚡{C.mechs[i].power} · {state}", label);
             }
         }
 

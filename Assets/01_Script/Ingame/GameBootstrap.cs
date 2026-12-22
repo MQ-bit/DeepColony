@@ -23,6 +23,8 @@ namespace DeepColony.Game
 
         [SerializeField] Font hudFont;
         [SerializeField] ArtSet art = new ArtSet();
+        [Tooltip("메카 스펙. 여기 없는 종류는 GameConfig 기본값을 쓴다")]
+        [SerializeField] MechSpec[] mechSpecs = new MechSpec[0];
 
         [Header("Camera")]
         [SerializeField] float camPitch = 58f;
@@ -73,7 +75,9 @@ namespace DeepColony.Game
         {
             mapSeed = (uint)System.Environment.TickCount | 1u;
             View?.Destroy();
-            Session = new GameSession(new GameConfig { mapSeed = mapSeed });
+            var config = new GameConfig { mapSeed = mapSeed };
+            foreach (var spec in mechSpecs) config.mechs[(int)spec.type] = spec.stats;
+            Session = new GameSession(config);
             View = new WorldView(Session, transform, art);
             Sel = default;
             AimingFire = false;
