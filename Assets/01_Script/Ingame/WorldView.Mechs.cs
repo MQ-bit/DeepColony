@@ -19,6 +19,7 @@ namespace DeepColony.Game
 
         static readonly float[] MechFootprint = { 1.7f, 2.4f, 2.0f };
         static readonly Color FlameColor = new Color(1f, 0.6f, 0.2f);
+        static readonly Color AttackColor = new Color(1f, 0.25f, 0.2f);
 
         /// <summary>선택한 메카. GameBootstrap이 바꾸고 여기서는 표시만 한다.</summary>
         public readonly HashSet<Mech> MechSelection = new HashSet<Mech>();
@@ -36,6 +37,36 @@ namespace DeepColony.Game
         public void MoveMarker(Vector3 point)
         {
             if (Application.isPlaying) Spawn(FxKind.Flash, point + Vector3.up * 0.15f, 0.3f, 1.3f, Selected);
+        }
+
+        /// <summary>화면 좌표에서 radius 픽셀 안의 가장 가까운 적. 적은 작고 빨라서 콜라이더 대신 화면 거리로 고른다.</summary>
+        public Enemy EnemyAt(Camera cam, Vector2 screen, float radius)
+        {
+            Enemy best = null;
+            foreach (var e in s.State.enemies)
+            {
+                var p = cam.WorldToScreenPoint(EnemyPos(e));
+                float d = Vector2.Distance(p, screen);
+                if (p.z <= 0f || d > radius) continue;
+                best = e;
+                radius = d;
+            }
+            return best;
+        }
+
+        /// <summary>화면 상자 안에 있는 메카를 선택에 더한다.</summary>
+        public void SelectMechsIn(Camera cam, Rect screen)
+        {
+            foreach (var m in s.State.mechs)
+            {
+                var p = cam.WorldToScreenPoint(MechPos(m) + Vector3.up);
+                if (p.z > 0f && screen.Contains(p)) MechSelection.Add(m);
+            }
+        }
+
+        public void AttackMarker(Enemy e)
+        {
+            if (Application.isPlaying) Spawn(FxKind.Flash, EnemyPos(e), 0.3f, 1.6f, AttackColor);
         }
 
         MechView CreateMech(Mech m)

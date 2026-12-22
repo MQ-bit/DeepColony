@@ -17,6 +17,9 @@ namespace DeepColony.Game
     public class GameBootstrap : MonoBehaviour
     {
         const float MaxFrameDelta = 0.25f;
+        // 높이 720 기준 픽셀
+        const float DragThreshold = 8f;
+        const float EnemyPickRadius = 28f;
 
         [SerializeField] Font hudFont;
         [SerializeField] ArtSet art = new ArtSet();
@@ -48,6 +51,12 @@ namespace DeepColony.Game
         Vector3 pan;
         Vector3 panTarget;
         Vector2Int? hover;
+        Vector2? press;
+
+        static float PixelScale => Screen.height / 720f;
+
+        /// <summary>끌고 있는 선택 상자(화면 픽셀, 아래가 0). 끌고 있지 않으면 null.</summary>
+        public Rect? DragBox { get; private set; }
 
         void Awake()
         {
@@ -68,6 +77,8 @@ namespace DeepColony.Game
             View = new WorldView(Session, transform, art);
             Sel = default;
             AimingFire = false;
+            press = null;
+            DragBox = null;
             accumulator = 0f;
             pan = panTarget = View.Hq;
         }
@@ -115,10 +126,17 @@ namespace DeepColony.Game
                 ClearSelection();
             HandlePan(kb, mouse);
             hover = null;
-            if (mouse == null || Session.Over) return;
+            if (mouse == null || Session.Over)
+            {
+                press = null;
+                DragBox = null;
+                return;
+            }
 
             var pos = mouse.position.ReadValue();
-            if (hud.IsPointerOver(pos)) return;
+            bool add = kb != null && kb.shiftKey.isPressed;
+            // 끌다가 HUD 위에서 놓아도 선택이 끝나도록 HUD 검사보다 먼저 처리한다
+            if (DragSelect(mouse, pos, add) || hud.IsPointerOver(pos)) return;
             // 휠 한 칸 값이 플랫폼마다 달라(Windows 120, WebGL 등) 방향만 쓴다
             float wheel = mouse.scroll.ReadValue().y;
             if (wheel != 0f)
@@ -131,14 +149,16 @@ namespace DeepColony.Game
 
             if (order)
             {
-                if (hit && !hud.IsPointerOver(pos)) OrderMove(info.point);
+                var enemy = View.EnemyAt(cam, pos, EnemyPickRadius * PixelScale);
+                if (enemy != null) OrderAttack(enemy);
+                else if (hit) OrderMove(info.point);
                 return;
             }
-            if (!mouse.leftButton.wasPressedThisFrame) return;
-            if (click == null) { ClearSelection(); return; }
 
             if (AimingFire)
             {
+                if (!mouse.leftButton.wasPressedThisFrame) return;
+                if (click == null) { ClearSelection(); return; }
                 var err = Session.EmergencyFire(info.point.x, info.point.z);
                 if (err != null) hud.Toast(err);
                 else View.Explosion(info.point);
@@ -146,9 +166,15 @@ namespace DeepColony.Game
                 return;
             }
 
+            if (mouse.leftButton.wasPressedThisFrame) press = pos;
+            // 끌면 상자 선택이 되므로 클릭은 버튼을 뗄 때 처리한다
+            if (press == null || !mouse.leftButton.wasReleasedThisFrame) return;
+            press = null;
+            if (click == null) { ClearSelection(); return; }
+
             if (click.kind == ClickKind.Mech)
             {
-                ClickMech(click.id, kb != null && kb.shiftKey.isPressed);
+                ClickMech(click.id, add);
                 return;
             }
             View.MechSelection.Clear();
@@ -163,9 +189,43 @@ namespace DeepColony.Game
             }
         }
 
+        // 누른 자리에서 문턱보다 멀리 끌면 상자가 되고, 놓으면 그 안의 메카를 고른다
+        bool DragSelect(Mouse mouse, Vector2 pos, bool add)
+        {
+            // 창이 포커스를 잃으면 버튼을 뗀 순간을 놓칠 수 있다
+            if (!mouse.leftButton.isPressed && !mouse.leftButton.wasReleasedThisFrame)
+            {
+                press = null;
+                DragBox = null;
+            }
+            if (press == null) return false;
+            var from = press.Value;
+            if (DragBox == null && Vector2.Distance(from, pos) < DragThreshold * PixelScale)
+            {
+                // HUD 위에서 놓은 클릭은 지면 클릭으로 이어지지 않으므로 여기서 버린다
+                if (!mouse.leftButton.isPressed && hud.IsPointerOver(pos)) press = null;
+                return false;
+            }
+            var min = Vector2.Min(from, pos);
+            var box = new Rect(min, Vector2.Max(from, pos) - min);
+            DragBox = box;
+            if (mouse.leftButton.isPressed) return true;
+            press = null;
+            DragBox = null;
+            var before = new System.Collections.Generic.List<Mech>(View.MechSelection);
+            if (!add) View.MechSelection.Clear();
+            View.SelectMechsIn(cam, box);
+            // 빈 땅을 끌었을 때 고른 부대가 풀리지 않게 한다
+            if (View.MechSelection.Count == 0) View.MechSelection.UnionWith(before);
+            else Sel = new Selection { kind = SelKind.Mech };
+            return true;
+        }
+
         void ClearSelection()
         {
             Sel = default;
+            press = null;
+            DragBox = null;
             AimingFire = false;
             View.MechSelection.Clear();
         }
@@ -190,6 +250,12 @@ namespace DeepColony.Game
                 Session.OrderMove(m, point.x + Mathf.Cos(a) * r, point.z + Mathf.Sin(a) * r);
             }
             View.MoveMarker(point);
+        }
+
+        void OrderAttack(Enemy e)
+        {
+            foreach (var m in View.MechSelection) Session.OrderAttack(m, e);
+            View.AttackMarker(e);
         }
 
         void ClickGround(Vector3 point)

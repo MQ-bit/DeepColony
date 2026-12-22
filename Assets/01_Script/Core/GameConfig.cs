@@ -90,6 +90,7 @@ namespace DeepColony.Core
         public float[] mechDps = { 7f, 3f, 5f };
         public float[] mechRange = { 10f, 3f, 5f };
         public float[] mechSpeed = { 3f, 2f, 2.4f };
+        public float[] mechRadius = { 0.85f, 1.2f, 1f };
         public float cinderSplash = 2.5f;
         public int mechQueueMax = 3;
         public float enemyMechDps = 2f;

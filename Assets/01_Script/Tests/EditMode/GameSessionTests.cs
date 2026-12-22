@@ -685,6 +685,90 @@ public class GameSessionTests
         }
     }
 
+    [Test]
+    public void Mech_OrderAttack_PrefersTargetAndChases_UntilItDies()
+    {
+        // 본부에서 14보다 먼 적은 speed와 상관없이 달려오므로 모두 그 안에 세운다
+        var m = Spawn(MechType.Kestrel, 12f, 0f);
+        var near = Scout(12f, 3f, 999f);
+        var far = Scout(8f, 8f, 999f);
+        Assert.AreSame(near, s.TargetOf(m));
+        s.OrderAttack(m, far);
+        Assert.AreSame(far, s.TargetOf(m), "더 가까운 적이 있어도 지정한 적을 쏜다");
+
+        (far.x, far.z) = (-12f, 0f);
+        Assert.AreSame(near, s.TargetOf(m), "쫓는 동안에는 사거리 안의 다른 적을 쏜다");
+        Run(12f);
+        Assert.AreSame(far, s.TargetOf(m), "쫓아가 사거리에 넣는다");
+        Assert.IsFalse(m.moving);
+
+        (far.x, far.z) = (0f, -13f);
+        Assert.IsNull(s.TargetOf(m));
+        Run(8f);
+        Assert.AreSame(far, s.TargetOf(m), "멈춘 뒤 달아나도 다시 쫓는다");
+
+        far.hp = 0.1f;
+        Run(0.3f);
+        Assert.AreEqual(0, m.attackId);
+        Assert.IsFalse(m.moving);
+
+        s.OrderAttack(m, near);
+        s.OrderMove(m, 12f, 5f);
+        Assert.AreEqual(0, m.attackId, "이동 명령은 공격 명령을 지운다");
+    }
+
+    [Test]
+    public void Mech_BastionOrderedToAttack_ClosesInToBlock()
+    {
+        var m = Spawn(MechType.Bastion, 12f, 0f);
+        var e = Scout(6f, 11f, 999f);
+        s.OrderAttack(m, e);
+        Run(12f);
+        Assert.AreSame(m, s.ContactOf(e, out bool blocked));
+        Assert.IsTrue(blocked);
+    }
+
+    [Test]
+    public void Mechs_StoppedTogether_SpreadApart_WithoutEnteringBuildings()
+    {
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Gun);
+        var gun = s.BuildingAt(Gx(0), Gy(0));
+        var c = s.CellCenter(gun.gx, gun.gy);
+        float edge = c.x + s.Config.cellSize * 0.5f;
+        for (int i = 0; i < 4; i++) Spawn(MechType.Kestrel, edge + 0.1f, c.z);
+        Run(6f);
+        var mechs = s.State.mechs;
+        for (int i = 0; i < mechs.Count; i++)
+        {
+            Assert.IsFalse(s.BuildingAt((int)((mechs[i].x + s.HalfWorld) / s.Config.cellSize), (int)((mechs[i].z + s.HalfWorld) / s.Config.cellSize)) == gun, "포탑 안으로 밀리지 않는다");
+            for (int j = i + 1; j < mechs.Count; j++)
+                Assert.Greater(GameSession.Dist(mechs[i].x, mechs[i].z, mechs[j].x, mechs[j].z), 1.5f, $"{i}-{j}");
+        }
+    }
+
+    [Test]
+    public void Builders_TakeSitesInOrderPlaced_IncludingUpgrades()
+    {
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Gun);
+        var gun = s.BuildingAt(Gx(0), Gy(0));
+        s.State.crew = 0;
+        Assert.IsNull(s.Build(Gx(1), Gy(0), BuildingType.Solar));
+        Assert.IsNull(s.UpgradeBuilding(gun));
+        Mine(1, 3);
+        var solar = s.BuildingAt(Gx(1), Gy(0));
+        var miner = s.State.miners[0];
+        s.State.crew = 1;
+        Run(0.1f);
+        Assert.IsTrue(solar.builder);
+        Assert.IsFalse(gun.builder || miner.builder);
+        s.State.crew = 2;
+        Run(0.1f);
+        Assert.IsTrue(gun.builder, "강화도 주문한 순서를 따른다");
+        Assert.IsFalse(miner.builder, "채굴기라고 먼저 짓지 않는다");
+    }
+
     // ───── 절차적 지형 ─────
 
     [Test]

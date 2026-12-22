@@ -585,7 +585,7 @@ namespace DeepColony.Core
             State.miners.Add(new Miner
             {
                 id = State.nextId++, region = region, gx = gx, gy = gy, crystal = crystal,
-                onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost,
+                onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost, order = State.nextOrder++,
             });
             ClearRocks(gx, gy, MinerSize, MinerSize);
             // 환경 경보 시계는 첫 채굴기를 놓을 때부터 돈다
@@ -604,7 +604,7 @@ namespace DeepColony.Core
             State.ore -= cost;
             State.buildings.Add(new Building
             {
-                id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.buildTime, spent = cost,
+                id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.buildTime, spent = cost, order = State.nextOrder++,
             });
             var size = SizeOf(type);
             ClearRocks(gx, gy, size.w, size.h);
@@ -625,6 +625,7 @@ namespace DeepColony.Core
             m.enabled = false;
             m.starved = false;
             m.build = Config.buildTime;
+            m.order = State.nextOrder++;
             return null;
         }
 
@@ -642,6 +643,7 @@ namespace DeepColony.Core
             b.enabled = false;
             b.starved = false;
             b.build = Config.buildTime;
+            b.order = State.nextOrder++;
             return null;
         }
 
@@ -789,7 +791,9 @@ namespace DeepColony.Core
             StepProduction(dt);
             StepPhase(dt);
             StepAttack(dt);
+            StepMechChase();
             StepMechMovement(dt);
+            StepMechSeparation(dt);
             StepMovement(dt);
             StepMechLosses();
             StepOutcome();
@@ -806,15 +810,36 @@ namespace DeepColony.Core
             return Math.Max(0f, d) * 1.3f / Config.workerSpeed;
         }
 
-        // 놀고 있는 로봇이 있어야 현장으로 출발하고, 도착한 뒤에야 건설이 진행된다
-        bool StepSite(ref bool builder, ref float walk, ref float build, int gx, int gy, float dt)
+        // 놀고 있는 로봇이 있는 동안 먼저 주문한 현장부터 한 기씩 보낸다
+        void AssignBuilders()
         {
-            if (!builder)
+            while (IdleCrew > 0)
             {
-                if (IdleCrew <= 0) return false;
-                builder = true;
-                walk = WalkTime(gx, gy);
+                Miner miner = null;
+                Building building = null;
+                int first = int.MaxValue;
+                foreach (var m in State.miners)
+                    if (!m.Built && !m.builder && m.order < first) { miner = m; first = m.order; }
+                foreach (var b in State.buildings)
+                    if (!b.Built && !b.builder && b.order < first) { building = b; first = b.order; }
+                if (building != null)
+                {
+                    building.walk = WalkTime(building.gx, building.gy);
+                    building.builder = true;
+                }
+                else if (miner != null)
+                {
+                    miner.walk = WalkTime(miner.gx, miner.gy);
+                    miner.builder = true;
+                }
+                else return;
             }
+        }
+
+        // 로봇이 도착한 뒤에야 건설이 진행된다
+        static bool StepSite(ref bool builder, ref float walk, ref float build, float dt)
+        {
+            if (!builder) return false;
             if (walk > 0f)
             {
                 walk -= dt;
@@ -828,15 +853,16 @@ namespace DeepColony.Core
 
         void StepConstruction(float dt)
         {
+            AssignBuilders();
             foreach (var m in State.miners)
             {
-                if (m.Built || !StepSite(ref m.builder, ref m.walk, ref m.build, m.gx, m.gy, dt)) continue;
+                if (m.Built || !StepSite(ref m.builder, ref m.walk, ref m.build, dt)) continue;
                 m.enabled = PowerUsed + PowerOf(m) <= PowerSupply && CrewUsed < State.crew;
                 m.starved = !m.enabled;
             }
             foreach (var b in State.buildings)
             {
-                if (b.Built || !StepSite(ref b.builder, ref b.walk, ref b.build, b.gx, b.gy, dt)) continue;
+                if (b.Built || !StepSite(ref b.builder, ref b.walk, ref b.build, dt)) continue;
                 b.enabled = IsPassive(b.type) || PowerUsed + PowerOf(b) <= PowerSupply;
                 b.starved = !b.enabled;
             }

@@ -45,6 +45,8 @@ namespace DeepColony.Core
         /// <summary>건설을 맡은 작업 로봇이 있다. walk는 현장까지 남은 이동 시간.</summary>
         public bool builder;
         public float walk;
+        /// <summary>건설·강화를 주문한 순서. 작업 로봇은 작은 값부터 맡는다.</summary>
+        public int order;
 
         public bool Built => build <= 1e-3f;
         public bool Active => Built && enabled;
@@ -67,6 +69,7 @@ namespace DeepColony.Core
         public float produce;
         public bool builder;
         public float walk;
+        public int order;
 
         public bool Built => build <= 1e-3f;
         public bool Active => Built && enabled;
@@ -87,6 +90,9 @@ namespace DeepColony.Core
         public List<int> path = new List<int>();
         public float tx, tz;
         public bool moving;
+        /// <summary>공격 명령을 받은 적의 id(없으면 0)와, 마지막으로 길을 찾은 적의 블록.</summary>
+        public int attackId;
+        public int chaseBlock;
 
         public bool Active => enabled && hp > 0f;
     }
@@ -130,6 +136,7 @@ namespace DeepColony.Core
         public List<Mech> mechs = new List<Mech>();
         public List<PendingSpawn> spawnQueue = new List<PendingSpawn>();
         public int nextId = 1;
+        public int nextOrder = 1;
 
         public bool envClockStarted;
         public float sinceMaintenance;

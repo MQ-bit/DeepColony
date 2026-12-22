@@ -59,13 +59,13 @@ namespace DeepColony.Game
             if (lastHp >= 0f && St.hp < lastHp) hurtUntil = Time.unscaledTime + 1f;
             lastHp = St.hp;
 
+            DrawDragBox();
             DrawDirMarkers();
             DrawTopBar(w);
             DrawThreatButton(w);
-            DrawSelection(h);
-            DrawCombatPanel(w, h);
+            DrawCombatPanel(w, h, DrawSelection(h));
             DrawToasts(w);
-            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  메카 선택 후 우클릭 이동  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부", center);
+            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  드래그 메카 선택  ·  메카 선택 후 우클릭 이동·적 공격  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부", center);
             if (S.Over) DrawEnd(w, h);
         }
 
@@ -157,9 +157,24 @@ namespace DeepColony.Game
             }
         }
 
-        void DrawSelection(float h)
+        void DrawDragBox()
         {
-            if (Game.Sel.kind == SelKind.None) return;
+            if (Game.DragBox is not Rect d || Event.current.type != EventType.Repaint) return;
+            var r = new Rect(d.x / scale, (Screen.height - d.yMax) / scale, d.width / scale, d.height / scale);
+            GUI.color = new Color(0.45f, 1f, 0.55f, 0.18f);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = new Color(0.45f, 1f, 0.55f, 0.9f);
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 1f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(r.x, r.yMax - 1f, r.width, 1f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(r.x, r.y, 1f, r.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(r.xMax - 1f, r.y, 1f, r.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        // 그린 패널의 자리를 돌려준다. 선택이 없으면 빈 Rect
+        Rect DrawSelection(float h)
+        {
+            if (Game.Sel.kind == SelKind.None) return default;
             bool menu = Game.Sel.kind == SelKind.Cell && S.CanBuildAt(Game.Sel.a, Game.Sel.b);
             bool bay = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b)?.type == BuildingType.RepairBay;
             float ph = menu ? 330f : bay ? 300f : 220f, pw = menu || bay ? 490f : 370f;
@@ -174,6 +189,7 @@ namespace DeepColony.Game
                 case SelKind.Mech: MechPanel(); break;
             }
             GUILayout.EndArea();
+            return r;
         }
 
         void Do(string err)
@@ -418,7 +434,7 @@ namespace DeepColony.Game
         {
             var sel = Game.View.MechSelection;
             if (sel.Count == 0) { Game.Sel = default; return; }
-            GUILayout.Label($"<b>메카 {sel.Count}기</b>  — 우클릭 이동 · Shift+클릭 추가", label);
+            GUILayout.Label($"<b>메카 {sel.Count}기</b>  — 우클릭 이동·공격 · Shift 추가", label);
             int shown = 0;
             foreach (var m in sel)
             {
@@ -428,7 +444,7 @@ namespace DeepColony.Game
                     break;
                 }
                 int i = (int)m.type;
-                string state = m.Active ? (m.moving ? "이동 중" : S.TargetOf(m) != null ? "<color=#ff9060>교전</color>" : "대기") : "<color=#ffb040>전력 부족 정지</color>";
+                string state = m.Active ? (m.moving ? (m.attackId != 0 ? "<color=#ff9060>추격</color>" : "이동 중") : S.TargetOf(m) != null ? "<color=#ff9060>교전</color>" : "대기") : "<color=#ffb040>전력 부족 정지</color>";
                 GUILayout.Label($"{m.type}  HP {Mathf.CeilToInt(m.hp)}/{m.maxHp:0} · 사거리 {C.mechRange[i]} · ⚡{C.mechPower[i]} · {state}", label);
             }
         }
@@ -443,9 +459,11 @@ namespace DeepColony.Game
             GUI.enabled = true;
         }
 
-        void DrawCombatPanel(float w, float h)
+        void DrawCombatPanel(float w, float h, Rect selection)
         {
-            var r = Block(new Rect(w - 232f, h - 136f, 220f, 106f));
+            // 좁은 화면에서는 선택 패널과 겹치므로 그 위로 올린다
+            float y = selection.xMax + 8f > w - 232f ? selection.y - 114f : h - 136f;
+            var r = Block(new Rect(w - 232f, y, 220f, 106f));
             GUI.Box(r, GUIContent.none);
             string cd = St.emergencyCooldown > 0f ? $" ({Mathf.CeilToInt(St.emergencyCooldown)}초)" : "";
             GUI.Label(new Rect(r.x + 8f, r.y + 4f, r.width, 22f), $"긴급 사격 — 반경 {C.emergencyRadius} 안 {C.emergencyDamage} 피해{cd}", label);

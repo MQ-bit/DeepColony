@@ -102,6 +102,59 @@ namespace DeepColony.Core
         /// <summary>그 지점으로 보낸다. 언덕은 경사로로만 오르고, 닿을 수 없거나 크게 돌아가야 하면 가장 가까이 닿는 블록까지만 간다.</summary>
         public void OrderMove(Mech m, float x, float z)
         {
+            m.attackId = 0;
+            PathTo(m, x, z);
+        }
+
+        /// <summary>그 적을 쫓아가 먼저 쏜다. 쫓는 동안에는 사거리 안의 다른 적을 쏜다.</summary>
+        public void OrderAttack(Mech m, Enemy e)
+        {
+            m.attackId = e.id;
+            ChaseTo(m, e);
+        }
+
+        void ChaseTo(Mech m, Enemy e)
+        {
+            m.chaseBlock = EntryBlock(e.x, e.z);
+            // 적은 맵 밖에서 들어오므로 메카는 가장자리까지만 마중 나간다
+            float lim = HalfWorld - Config.cellSize * 0.5f;
+            PathTo(m, Math.Max(-lim, Math.Min(lim, e.x)), Math.Max(-lim, Math.Min(lim, e.z)));
+        }
+
+        // Bastion은 쏘는 거리가 아니라 붙잡는 거리까지 다가간다
+        float ChaseStop(Mech m) => 0.9f * (m.type == MechType.Bastion ? Config.bastionBlock : Config.mechRange[(int)m.type]);
+
+        void StepMechChase()
+        {
+            foreach (var m in State.mechs)
+            {
+                if (m.attackId == 0) continue;
+                var e = State.enemies.Find(x => x.id == m.attackId);
+                if (e == null)
+                {
+                    m.attackId = 0;
+                    m.path.Clear();
+                    m.moving = false;
+                    continue;
+                }
+                if (!m.Active) continue;
+                float d = Dist(m.x, m.z, e.x, e.z);
+                if (d <= ChaseStop(m))
+                {
+                    m.chaseBlock = -1;
+                    m.path.Clear();
+                    m.moving = false;
+                    continue;
+                }
+                // 멈춘 뒤에는 사거리를 벗어날 때만 다시 쫓아, 밀려났다 다가가기를 되풀이하지 않게 한다
+                if (!m.moving && d <= Config.mechRange[(int)m.type]) continue;
+                int block = EntryBlock(e.x, e.z);
+                if (block != m.chaseBlock || (!m.moving && block == EntryBlock(m.x, m.z))) ChaseTo(m, e);
+            }
+        }
+
+        void PathTo(Mech m, float x, float z)
+        {
             int n = BlocksPerSide, from = EntryBlock(m.x, m.z), goal = EntryBlock(x, z);
             int Gap(int i) => Math.Abs(i % n - goal % n) + Math.Abs(i / n - goal / n);
             // 긴 능선 위를 찍으면 맵을 한 바퀴 돌 수 있어서 직선 거리의 몇 배까지만 찾는다
@@ -137,6 +190,11 @@ namespace DeepColony.Core
         {
             if (!m.Active) return null;
             float range = Config.mechRange[(int)m.type];
+            if (m.attackId != 0)
+            {
+                var ordered = State.enemies.Find(e => e.id == m.attackId);
+                if (ordered != null && ordered.hp > 0f && Dist(ordered.x, ordered.z, m.x, m.z) <= range) return ordered;
+            }
             Enemy best = null;
             float bestD = 0f;
             foreach (var e in State.enemies)
@@ -199,6 +257,47 @@ namespace DeepColony.Core
                     }
                 }
             }
+        }
+
+        // 멈춰 선 메카끼리만 걷는 속도로 밀어낸다. 걷는 메카까지 밀면 목적지가 막혔을 때 영영 도착하지 못한다
+        void StepMechSeparation(float dt)
+        {
+            for (int i = 0; i < State.mechs.Count; i++)
+                for (int j = i + 1; j < State.mechs.Count; j++)
+                {
+                    Mech a = State.mechs[i], b = State.mechs[j];
+                    if (a.moving || b.moving) continue;
+                    float d = Dist(a.x, a.z, b.x, b.z);
+                    float overlap = Config.mechRadius[(int)a.type] + Config.mechRadius[(int)b.type] - d;
+                    if (overlap <= 1e-3f) continue;
+                    float dx = d > 1e-3f ? (b.x - a.x) / d : 1f, dz = d > 1e-3f ? (b.z - a.z) / d : 0f;
+                    Push(a, -dx, -dz, overlap * 0.5f, dt);
+                    Push(b, dx, dz, overlap * 0.5f, dt);
+                }
+        }
+
+        void Push(Mech m, float dx, float dz, float amount, float dt)
+        {
+            if (!m.Active) return;
+            amount = Math.Min(amount, Config.mechSpeed[(int)m.type] * dt);
+            float x = m.x + dx * amount, z = m.z + dz * amount;
+            if (!CanShift(m.x, m.z, x, z)) return;
+            m.x = x;
+            m.z = z;
+        }
+
+        // 밀려서 절벽을 넘거나 시설 안으로 들어가지 않게 한다
+        bool CanShift(float x, float z, float toX, float toZ)
+        {
+            if (Math.Abs(toX) >= HalfWorld || Math.Abs(toZ) >= HalfWorld) return false;
+            int Cell(float v) => (int)((v + HalfWorld) / Config.cellSize);
+            int gx = Cell(toX), gy = Cell(toZ);
+            if ((gx != Cell(x) || gy != Cell(z)) && (IsReservedCell(gx, gy) || BuildingAt(gx, gy) != null || MinerAt(gx, gy) != null)) return false;
+            int from = EntryBlock(x, z), to = EntryBlock(toX, toZ);
+            if (from == to) return true;
+            for (int d = 0; d < 4; d++)
+                if (TerrainGen.Neighbor(from, d, BlocksPerSide) == to) return TerrainGen.CanStep(Terrain, RampDirs, BlocksPerSide, from, d);
+            return false;
         }
 
         /// <summary>적이 닿아 공격하는 메카. Bastion이면 적은 그 자리에 멈춘다.</summary>
