@@ -181,4 +181,26 @@ public class MiningTests : SessionTestBase
         Assert.AreEqual(-1, s.Ore.HarvestCell, "개척한 칸의 돌을 다 캤다");
         Assert.AreEqual(0f, s.Mining.RockIncome);
     }
+
+    [Test]
+    public void FirstRock_IsMinedBeforeNearerOnes_ThenBackToTheNearest()
+    {
+        int nearest = s.Ore.HarvestCell, side = s.Map.GridSide;
+        int far = System.Array.FindLastIndex(s.State.rocks, r => r > 0f);
+        Assert.IsNotNull(s.Mining.MineFirst(far % side, far / side), "개척하지 않은 칸의 돌");
+        int pick = -1;
+        for (int i = 0; i < s.State.rocks.Length; i++)
+            if (i != nearest && s.State.rocks[i] > 0f && s.Map.RegionOfCell(i % side, i / side) == Start) pick = i;
+        float income = s.Mining.RockIncome;
+        Assert.IsNull(s.Mining.MineFirst(pick % side, pick / side));
+        Assert.AreEqual(pick, s.Ore.HarvestCell);
+        Assert.AreEqual(income, s.Mining.RockIncome, "캐는 속도는 그대로다");
+        Run(1f);
+        Assert.Less(s.State.rocks[pick], s.Config.rockOre);
+        Assert.AreEqual(s.Config.rockOre, s.State.rocks[nearest]);
+        Run(s.Config.rockOre / income + 1f);
+        Assert.AreEqual(0f, s.State.rocks[pick]);
+        Assert.AreEqual(nearest, s.Ore.HarvestCell, "다 캐면 가까운 돌로 돌아간다");
+        Assert.IsNotNull(s.Mining.MineFirst(pick % side, pick / side), "돌이 없는 자리");
+    }
 }

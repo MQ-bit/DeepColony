@@ -30,6 +30,15 @@ namespace DeepColony.Core
 
         public float RockIncome => ore.HarvestCell >= 0 ? crew.IdleCrew * config.rockRate * lab.BonusOf(Research.Mining) : 0f;
 
+        /// <summary>노는 로봇이 이 돌부터 캐게 한다. 다 캐면 다시 가까운 돌로 돌아간다.</summary>
+        public string MineFirst(int gx, int gy)
+        {
+            int cell = gy * map.GridSide + gx;
+            if (!map.InGrid(gx, gy) || !ore.CanHarvest(cell)) return "캘 수 있는 돌이 없습니다";
+            state.firstRock = cell;
+            return null;
+        }
+
         public float OreRateOf(Miner m)
         {
             if (m.crystal) return 0f;

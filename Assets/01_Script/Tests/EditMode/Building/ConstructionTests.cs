@@ -139,4 +139,34 @@ public class ConstructionTests : SessionTestBase
         Assert.IsTrue(gun.builder, "강화도 주문한 순서를 따른다");
         Assert.IsFalse(miner.builder, "채굴기라고 먼저 짓지 않는다");
     }
+
+    [Test]
+    public void BuildFirst_NextFreeRobotGoesThere_WithoutPullingBuilders()
+    {
+        s.State.ore = 5000f;
+        var spots = new[] { (0, 0), (1, 0), (2, 0), (0, 2), (1, 2) };
+        foreach (var (x, y) in spots)
+        {
+            ClearRocks(x, y);
+            Assert.IsNull(s.Construction.Build(Gx(x), Gy(y), BuildingType.Solar));
+        }
+        Run(0.1f);
+        var sites = s.State.buildings;
+        Assert.AreEqual(3, sites.FindAll(b => b.builder).Count, "로봇 세 기가 먼저 주문한 셋을 맡는다");
+        Assert.IsTrue(s.Construction.IsNext(sites[3].order));
+        Assert.IsFalse(s.Construction.IsNext(sites[4].order));
+        s.Construction.BuildFirst(sites[4]);
+        Assert.IsTrue(s.Construction.IsNext(sites[4].order));
+        Assert.IsFalse(s.Construction.IsNext(sites[3].order));
+        Run(0.1f);
+        Assert.IsFalse(sites[4].builder, "짓던 로봇을 빼 오지는 않는다");
+        for (int i = 0; i < 600 && !sites[4].builder; i++)
+        {
+            Assert.IsFalse(sites[3].builder);
+            s.Tick(s.Config.tick);
+        }
+        Assert.IsTrue(sites[4].builder);
+        FinishSites();
+        Assert.IsTrue(sites.TrueForAll(b => b.Built), "밀린 현장도 결국 짓는다");
+    }
 }
