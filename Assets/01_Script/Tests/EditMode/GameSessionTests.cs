@@ -805,6 +805,22 @@ public class GameSessionTests
     }
 
     [Test]
+    public void Spawn_WaitsAtMonsterCap_AndRefillsAsMonstersDie()
+    {
+        s.Config.maxMonsters = 2;
+        s.State.phase = Phase.Combat;
+        for (int i = 0; i < 5; i++) s.State.spawnQueue.Add(new PendingSpawn { hp = 1000f });
+        Run(1f);
+        Assert.AreEqual(2, s.State.enemies.Count);
+        Assert.AreEqual(3, s.State.spawnQueue.Count);
+        s.State.enemies[0].hp = 0f;
+        Run(0.5f);
+        Assert.AreEqual(2, s.State.enemies.Count, "빈자리를 채운다");
+        Assert.AreEqual(2, s.State.spawnQueue.Count);
+        Assert.AreEqual(Phase.Combat, s.State.phase, "대기 중인 몬스터가 있으면 침공이 끝나지 않는다");
+    }
+
+    [Test]
     public void Wave_MixesMonsterTypes_SwarmFirst()
     {
         s.State.waveNumber = 2;

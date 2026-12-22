@@ -167,6 +167,8 @@ namespace DeepColony.Core
         public int[] monsterCrystals = { 0, 1, 2, 1 };
         // 본부 포(hqCannonRange - hqRadius)보다 짧아야 포탑이 없어도 웨이브가 끝난다
         public float monsterHqRange = 3f;
+        // Web 빌드에서 60fps를 지키는 동시 마릿수. 넘으면 대기열에 남았다가 자리가 나면 나온다
+        public int maxMonsters = 300;
 
         // 인덱스 = BuildingType
         public float[] buildingHp = { 60f, 40f, 50f, 40f, 90f, 80f, 90f, 50f };

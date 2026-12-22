@@ -1113,9 +1113,11 @@ namespace DeepColony.Core
                 case Phase.Final:
                     s.phaseTimer += dt;
                     float now = s.phaseTimer + 1e-3f;
-                    foreach (var p in s.spawnQueue)
+                    for (int i = 0; i < s.spawnQueue.Count && s.enemies.Count < Config.maxMonsters; i++)
                     {
+                        var p = s.spawnQueue[i];
                         if (p.at > now) continue;
+                        s.spawnQueue.RemoveAt(i--);
                         var at = SpawnPoint(p.dir, p.offset);
                         s.enemies.Add(new Enemy
                         {
@@ -1123,7 +1125,6 @@ namespace DeepColony.Core
                             speed = Config.monsterSpeed[(int)p.type], damage = Config.scoutDamage,
                         });
                     }
-                    s.spawnQueue.RemoveAll(p => p.at <= now);
                     break;
 
                 case Phase.Maintenance:
