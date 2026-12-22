@@ -71,8 +71,12 @@ namespace DeepColony.Core
 
         public float landingPadCost = 120f;
         public int landingPadCrew = 4;
-        public float crewInterval = 40f;
         public int startCrew = 3;
+        // 작업 로봇은 본부에서 뽑는다. 상한에는 메카에 탄 로봇도 들어간다
+        public int baseCrewCap = 6;
+        public float crewCost = 50f;
+        public float crewTime = 12f;
+        public int crewQueueMax = 5;
 
         public float gunCost = 45f;
         public int gunPower = 2;

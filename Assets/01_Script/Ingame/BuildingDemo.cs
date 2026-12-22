@@ -42,7 +42,7 @@ namespace DeepColony.Game
         {
             Clear();
             // 결정맥은 원래 먼 칸에만 생기지만, 한 화면에 보이도록 시작 칸에도 두게 한다
-            session = new GameSession(new GameConfig { startRegion = Start, crystalMinTier = 0 });
+            session = new GameSession(new GameConfig { startRegion = Start, crystalMinTier = 0, startCrew = 20, workerSpeed = 1e6f, buildTime = 1f });
             var st = session.State;
             st.ore = 99999f;
             st.defenses = 9;
@@ -59,7 +59,7 @@ namespace DeepColony.Game
 
             view = new WorldView(session, transform, art);
             if (!Application.isPlaying) view.MarkPreview();
-            SyncView();
+            view.Sync(default, null);
 
             labels.Clear();
             foreach (var (type, level, lx, ly) in Layout)
@@ -89,16 +89,9 @@ namespace DeepColony.Game
             for (float t = 0f; t < seconds; t += session.Config.tick) session.Tick(session.Config.tick);
         }
 
-        void SyncView()
-        {
-            // 착륙선이 내려오는 도중 모습을 보이게 도착 2초 전에 고정한다
-            session.State.crewProgress = session.Config.crewInterval - 2f;
-            view.Sync(default, null);
-        }
-
         void Update()
         {
-            if (Application.isPlaying && view != null) SyncView();
+            if (Application.isPlaying && view != null) view.Sync(default, null);
         }
 
         void OnGUI()
@@ -106,7 +99,7 @@ namespace DeepColony.Game
             var cam = Camera.main;
             if (cam == null || view == null) return;
             var style = new GUIStyle(GUI.skin.box) { fontSize = 13, alignment = TextAnchor.MiddleCenter };
-            foreach (var (label, pos) in labels) DrawLabel(label, pos, label == "본부" ? 13f : label == "착륙장" ? 12.5f : label == "광맥" ? 4.2f : 8.3f);
+            foreach (var (label, pos) in labels) DrawLabel(label, pos, label == "본부" ? 13f : label == "광맥" ? 4.2f : 8.3f);
             if (workerDisplay != null) DrawLabel("작업 로봇", workerDisplay.position + Vector3.back * 3.4f, 0f);
 
             void DrawLabel(string label, Vector3 pos, float height)

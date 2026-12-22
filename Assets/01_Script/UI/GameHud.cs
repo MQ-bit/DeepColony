@@ -86,7 +86,7 @@ namespace DeepColony.Game
             GUI.Label(new Rect(12f, 6f, w, 24f),
                 $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp}</b></color>     " +
                 $"광물 <b>{Mathf.FloorToInt(St.ore)}</b> (+{S.OreIncome:0.#}/초)     " +
-                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}{stored}     {day}     인원 {S.CrewUsed + S.Builders}/{St.crew} (건설 {S.Builders}, 돌 캐는 로봇 {S.IdleCrew}, 상한 {S.CrewCap})     방어 {St.defenses}회", label);
+                $"결정 <b>{St.crystals}/{C.crystalGoal}</b>     ⚡ 전력 {power}{stored}     {day}     로봇 {S.CrewTotal}/{S.CrewCap} (돌 {S.IdleCrew}, 채굴기 {S.CrewUsed}, 건설 {S.Builders}, 메카 {S.CrewInMechs})     방어 {St.defenses}회", label);
 
             float vib = Mathf.Clamp01(St.vibration / C.alarmThreshold);
             var barRect = new Rect(12f, 32f, 220f, 18f);
@@ -235,7 +235,7 @@ namespace DeepColony.Game
                 case BuildingType.Radar: return $"경보 +{C.radarAlarmBonus}초, 다음 침공 방향 표시";
                 case BuildingType.RepairBay: return $"본부 +{C.repairBayHps} HP/초 (전투 외)";
                 case BuildingType.Depot: return $"광물 +{C.depotIncome}/초";
-                default: return $"인원 상한 +{C.landingPadCrew}, {C.crewInterval}초마다 1명";
+                default: return $"작업 로봇 상한 +{C.landingPadCrew}";
             }
         }
 
@@ -297,10 +297,6 @@ namespace DeepColony.Game
                 case BuildingType.RepairBay:
                     GUILayout.Label(EffectOf(b.type) + $" · 근처 메카 +{C.mechRepairHps} HP/초 · 전력 {S.PowerOf(b)}", label);
                     ProductionPanel(b);
-                    break;
-                case BuildingType.LandingPad:
-                    float eta = S.CrewEta;
-                    GUILayout.Label($"인원 {St.crew}/{S.CrewCap} · " + (float.IsInfinity(eta) ? "상한 도달" : $"다음 착륙 {Mathf.CeilToInt(eta)}초"), label);
                     break;
                 default:
                     GUILayout.Label(EffectOf(b.type) + (S.PowerOf(b) > 0 ? $" · 전력 {S.PowerOf(b)}" : ""), label);
@@ -454,6 +450,14 @@ namespace DeepColony.Game
             GUILayout.Label($"<b>본부</b>  HP {Mathf.CeilToInt(St.hp)}/{C.hqMaxHp} · 기본포 초당 {C.hqCannonDps} (사거리 {C.hqCannonRange})", label);
             string cd = St.repairCooldown > 0f ? $" — {Mathf.CeilToInt(St.repairCooldown)}초" : "";
             if (GUILayout.Button($"수리 +{C.repairHp}  (광물 {C.repairCost}){cd}")) Do(S.Repair());
+            if (GUILayout.Button($"작업 로봇 생산  (광물 {S.WorkerCost}, {C.crewTime}초) — {S.CrewTotal}/{S.CrewCap}기")) Do(S.QueueWorker());
+            if (St.crewQueue.Count > 0)
+            {
+                GUILayout.BeginHorizontal();
+                for (int i = 0; i < St.crewQueue.Count; i++)
+                    if (GUILayout.Button(i == 0 ? $"{Mathf.FloorToInt(100f * St.crewProgress / C.crewTime)}% ✕" : "대기 ✕", GUILayout.Width(64f))) S.CancelWorker(i);
+                GUILayout.EndHorizontal();
+            }
             GUI.enabled = S.CanActivateBeacon;
             if (GUILayout.Button($"구조 신호기 가동  (결정 {St.crystals}/{C.crystalGoal}, {C.finalDuration}초 버티기)")) Do(S.ActivateBeacon());
             GUI.enabled = true;

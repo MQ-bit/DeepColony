@@ -46,6 +46,7 @@ namespace DeepColony.Core
             int i = (int)t;
             if (State.ore < Config.mechOre[i]) return $"광물 {Math.Ceiling(Config.mechOre[i] - State.ore)} 부족";
             if (IdleCrew < Config.mechCrew[i]) return $"작업 로봇 {Config.mechCrew[i] - IdleCrew}기 부족";
+            if (CrewTotal > CrewCap) return $"로봇 상한 초과 {CrewTotal}/{CrewCap} — 착륙장을 지으세요";
             State.ore -= Config.mechOre[i];
             State.crew -= Config.mechCrew[i];
             b.queue.Add(t);

@@ -433,7 +433,7 @@ public class GameSessionTests
     }
 
     [Test]
-    public void Crew_LimitsRunningMiners_LandingPadDeliversMore()
+    public void Crew_LimitsRunningMiners_NewWorkerRestartsOne()
     {
         s.State.ore = 5000f;
         s.State.defenses = 1;
@@ -451,11 +451,9 @@ public class GameSessionTests
         Assert.IsNull(s.SetMinerEnabled(pulled, false));
         FinishSites();
         Assert.IsTrue(waiting.Active);
-        Assert.AreEqual("인원 부족 — 착륙장을 지으세요", s.SetMinerEnabled(pulled, true));
-        Assert.IsNull(s.SetMinerEnabled(waiting, false));
-        BuildAndFinish(1, 0, BuildingType.LandingPad);
-        Assert.AreEqual(7, s.CrewCap);
-        Run(40f);
+        Assert.AreEqual("작업 로봇 부족 — 본부에서 생산하세요", s.SetMinerEnabled(pulled, true));
+        Assert.IsNull(s.QueueWorker());
+        Run(s.Config.crewTime);
         Assert.AreEqual(4, s.State.crew);
         Assert.IsNull(s.SetMinerEnabled(pulled, true));
     }
@@ -547,6 +545,70 @@ public class GameSessionTests
         Assert.AreEqual(-1, s.HarvestCell, "개척한 칸의 돌을 다 캤다");
         Assert.AreEqual(0f, s.RockIncome);
         Assert.Less(s.State.ore - before, total);
+    }
+
+    [Test]
+    public void Workers_QueueSpendsOre_StopsAtCap_LandingPadRaisesIt()
+    {
+        s.State.ore = 40f;
+        Assert.AreEqual("광물 10 부족", s.QueueWorker());
+        s.State.ore = 5000f;
+        for (int i = 0; i < 3; i++) Assert.IsNull(s.QueueWorker());
+        Assert.AreEqual(5000f - 150f, s.State.ore);
+        Assert.AreEqual("로봇 상한 6기 — 착륙장을 지으면 4기 늘어납니다", s.QueueWorker(), "만드는 중인 로봇도 상한에 든다");
+        s.CancelWorker(2);
+        Assert.AreEqual(5000f - 100f, s.State.ore);
+        Run(s.Config.crewTime * 2f + 0.1f);
+        Assert.AreEqual(5, s.State.crew);
+        Run(60f);
+        Assert.AreEqual(5, s.State.crew, "저절로 늘지 않는다");
+
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.LandingPad);
+        Assert.AreEqual(10, s.CrewCap);
+        for (int i = 0; i < 5; i++) Assert.IsNull(s.QueueWorker());
+        Assert.AreEqual("대기열은 5기까지입니다", s.QueueWorker());
+        s.DemolishBuilding(s.BuildingAt(Gx(0), Gy(0)));
+        Assert.AreEqual(5, s.State.crew, "상한이 줄어도 있던 로봇은 남는다");
+    }
+
+    [Test]
+    public void Workers_MechCrewCountsTowardCap()
+    {
+        var bay = Bay();
+        s.State.crew = 6;
+        Assert.IsNull(s.QueueMech(bay, MechType.Bastion));
+        Assert.AreEqual(4, s.State.crew);
+        Assert.AreEqual(6, s.CrewTotal, "생산 중인 메카에 들어간 로봇");
+        Assert.IsNotNull(s.QueueWorker());
+        Run(s.Config.mechBuildTime[1] + 0.1f);
+        Assert.AreEqual(6, s.CrewTotal, "출격한 메카에 탄 로봇");
+        Assert.IsNotNull(s.QueueWorker());
+        s.State.mechs[0].hp = -100f;
+        Run(0.1f);
+        Assert.AreEqual(4, s.CrewTotal);
+        Assert.IsNull(s.QueueWorker(), "잃은 만큼 다시 뽑는다");
+    }
+
+    [Test]
+    public void Workers_LastOneGone_OneIsFreeEvenAtCap_ButCannotBoardAMech()
+    {
+        var bay = Bay();
+        s.State.crew = 0;
+        s.State.ore = 0f;
+        for (int i = 0; i < 3; i++) Spawn(MechType.Bastion, 12f, 5f * i);
+        Assert.AreEqual(s.CrewCap, s.CrewTotal);
+        Assert.IsNull(s.QueueWorker());
+        s.CancelWorker(0);
+        Assert.AreEqual(0f, s.State.ore, "공짜 로봇은 취소해도 돌려받지 않는다");
+        Assert.IsNull(s.QueueWorker());
+        Assert.IsNotNull(s.QueueWorker(), "공짜는 한 기뿐");
+        Run(s.Config.crewTime);
+        Assert.AreEqual(1, s.State.crew);
+        s.State.ore = 5000f;
+        Assert.IsNotNull(s.QueueMech(bay, MechType.Kestrel), "상한을 넘긴 로봇으로 메카를 늘릴 수 없다");
+        BuildAndFinish(0, 2, BuildingType.LandingPad);
+        Assert.IsNull(s.QueueMech(bay, MechType.Kestrel));
     }
 
     // ───── 메카 ─────

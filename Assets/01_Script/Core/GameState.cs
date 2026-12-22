@@ -146,6 +146,8 @@ namespace DeepColony.Core
         public int[] waveDirs = new int[0];
         public int[] nextDirs = new int[0];
         public int crew;
+        /// <summary>작업 로봇 생산 대기열. 취소하면 돌려줄 광물을 담고, 맨 앞을 crewProgress초째 만드는 중이다.</summary>
+        public List<float> crewQueue = new List<float>();
         public float crewProgress;
         /// <summary>칸마다 남은 지표 암석 광물. 0이면 돌이 없다.</summary>
         public float[] rocks = new float[0];

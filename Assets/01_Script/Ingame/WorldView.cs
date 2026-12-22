@@ -41,7 +41,6 @@ namespace DeepColony.Game
         readonly LineRenderer rangeRing;
         readonly Dictionary<Building, GameObject> buildingObjs = new Dictionary<Building, GameObject>();
         readonly Dictionary<Building, Transform> gunHeads = new Dictionary<Building, Transform>();
-        readonly Dictionary<Building, Transform> landers = new Dictionary<Building, Transform>();
         readonly Dictionary<Miner, (Vector3 from, Vector3 to, Transform truck, List<GameObject> parts)> minerHaul =
             new Dictionary<Miner, (Vector3, Vector3, Transform, List<GameObject>)>();
         readonly List<(int gx, int gy, GameObject go)> depositObjs = new List<(int, int, GameObject)>();
@@ -658,7 +657,6 @@ namespace DeepColony.Game
                     Kill(kv.Value);
                     buildingObjs.Remove(kv.Key);
                     gunHeads.Remove(kv.Key);
-                    landers.Remove(kv.Key);
                 }
             SyncSet(buildingObjs, st.buildings, CreateBuilding, (b, go) =>
             {
@@ -672,21 +670,11 @@ namespace DeepColony.Game
                 }
                 else
                     Tint(go, running ? Color.white : OffColor);
-                if (landers.TryGetValue(b, out var lander))
-                {
-                    // 인원이 도착하기 직전 몇 초 동안 착륙선이 하늘에서 내려온다
-                    float eta = s.CrewEta;
-                    bool show = eta <= 4f;
-                    lander.gameObject.SetActive(show);
-                    if (show) lander.localPosition = Vector3.up * Mathf.Lerp(0.2f, 14f, eta / 4f);
-                }
                 if (head != null) AimGun(b, head, s.TargetOf(b));
             });
             foreach (var b in new List<Building>(gunHeads.Keys))
                 if (!buildingObjs.ContainsKey(b)) { gunHeads.Remove(b); gunCooldown.Remove(b); }
             FireHqCannon();
-            foreach (var b in new List<Building>(landers.Keys))
-                if (!buildingObjs.ContainsKey(b)) landers.Remove(b);
 
             SyncSet(minerObjs, st.miners, CreateMiner, (m, go) =>
             {
@@ -767,12 +755,7 @@ namespace DeepColony.Game
                     Model(art.repairRoof, holder.transform, new Vector3(basePos.x, bounds.max.y - 0.05f, basePos.z), cell * 0.94f);
                 }
                 if (b.type == BuildingType.LandingPad)
-                {
-                    var anchor = new GameObject("Lander").transform;
-                    anchor.SetParent(holder.transform, false);
-                    if (Model(art.lander, anchor, basePos, cell * 0.6f) != null) landers[b] = anchor;
-                    anchor.gameObject.SetActive(false);
-                }
+                    Model(art.lander, holder.transform, basePos + Vector3.up * 0.2f, cell * 0.6f);
             }
             else
             {

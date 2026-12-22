@@ -430,7 +430,46 @@ namespace DeepColony.Core
             return n;
         }
 
-        public int CrewCap => Config.startCrew + Config.landingPadCrew * CountOf(BuildingType.LandingPad, true);
+        public int CrewCap => Config.baseCrewCap + Config.landingPadCrew * CountOf(BuildingType.LandingPad, true);
+
+        /// <summary>메카에 탔거나 메카 생산에 들어간 작업 로봇 수.</summary>
+        public int CrewInMechs
+        {
+            get
+            {
+                int n = 0;
+                foreach (var m in State.mechs) n += Config.mechCrew[(int)m.type];
+                foreach (var b in State.buildings) foreach (var t in b.queue) n += Config.mechCrew[(int)t];
+                return n;
+            }
+        }
+
+        public int CrewTotal => State.crew + CrewInMechs;
+
+        // 로봇이 하나도 없으면 광물을 캐지도 착륙장을 짓지도 못하므로, 한 기는 상한과 상관없이 공짜로 만든다
+        bool NoWorkers => State.crew == 0 && State.crewQueue.Count == 0;
+
+        public float WorkerCost => NoWorkers ? 0f : Config.crewCost;
+
+        public string QueueWorker()
+        {
+            if (Over) return "게임이 끝났습니다";
+            if (State.crewQueue.Count >= Config.crewQueueMax) return $"대기열은 {Config.crewQueueMax}기까지입니다";
+            if (!NoWorkers && CrewTotal + State.crewQueue.Count >= CrewCap) return $"로봇 상한 {CrewCap}기 — 착륙장을 지으면 {Config.landingPadCrew}기 늘어납니다";
+            float cost = WorkerCost;
+            if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
+            State.ore -= cost;
+            State.crewQueue.Add(cost);
+            return null;
+        }
+
+        public void CancelWorker(int index)
+        {
+            if (index < 0 || index >= State.crewQueue.Count) return;
+            State.ore += State.crewQueue[index];
+            State.crewQueue.RemoveAt(index);
+            if (index == 0) State.crewProgress = 0f;
+        }
 
         public int CrewUsed
         {
@@ -458,9 +497,6 @@ namespace DeepColony.Core
         public int IdleCrew => Math.Max(0, State.crew - CrewUsed - Builders);
 
         public float RockIncome => HarvestCell >= 0 ? IdleCrew * Config.rockRate : 0f;
-
-        public float CrewEta =>
-            CountOf(BuildingType.LandingPad, true) == 0 || State.crew >= CrewCap ? float.PositiveInfinity : Config.crewInterval - State.crewProgress;
 
         public float AlarmDuration =>
             Config.alarmDuration + Config.radarAlarmBonus * Math.Min(CountOf(BuildingType.Radar, true), Config.radarMax);
@@ -654,7 +690,7 @@ namespace DeepColony.Core
             {
                 int lack = PowerUsed + PowerOf(m) - PowerSupply;
                 if (lack > 0) return $"전력 {lack} 부족";
-                if (CrewUsed >= State.crew) return "인원 부족 — 착륙장을 지으세요";
+                if (CrewUsed >= State.crew) return "작업 로봇 부족 — 본부에서 생산하세요";
             }
             m.enabled = on;
             m.starved = false;
@@ -688,7 +724,6 @@ namespace DeepColony.Core
             State.ore += (float)Math.Floor(b.spent / 2f);
             State.buildings.Remove(b);
             BuildRoutes();
-            State.crew = Math.Min(State.crew, CrewCap);
             EnforcePower();
         }
 
@@ -965,15 +1000,15 @@ namespace DeepColony.Core
             s.stored = Math.Max(0f, Math.Min(BatteryCapacity, s.stored + (GeneratedPower - PowerUsed) * dt));
             if ((s.phase == Phase.Mining || s.phase == Phase.Maintenance) && s.hp < Config.hqMaxHp)
                 s.hp = Math.Min(Config.hqMaxHp, s.hp + Config.repairBayHps * CountOf(BuildingType.RepairBay, true) * dt);
-            if (float.IsInfinity(CrewEta)) s.crewProgress = 0f;
-            else
+            if (s.crewQueue.Count > 0)
             {
                 s.crewProgress += dt;
-                if (s.crewProgress >= Config.crewInterval - 1e-3f)
+                if (s.crewProgress >= Config.crewTime - 1e-3f)
                 {
                     s.crewProgress = 0f;
+                    s.crewQueue.RemoveAt(0);
                     s.crew++;
-                    Notices.Add("착륙선 도착: 인원 +1");
+                    Notices.Add("작업 로봇 완성");
                 }
             }
             foreach (var m in s.miners)
