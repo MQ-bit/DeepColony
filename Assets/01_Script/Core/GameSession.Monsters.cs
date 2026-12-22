@@ -18,7 +18,7 @@ namespace DeepColony.Core
         {
             MonsterType.Spitter => "침뱉이",
             MonsterType.Stomper => "쿵쿵이",
-            MonsterType.Flapper => "펄럭이",
+            MonsterType.Flapper => "글라이더",
             _ => "깨물이"
         };
 
