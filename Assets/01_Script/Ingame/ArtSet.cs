@@ -16,6 +16,8 @@ namespace DeepColony.Game
         [Tooltip("강화한 태양광 패널")]
         public GameObject generatorUp;
         public GameObject battery;
+        [Tooltip("전력 중계기. 가늘게 늘여 철탑으로 쓴다")]
+        public GameObject relay;
         [Tooltip("MechType 순서: Kestrel, Bastion, Cinder")]
         public GameObject[] mechs = new GameObject[0];
         [Tooltip("MonsterType 순서: Nibbler, Spitter, Stomper, Flapper")]

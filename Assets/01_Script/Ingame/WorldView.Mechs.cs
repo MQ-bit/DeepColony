@@ -15,7 +15,7 @@ namespace DeepColony.Game
             public Vector3 last;
             public float lastHp, hitCooldown, fireCooldown;
             public int side;
-            /// <summary>정비소 안에서 제자리까지 걸어 나오는 중.</summary>
+            /// <summary>메카 공장 안에서 제자리까지 걸어 나오는 중.</summary>
             public bool emerging;
         }
 

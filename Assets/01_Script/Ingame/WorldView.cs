@@ -15,6 +15,7 @@ namespace DeepColony.Game
         static readonly Color Selected = new Color(0.45f, 1f, 0.55f);
         static readonly Color HoverOk = new Color(0.6f, 1f, 0.6f);
         static readonly Color HoverBad = new Color(1f, 0.45f, 0.35f);
+        static readonly Color HoverNoPower = new Color(1f, 0.8f, 0.3f);
         static readonly Color HqColor = new Color(0.95f, 0.95f, 0.95f);
         static readonly Color GunColor = new Color(0.5f, 0.55f, 0.6f);
         static readonly Color GunUpColor = new Color(0.3f, 0.45f, 0.75f);
@@ -38,6 +39,9 @@ namespace DeepColony.Game
         readonly Renderer hoverMarker;
         readonly Renderer selectMarker;
         readonly LineRenderer rangeRing;
+        readonly List<LineRenderer> powerRings = new List<LineRenderer>();
+        const float MastHeight = 4.2f;
+        static readonly Color PowerRingColor = new Color(0.25f, 0.7f, 1f);
         readonly Dictionary<Building, GameObject> buildingObjs = new Dictionary<Building, GameObject>();
         readonly Dictionary<Building, Transform> gunHeads = new Dictionary<Building, Transform>();
         readonly List<(int gx, int gy, GameObject go)> depositObjs = new List<(int, int, GameObject)>();
@@ -530,26 +534,66 @@ namespace DeepColony.Game
             var go = Prim(PrimitiveType.Cube, parent, Vector3.zero, Vector3.zero, Color.white);
             go.name = "RangeRing";
             Kill(go.GetComponent<Collider>());
-            var mat = go.GetComponent<MeshRenderer>().sharedMaterial;
             go.GetComponent<MeshRenderer>().enabled = false;
             var lr = go.AddComponent<LineRenderer>();
-            lr.sharedMaterial = mat;
+            // 빛을 받는 재질은 바닥에 눕힌 선이 검게 나온다
+            lr.sharedMaterial = Resources.Load<Material>("BuildingFx");
             lr.loop = true;
             lr.positionCount = 48;
             lr.startWidth = lr.endWidth = 0.12f;
-            SetColor(lr, new Color(1f, 0.95f, 0.5f));
+            SetColor(lr, new Color(1f, 0.95f, 0.5f), true);
             lr.enabled = false;
             return lr;
         }
 
-        void ShowRing(Vector3 center, float radius)
+        void ShowRing(Vector3 center, float radius) => DrawRing(rangeRing, center, radius);
+
+        static void DrawRing(LineRenderer ring, Vector3 center, float radius)
         {
-            rangeRing.enabled = true;
-            for (int i = 0; i < rangeRing.positionCount; i++)
+            ring.enabled = true;
+            for (int i = 0; i < ring.positionCount; i++)
             {
-                float a = i * Mathf.PI * 2f / rangeRing.positionCount;
-                rangeRing.SetPosition(i, center + new Vector3(Mathf.Cos(a) * radius, 0.15f, Mathf.Sin(a) * radius));
+                float a = i * Mathf.PI * 2f / ring.positionCount;
+                ring.SetPosition(i, center + new Vector3(Mathf.Cos(a) * radius, 0.15f, Mathf.Sin(a) * radius));
             }
+        }
+
+        float RangeOf(BuildingType t) => t switch
+        {
+            BuildingType.Gun => s.Config.gunRange,
+            BuildingType.Depot => s.Config.depotRange,
+            BuildingType.RepairBay => s.Config.mechRepairRange,
+            BuildingType.Radar => s.Config.radarRange,
+            _ => 0f
+        };
+
+        // 지을 자리를 고르거나, 전력을 보내는 건물 또는 전력이 안 닿는 건물을 골랐을 때만 보여 준다
+        bool ShowsPower(Selection sel)
+        {
+            if (sel.kind == SelKind.Hq) return true;
+            if (sel.kind != SelKind.Cell) return false;
+            var b = s.BuildingAt(sel.a, sel.b);
+            if (b != null) return !b.linked || s.PowerRangeOf(b.type) > 0f;
+            var m = s.MinerAt(sel.a, sel.b);
+            return m != null ? !m.linked : s.CanBuildAt(sel.a, sel.b) || s.CanPlaceMinerAt(sel.a, sel.b);
+        }
+
+        void SyncPowerRings(bool show)
+        {
+            int n = 0;
+            if (show)
+                foreach (var (x, z, range) in s.PowerAreas())
+                {
+                    if (n == powerRings.Count)
+                    {
+                        var ring = CreateRing(SurfaceRoot);
+                        ring.startWidth = ring.endWidth = 0.22f;
+                        SetColor(ring, PowerRingColor, true);
+                        powerRings.Add(ring);
+                    }
+                    DrawRing(powerRings[n++], V(x, z), range);
+                }
+            for (; n < powerRings.Count; n++) powerRings[n].enabled = false;
         }
 
         bool Occupied(int gx, int gy) => s.BuildingAt(gx, gy) != null || s.MinerAt(gx, gy) != null;
@@ -636,14 +680,21 @@ namespace DeepColony.Game
                 else if (s.DepositAt(sel.a, sel.b) != Deposit.None)
                     ShowFootprint(sel.a, sel.b, GameSession.MinerSize, GameSession.MinerSize, Selected);
                 else ShowFootprint(sel.a, sel.b, 1, 1, Selected);
-                if (b != null ? b.type == BuildingType.Gun : s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.gunRange);
+                if (b != null && RangeOf(b.type) > 0f)
+                {
+                    var (x, z) = s.BuildingCenter(b);
+                    ShowRing(V(x, z), RangeOf(b.type));
+                }
+                else if (b == null && s.CanBuildAt(sel.a, sel.b)) ShowRing(Cell(sel.a, sel.b), s.Config.gunRange);
             }
             else if (sel.kind == SelKind.Hq) ShowRing(Hq, s.Config.hqCannonRange);
+            SyncPowerRings(ShowsPower(sel));
+            SyncPowerLines();
             if (previewArea.HasValue && sel.kind == SelKind.Cell &&
                 previewArea.Value.x == sel.a && previewArea.Value.y == sel.b && !Occupied(sel.a, sel.b))
             {
                 var p = previewArea.Value;
-                ShowFootprint(p.x, p.y, p.w, p.h, p.free ? HoverOk : HoverBad);
+                ShowFootprint(p.x, p.y, p.w, p.h, !p.free ? HoverBad : s.HasPowerAt(p.x, p.y, p.w, p.h) ? HoverOk : HoverNoPower);
                 if (p.w > 1) rangeRing.enabled = false;
             }
             previewArea = null;
@@ -661,7 +712,7 @@ namespace DeepColony.Game
             {
                 float k = b.Built ? 1f : Mathf.Lerp(1f, 0.3f, b.build / s.Config.buildTime);
                 go.transform.localScale = Vector3.one * k;
-                bool running = b.Active || (b.Built && s.IsPassive(b.type));
+                bool running = b.Active;
                 var look = Worn(running ? Color.white : OffColor, b.harm, s.MaxHpOf(b));
                 if (gunHeads.TryGetValue(b, out var head))
                 {
@@ -710,6 +761,7 @@ namespace DeepColony.Game
                 {
                     case BuildingType.Solar: main = Model(b.level > 1 ? art.generatorUp : art.generator, holder.transform, basePos, cell * 0.95f, 225f); break;
                     case BuildingType.Battery: main = Model(art.battery, holder.transform, basePos, cell * 0.85f); break;
+                    case BuildingType.Relay: main = Mast(holder.transform, basePos); break;
                     case BuildingType.Cooler: main = Model(art.cooler, holder.transform, basePos, cell * 0.9f); break;
                     case BuildingType.Radar: main = Model(art.radar, holder.transform, basePos, cell * 0.7f); break;
                     case BuildingType.RepairBay: main = Model(art.repairBay, holder.transform, basePos, cell * 0.95f); break;
@@ -753,6 +805,18 @@ namespace DeepColony.Game
                 gunHeads[b] = head;
             }
             return holder;
+        }
+
+        // 1x1칸에 서는 가는 철탑. 원래 모델은 넓어서 가로만 줄인다
+        GameObject Mast(Transform parent, Vector3 basePos)
+        {
+            var mast = Model(art.relay, parent, basePos, s.Config.cellSize * 0.9f);
+            if (mast == null) return null;
+            var tall = WorldBounds(mast).size;
+            mast.transform.localScale = Vector3.Scale(mast.transform.localScale, new Vector3(0.45f, MastHeight / tall.y, 0.45f));
+            var b = WorldBounds(mast);
+            mast.transform.position += basePos - new Vector3(b.center.x, b.min.y, b.center.z);
+            return mast;
         }
 
         static string BuildingName(Building b) => $"{b.type}{b.level}";

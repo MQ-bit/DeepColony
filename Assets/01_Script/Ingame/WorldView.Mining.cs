@@ -9,7 +9,8 @@ namespace DeepColony.Game
     {
         static readonly Color StoneChip = new Color(0.8f, 0.74f, 0.62f);
         static readonly Color OreChip = new Color(1f, 0.74f, 0.2f);
-        const float DigTime = 4f, UnloadTime = 0.6f;
+        static readonly Color ChargeColor = new Color(0.35f, 0.8f, 1f);
+        const float DigTime = 4f, UnloadTime = 0.6f, ChargeTime = 1.4f;
         static readonly Color PitColor = new Color(0.36f, 0.17f, 0.11f), PitDeepColor = new Color(0.15f, 0.07f, 0.05f);
 
         readonly Dictionary<Miner, GameObject> spoilObjs = new Dictionary<Miner, GameObject>();
@@ -62,6 +63,11 @@ namespace DeepColony.Game
             return (new Vector2Int(x - GameSession.HqSize / 2, y - GameSession.HqSize / 2), (GameSession.HqSize, 1));
         }
 
+        Building DepotOf(Bot bot) => bot.job is Miner m ? s.DepotFor(m) : null;
+
+        (Vector2Int site, (int w, int h) size) DropSite(Bot bot) =>
+            DepotOf(bot) is Building d ? (new Vector2Int(d.gx, d.gy), GameSession.SizeOf(d.type)) : HqSite();
+
         // 다른 일을 맡으면 들고 있던 돌은 내려놓는다
         void DropCargo(Bot bot)
         {
@@ -71,7 +77,7 @@ namespace DeepColony.Game
             Sparks(bot.cargo.transform.position, 4, 2.5f, StoneChip);
         }
 
-        /// <summary>돌이나 광석을 파서 등에 싣거나, 본부 앞에서 내려놓는다. 몸이 떨리는 만큼을 돌려준다.</summary>
+        /// <summary>돌이나 광석을 파서 등에 싣거나, 본부 앞이나 보급 창고에서 내려놓는다. 창고에서는 충전도 한다. 몸이 떨리는 만큼을 돌려준다.</summary>
         Vector3 Dig(Bot bot, Vector3 look, float dt)
         {
             var (chip, tint) = OreOf(bot);
@@ -79,7 +85,9 @@ namespace DeepColony.Game
             var pack = bot.cargo.transform.position;
             if (bot.carrying)
             {
-                if (bot.dig < UnloadTime) return Vector3.zero;
+                bool charging = DepotOf(bot) != null;
+                if (charging && Every(0.15f, bot.t.GetInstanceID() * 0.07f)) Sparks(pack, 2, 2.5f, ChargeColor);
+                if (bot.dig < (charging ? ChargeTime : UnloadTime)) return Vector3.zero;
                 bot.dig = 0f;
                 bot.carrying = false;
                 bot.cargo.SetActive(false);

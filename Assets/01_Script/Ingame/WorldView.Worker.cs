@@ -23,7 +23,7 @@ namespace DeepColony.Game
             /// <summary>지금 돌을 파거나 내려놓은 시간.</summary>
             public float dig;
             public GameObject cargo;
-            /// <summary>메카가 되려고 들어가는 정비소. inside면 벽을 지나 안으로, leaving이면 취소돼 밖으로 걷는 중이다.</summary>
+            /// <summary>메카가 되려고 들어가는 메카 공장. inside면 벽을 지나 안으로, leaving이면 취소돼 밖으로 걷는 중이다.</summary>
             public Building bay;
             public bool inside, leaving;
             public float wait, pace = 1f;
@@ -122,7 +122,7 @@ namespace DeepColony.Game
             foreach (var bot in bots)
                 if (bot.job != null && jobs.Exists(j => Equals(j.key, bot.job))) taken.Add(bot.job);
                 else bot.job = null;
-            // 정비소로 보낸 로봇은 이미 빠졌다. 그래도 남으면 일이 없는 로봇부터 뺀다
+            // 메카 공장으로 보낸 로봇은 이미 빠졌다. 그래도 남으면 일이 없는 로봇부터 뺀다
             for (int i = bots.Count - 1; i >= 0 && bots.Count > want; i--)
                 if (bots[i].job == null) RemoveBot(i);
             while (bots.Count > want) RemoveBot(bots.Count - 1);
@@ -148,7 +148,7 @@ namespace DeepColony.Game
                     if (bot.job != null && Equals(j.key, bot.job)) (site, size) = (j.site, j.size);
                 if (bot.carrying)
                 {
-                    if (Digs(bot)) (site, size) = HqSite();
+                    if (Digs(bot)) (site, size) = DropSite(bot);
                     else DropCargo(bot);
                 }
                 if (site == bot.site && bot.planned) continue;
@@ -169,7 +169,7 @@ namespace DeepColony.Game
         bool BesideSite(Bot bot, Vector2Int p)
         {
             var (w, h) = bot.siteSize;
-            // 정비소 정면 가운데에는 조립물이 놓인다
+            // 메카 공장 정면 가운데에는 조립물이 놓인다
             if (bot.bay != null && p.x == bot.site.x + w / 2) return false;
             int dx = p.x - Mathf.Clamp(p.x, bot.site.x, bot.site.x + w - 1);
             int dy = p.y - Mathf.Clamp(p.y, bot.site.y, bot.site.y + h - 1);

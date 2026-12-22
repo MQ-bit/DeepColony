@@ -44,6 +44,7 @@ namespace DeepColony.Core
         public int researchCrystalStep = 5;
 
         public float startOre = 60f;
+        // 본부가 제 몫을 쓰고 남아 둘레에 나눠 주는 전력
         public int startPower = 6;
 
         // 채굴기에 묶이지 않은 작업 로봇이 본부에서 가까운 지표 암석부터 캔다
@@ -56,7 +57,6 @@ namespace DeepColony.Core
         public float nightLength = 40f;
         public float nightWarn = 10f;
 
-        public int minersPerDepth = 2;
         public int veinsPerRegion = 3;
         /// <summary>이 등급 이상인 칸에만 결정맥이 생긴다.</summary>
         public int crystalMinTier = 2;
@@ -95,28 +95,36 @@ namespace DeepColony.Core
         public float batteryCapacity = 160f;
         public int batteryOutput = 3;
 
+        // 전력이 닿는 반경. 건물이 원 안에 완전히 들어가야 켜진다
+        public float hqPowerRange = 24f;
+        public float sourcePowerRange = 14f;
+        public float relayPowerRange = 16f;
+        public float relayCost = 20f;
+
         public float coolerCost = 60f;
         public int coolerPower = 1;
+        /// <summary>하나마다 남은 진동에서 이 비율을 줄인다. 아무리 많이 지어도 0이 되지 않는다.</summary>
         public float coolerNoiseCut = 0.15f;
-        public int coolerMax = 3;
 
         public float radarCost = 70f;
         public int radarPower = 1;
+        /// <summary>레이더가 여러 개여도 한 번만 더한다. 쌓이면 경보 단계만 끝없이 늘릴 수 있다.</summary>
         public float radarAlarmBonus = 5f;
-        public int radarMax = 2;
         /// <summary>켜진 레이더가 적을 찾아내는 거리. 그 밖의 아군은 sightRange까지만 본다.</summary>
         public float radarRange = 60f;
         public float sightRange = 18f;
 
         public float repairBayCost = 90f;
         public int repairBayPower = 2;
-        public float repairBayHps = 0.5f;
 
         public float depotCost = 100f;
         public int depotPower = 1;
-        public float depotIncome = 1f;
+        public float depotRange = 14f;
+        /// <summary>가까운 채굴기가 캐는 속도에 곱한다. 매장량은 그대로다.</summary>
+        public float depotSpeed = 1.3f;
 
         public float landingPadCost = 120f;
+        public int landingPadPower = 1;
         public int landingPadCrew = 4;
         public int startCrew = 3;
         // 작업 로봇은 본부에서 뽑는다. 상한에는 메카에 탄 로봇도 들어간다
@@ -196,7 +204,7 @@ namespace DeepColony.Core
         public int maxMonsters = 300;
 
         // 인덱스 = BuildingType
-        public float[] buildingHp = { 60f, 40f, 50f, 40f, 90f, 80f, 90f, 50f };
+        public float[] buildingHp = { 60f, 40f, 50f, 40f, 90f, 80f, 90f, 50f, 30f };
         public float minerHp = 60f;
         public float structureRepairHps = 2f;
 

@@ -4,17 +4,17 @@ using UnityEngine;
 
 namespace DeepColony.Game
 {
-    // 작업 로봇이 정비소로 걸어 들어가 메카가 되어 나오는 연출.
+    // 작업 로봇이 메카 공장으로 걸어 들어가 메카가 되어 나오는 연출.
     // 인원은 주문하는 순간 GameSession이 빼므로, 로봇이 늦게 닿아도 생산은 기다리지 않는다
     public partial class WorldView
     {
         const float RushTime = 3.5f;
 
-        /// <summary>정비소마다 지난번에 본, 대기열에 묶인 인원.</summary>
+        /// <summary>메카 공장마다 지난번에 본, 대기열에 묶인 인원.</summary>
         readonly Dictionary<Building, int> aboard = new Dictionary<Building, int>();
-        /// <summary>정비소를 드나드는 중이라 다른 일을 맡지 않는 로봇.</summary>
+        /// <summary>메카 공장을 드나드는 중이라 다른 일을 맡지 않는 로봇.</summary>
         readonly List<Bot> transit = new List<Bot>();
-        /// <summary>방금 완성돼 아직 정비소 안에 있는 메카와 그 정비소.</summary>
+        /// <summary>방금 완성돼 아직 메카 공장 안에 있는 메카와 그 메카 공장.</summary>
         readonly Dictionary<Mech, Building> launching = new Dictionary<Mech, Building>();
 
         int CrewIn(Building b)
@@ -205,7 +205,7 @@ namespace DeepColony.Game
             return bot.pos == to;
         }
 
-        // 메카는 이미 정비소 옆에 서 있다. 화면에서만 안쪽에서 출발시켜 걸어 나오게 한다
+        // 메카는 이미 메카 공장 옆에 서 있다. 화면에서만 안쪽에서 출발시켜 걸어 나오게 한다
         void Launch(Mech m, MechView v)
         {
             if (!launching.TryGetValue(m, out var bay)) return;
