@@ -32,7 +32,7 @@ cd DeepColony
   - `BuildingDemo.unity`는 시설 모델을 확인하는 씬이다.
   - `UnitDemo.unity`는 메카 동작을 확인하는 씬이다.
   - `MonsterDemo.unity`는 몬스터 동작을 확인하는 씬이다.
-- 테스트는 Test Runner의 EditMode 탭에서 돌린다. 테스트 코드는 `Assets/01_Script/Tests/EditMode/`에 주제별 파일로 있고, 공통 준비와 도우미는 `SessionTestBase.cs`에 있다.
+- 테스트는 Test Runner의 EditMode 탭에서 돌린다. 테스트 코드는 `Assets/01_Script/Tests/EditMode/`에 기능별 폴더로 있고, 공통 준비와 도우미는 `SessionTestBase.cs`에 있다.
 
 ## 3. 코드 구조
 
@@ -56,13 +56,13 @@ cd DeepColony
 | `Ingame/Monster/`, `Ingame/Mech/` | 몬스터와 메카의 표시, 사격 효과, 맞고 죽는 반응 |
 | `Ingame/Effect/` | `FxPool` 탄·불꽃·파편, `AirFx` 연기와 불빛(파티클 두 개에 모아 그린다. 재질은 `Resources/BuildingFx.mat`), `Bursts` 폭발과 먼지 묶음 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
-| `UI/GameHud.cs`, `UI/HudPanel.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`에 있다 |
-| `UI/TopBar.cs`, `AlertPanel.cs`, `CombatPanel.cs`, `WorldMarkers.cs`, `GameScreens.cs`, `HudTooltip.cs` | 상단 바, 알림 버튼, 긴급 사격, 방향 표시와 선택 상자, 일시정지·끝 화면, 말풍선 |
-| `UI/SelectionCard.cs`, `UI/BuildMenu.cs` | 선택 정보 카드와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
-| `UI/MiniMap.cs` | 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
+| `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
+| `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`)과 일시정지·끝 화면(`GameScreens`) |
+| `UI/Selection/SelectionCard.cs`, `UI/Building/BuildMenu.cs` | 선택 정보 카드와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
+| `UI/Map/` | `WorldMarkers`는 침공 방향 표시와 선택 상자, `MiniMap`은 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
 | `Ingame/Mech/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
 | `Editor/HudIconBuilder.cs` | `Tools/DeepColony/Rebuild HUD Icons` 메뉴로 건물·메카 모델을 찍어 `Assets/03_Sprite/Hud/`의 그림을 다시 만든다. 모델을 바꾼 뒤에 실행한다 |
-| `Editor/ColonyMechBuilder.cs` | `Assets/02_Prefab/Ingame/` 메카 프리팹과 `Assets/03_Model/ColonyMechs/` 메시·재질을 생성한다. 부위별 모양은 `MechParts`, 색과 재질은 `MechPalette`, 확인용 씬은 `UnitDemoScene`, 몬스터와 함께 쓰는 메시 도구는 `MeshPart`에 있다 |
+| `Editor/Mech/ColonyMechBuilder.cs` | `Assets/02_Prefab/Ingame/` 메카 프리팹과 `Assets/03_Model/ColonyMechs/` 메시·재질을 생성한다. 부위별 모양은 `MechParts`, 색과 재질은 `MechPalette`, 확인용 씬은 `UnitDemoScene`, 몬스터와 함께 쓰는 메시 도구는 `MeshPart`에 있다 |
 
 ### 지켜 온 원칙
 
