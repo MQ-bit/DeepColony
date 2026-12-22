@@ -149,7 +149,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 104ca1b759600de46b4c1411fc4c175c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DeepColony.Game::DeepColony.Game.GameBootstrap
-  hudFont: {fileID: 0}
+  hudPanel: {fileID: 11400000, guid: f8f53f8f226c2954fb6b61cd4c037f93, type: 2}
+  hudLayout: {fileID: 9197481963319205126, guid: 0e9f74a1d88019a428d04777bf880117, type: 3}
   art:
     hq: {fileID: 919132149155446097, guid: 818a19759a2a32541b76def6531219b2, type: 3}
     hqRoof: {fileID: 919132149155446097, guid: b1862895a9f1f2041974857cb363583a, type: 3}

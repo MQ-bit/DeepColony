@@ -1,0 +1,914 @@
+/* 카봇풍 HUD: 굵은 검은 외곽선, 푸른 회색 금속판, 검은 화면에 초록, 노란 아이콘 */
+:root {
+    --ink: #12141c;
+    --text: #e9edf5;
+    --dim: #a3adc8;
+    --green: #62e67c;
+    --yellow: #f5d327;
+    --amber: #ffae3b;
+    --red: #ff5544;
+}
+
+/* Unity 기본 테마를 쓰지 않아 문서를 화면에 채우는 규칙도 직접 둔다 */
+.unity-ui-document__root, .hud {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.hud {
+    color: var(--text);
+    font-size: 13px;
+    -unity-font: url("project://database/Assets/06_Font/Pretendard-SemiBold.otf");
+}
+
+.hidden {
+    display: none;
+}
+
+.fill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.metal, .screen, .slot {
+    -unity-slice-left: 24;
+    -unity-slice-right: 24;
+    -unity-slice-top: 24;
+    -unity-slice-bottom: 24;
+    -unity-slice-scale: 0.5px;
+}
+
+.metal {
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-metal.png");
+}
+
+.screen {
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-screen.png");
+}
+
+.slot {
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot.png");
+}
+
+.slot:hover, .slot.on {
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot-on.png");
+}
+
+.slot {
+    margin: 0;
+    padding: 5px 8px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.slot:active {
+    translate: 0 1px;
+}
+
+.slot:disabled {
+    opacity: 0.45;
+}
+
+.icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    -unity-background-image-tint-color: var(--yellow);
+}
+
+.thumb {
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+}
+
+/* 상단 바 */
+.top-bar {
+    position: absolute;
+    left: -6px;
+    right: -6px;
+    top: -6px;
+    height: 54px;
+    padding: 9px 16px 8px 16px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.bar-side {
+    flex-grow: 1;
+    flex-basis: 0;
+    flex-direction: row;
+    align-items: center;
+}
+
+.bar-right {
+    justify-content: flex-end;
+}
+
+.cell {
+    height: 32px;
+    margin-right: 5px;
+    padding: 0 9px 0 6px;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.bar-right .cell {
+    margin-right: 0;
+    margin-left: 5px;
+}
+
+.cell .icon {
+    margin-right: 4px;
+}
+
+.cell-text {
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.warn .cell-text {
+    color: var(--amber);
+}
+
+.square {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+}
+
+/* 막대 */
+.gauge {
+    height: 16px;
+    border-width: 2px;
+    border-color: var(--ink);
+    border-radius: 4px;
+    background-color: #2a2f40;
+    overflow: hidden;
+    justify-content: center;
+}
+
+.gauge-thin {
+    height: 9px;
+}
+
+.gauge-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background-color: #3fbf5c;
+}
+
+.gauge-text {
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    text-shadow: 1px 1px 0 var(--ink);
+}
+
+.low .gauge-fill, .hurt .gauge-fill {
+    background-color: var(--red);
+}
+
+.hq-gauge {
+    width: 92px;
+}
+
+/* 침공 */
+.threat {
+    width: 316px;
+    height: 38px;
+    margin: 0 10px;
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.threat-body {
+    flex-grow: 1;
+    padding: 0 6px;
+    justify-content: center;
+}
+
+.threat-row {
+    margin-bottom: 2px;
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.threat-value {
+    color: var(--dim);
+}
+
+.hazard {
+    display: none;
+    width: 22px;
+    border-width: 2px;
+    border-color: var(--ink);
+    border-radius: 3px;
+    background-image: url("project://database/Assets/03_Sprite/Hud/hazard.png");
+    background-size: 16px 16px;
+    background-repeat: repeat repeat;
+}
+
+.danger .hazard, .end-hazard {
+    display: flex;
+}
+
+.danger .threat-text {
+    color: #ff8a7a;
+}
+
+/* 미니맵과 알림 */
+.map-panel {
+    position: absolute;
+    left: 8px;
+    top: 56px;
+    width: 196px;
+    padding: 9px;
+}
+
+.map {
+    height: 178px;
+    border-width: 2px;
+    border-color: var(--ink);
+}
+
+.legend {
+    margin-top: 4px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.legend-text {
+    margin: 0 7px 0 3px;
+    font-size: 11px;
+}
+
+.swatch {
+    width: 9px;
+    height: 9px;
+    border-width: 1px;
+    border-color: var(--ink);
+}
+
+.swatch-ally {
+    background-color: #6eff78;
+}
+
+.swatch-enemy {
+    background-color: #ff4638;
+}
+
+.swatch-ore {
+    background-color: #ffd23c;
+}
+
+.swatch-crystal {
+    background-color: #d078ff;
+}
+
+.alerts {
+    position: absolute;
+    left: 210px;
+    top: 58px;
+    flex-direction: row;
+}
+
+.alert {
+    width: 40px;
+    height: 40px;
+    margin-right: 5px;
+    padding: 0;
+    justify-content: center;
+}
+
+.alert .icon {
+    width: 26px;
+    height: 26px;
+}
+
+.alert-red .icon {
+    -unity-background-image-tint-color: var(--red);
+}
+
+/* 가운데 위 */
+.center-column {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 58px;
+    align-items: center;
+}
+
+.goal, .toast, .ground-tip, .tooltip {
+    padding: 5px 12px;
+    border-width: 2px;
+    border-color: var(--ink);
+    border-radius: 6px;
+    background-color: rgba(11, 16, 19, 0.92);
+}
+
+.goal {
+    font-size: 14px;
+}
+
+.toasts {
+    margin-top: 40px;
+    align-items: center;
+}
+
+.toast {
+    margin-bottom: 4px;
+}
+
+.tooltip {
+    position: absolute;
+    max-width: 280px;
+    padding: 6px 10px;
+    white-space: normal;
+    font-size: 12px;
+}
+
+.ground-tip {
+    position: absolute;
+    padding: 3px 8px;
+    font-size: 12px;
+}
+
+/* 선택 정보 */
+.card {
+    position: absolute;
+    left: 8px;
+    bottom: 26px;
+    width: 348px;
+    padding: 9px 10px 11px 10px;
+}
+
+.card-squad {
+    width: auto;
+    max-width: 348px;
+}
+
+.card-head {
+    margin-bottom: 5px;
+    padding: 0 4px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.card-title {
+    font-size: 16px;
+}
+
+.card-body {
+    min-height: 60px;
+    padding: 8px 10px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.card-body .thumb {
+    margin-right: 10px;
+}
+
+.card-lines {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.line {
+    white-space: normal;
+}
+
+.card-lines .gauge {
+    margin-bottom: 4px;
+}
+
+.act {
+    min-height: 34px;
+    margin-top: 5px;
+    padding: 4px 10px 4px 8px;
+}
+
+.act .icon {
+    margin-right: 7px;
+}
+
+.act-text {
+    flex-grow: 1;
+    flex-basis: 0;
+    white-space: normal;
+}
+
+.prices {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.price {
+    margin-left: 6px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.price .icon {
+    width: 15px;
+    height: 15px;
+    margin: 0 1px 0 0;
+}
+
+.price-lack {
+    color: var(--red);
+}
+
+.grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.half {
+    width: 161px;
+}
+
+.whole {
+    width: 100%;
+}
+
+.research {
+    width: 161px;
+    min-height: 44px;
+    margin-top: 5px;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.research .prices {
+    margin-top: 1px;
+}
+
+.research .price {
+    margin: 0 6px 0 0;
+}
+
+.section {
+    margin: 7px 4px 0 4px;
+    color: var(--dim);
+    font-size: 12px;
+}
+
+.queue {
+    margin-top: 5px;
+    flex-direction: row;
+}
+
+.queue-item {
+    width: 44px;
+    height: 44px;
+    margin-right: 4px;
+    padding: 0;
+    justify-content: center;
+}
+
+.queue-item .thumb {
+    width: 36px;
+    height: 36px;
+}
+
+.queue-item .icon {
+    width: 28px;
+    height: 28px;
+}
+
+.queue-bar {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 5px;
+    height: 7px;
+}
+
+.squad {
+    padding: 7px;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.mech {
+    width: 48px;
+    margin: 2px;
+    align-items: center;
+}
+
+.mech .thumb {
+    width: 44px;
+    height: 44px;
+}
+
+.mech .gauge {
+    align-self: stretch;
+}
+
+.mech .icon {
+    position: absolute;
+    right: 0;
+    top: 0;
+    -unity-background-image-tint-color: var(--amber);
+}
+
+.mech-more {
+    align-self: center;
+    margin: 0 8px;
+}
+
+/* 건설 메뉴 */
+.menu-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 26px;
+    align-items: center;
+}
+
+.menu {
+    align-items: flex-start;
+}
+
+.tabs {
+    margin: 0 0 -5px 12px;
+    flex-direction: row;
+}
+
+.tab {
+    height: 34px;
+    margin-right: 4px;
+    padding: 0 12px 4px 9px;
+}
+
+.tab .icon {
+    margin-right: 5px;
+}
+
+.tab-text {
+    white-space: nowrap;
+}
+
+.items {
+    padding: 10px 8px 12px 8px;
+    flex-direction: row;
+}
+
+.item, .mech-item {
+    width: 96px;
+    margin: 0 3px;
+    padding: 6px 4px 7px 4px;
+    flex-direction: column;
+}
+
+.mech-item {
+    width: 106px;
+    margin: 5px 0 0 0;
+}
+
+.item .price, .mech-item .price {
+    margin: 0 2px;
+    font-size: 12px;
+}
+
+.item .price .icon, .mech-item .price .icon {
+    width: 13px;
+    height: 13px;
+}
+
+.item-name {
+    margin-bottom: 1px;
+}
+
+.blocked .thumb, .blocked .item-name {
+    opacity: 0.35;
+}
+
+/* 긴급 사격 */
+.combat {
+    position: absolute;
+    right: 8px;
+    bottom: 26px;
+    width: 214px;
+    padding: 6px 10px 11px 10px;
+}
+
+.combat .act {
+    min-height: 44px;
+    overflow: hidden;
+}
+
+.combat .icon {
+    width: 28px;
+    height: 28px;
+}
+
+.sub {
+    color: var(--dim);
+    font-size: 11px;
+}
+
+.cooldown {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    top: 4px;
+    background-color: rgba(245, 211, 39, 0.22);
+}
+
+.hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 22px;
+    background-color: rgba(18, 20, 28, 0.72);
+    color: var(--dim);
+    font-size: 12px;
+    -unity-text-align: middle-center;
+}
+
+.hint-aim {
+    color: var(--yellow);
+}
+
+/* 화면 위 표시 */
+.marker {
+    position: absolute;
+    left: -26px;
+    top: -26px;
+    width: 52px;
+    height: 52px;
+    align-items: center;
+    justify-content: center;
+}
+
+.marker .icon {
+    width: 32px;
+    height: 32px;
+    -unity-background-image-tint-color: var(--red);
+}
+
+.marker-text {
+    position: absolute;
+    top: 40px;
+    font-size: 14px;
+    text-shadow: 1px 1px 0 var(--ink);
+}
+
+.marker-turn {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 52px;
+    height: 52px;
+    align-items: center;
+}
+
+.marker .marker-turn .icon {
+    width: 16px;
+    height: 16px;
+    margin-top: -8px;
+}
+
+.drag-box {
+    position: absolute;
+    border-width: 1px;
+    border-color: #73ff8c;
+    background-color: rgba(115, 255, 140, 0.16);
+}
+
+/* 일시정지와 끝 화면 */
+.overlay {
+    background-color: rgba(12, 14, 20, 0.72);
+    align-items: center;
+    justify-content: center;
+}
+
+.overlay-title {
+    margin-bottom: 14px;
+    font-size: 40px;
+    -unity-font-style: bold;
+}
+
+.end-title {
+    margin: 10px 0;
+    color: var(--red);
+}
+
+.end-hazard {
+    width: 420px;
+    height: 16px;
+}
+
+.end-stats {
+    margin-top: 16px;
+    font-size: 17px;
+}
+
+.end-tip {
+    margin-top: 8px;
+    color: var(--dim);
+    font-size: 14px;
+    -unity-text-align: upper-center;
+}
+
+.overlay-actions {
+    margin-top: 16px;
+}
+
+.overlay-actions .act {
+    width: 180px;
+    min-height: 44px;
+    font-size: 16px;
+}
+
+/* 그림 */
+.icon-ore {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-ore.png");
+    -unity-background-image-tint-color: #ffc83c;
+}
+
+.icon-crystal {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-crystal.png");
+    -unity-background-image-tint-color: #d088ff;
+}
+
+.icon-power {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-power.png");
+    -unity-background-image-tint-color: #ffe14a;
+}
+
+.icon-battery {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-battery.png");
+    -unity-background-image-tint-color: #6fc8ff;
+}
+
+.icon-crew {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-crew.png");
+    -unity-background-image-tint-color: #8cf0a0;
+}
+
+.icon-hq {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-hq.png");
+    -unity-background-image-tint-color: #e9edf5;
+}
+
+.icon-clock {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-clock.png");
+    -unity-background-image-tint-color: #e9edf5;
+}
+
+.icon-sun {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-sun.png");
+    -unity-background-image-tint-color: #ffd24a;
+}
+
+.icon-moon {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-moon.png");
+    -unity-background-image-tint-color: #a9c0ff;
+}
+
+.icon-shield {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-shield.png");
+    -unity-background-image-tint-color: #7fb8ff;
+}
+
+.icon-skull {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-skull.png");
+    -unity-background-image-tint-color: #ffffff;
+}
+
+.icon-alert {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-alert.png");
+    -unity-background-image-tint-color: #ffae3b;
+}
+
+.icon-wave {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-wave.png");
+    -unity-background-image-tint-color: #ffae3b;
+}
+
+.icon-unlink {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-unlink.png");
+    -unity-background-image-tint-color: #ffae3b;
+}
+
+.icon-target {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-target.png");
+}
+
+.icon-turret {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-turret.png");
+}
+
+.icon-gear {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-gear.png");
+}
+
+.icon-repair {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-repair.png");
+}
+
+.icon-research {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-research.png");
+}
+
+.icon-switch {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-switch.png");
+}
+
+.icon-remove {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-remove.png");
+}
+
+.icon-upgrade {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-upgrade.png");
+}
+
+.icon-close {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-close.png");
+}
+
+.icon-pause {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-pause.png");
+}
+
+.icon-play {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-play.png");
+}
+
+.icon-arrow {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-arrow.png");
+}
+
+.thumb-Gun {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Gun.png");
+}
+
+.thumb-Solar {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Solar.png");
+}
+
+.thumb-Battery {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Battery.png");
+}
+
+.thumb-Relay {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Relay.png");
+}
+
+.thumb-Cooler {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Cooler.png");
+}
+
+.thumb-Radar {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Radar.png");
+}
+
+.thumb-RepairBay {
+    background-image: url("project://database/Assets/03_Sprite/Hud/RepairBay.png");
+}
+
+.thumb-Depot {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Depot.png");
+}
+
+.thumb-LandingPad {
+    background-image: url("project://database/Assets/03_Sprite/Hud/LandingPad.png");
+}
+
+.thumb-Miner {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Miner.png");
+}
+
+.thumb-Hq {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Hq.png");
+}
+
+.thumb-Kestrel {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Kestrel.png");
+}
+
+.thumb-Bastion {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Bastion.png");
+}
+
+.thumb-Cinder {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Cinder.png");
+}

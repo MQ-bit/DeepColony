@@ -4,13 +4,10 @@ using UnityEngine;
 
 namespace DeepColony.Game
 {
-    // 적이 수백 마리여도 그리기 한 번으로 끝나게, 점을 GUI로 하나씩 그리지 않고 텍스처 한 장에 찍는다
+    // 적이 수백 마리여도 그리기 한 번으로 끝나게, 점을 하나씩 요소로 두지 않고 텍스처 한 장에 찍는다
     public sealed class MiniMap
     {
         const int Side = 192;
-
-        public const string Legend =
-            "<color=#6eff78>■</color>아군 <color=#ff4638>■</color>적 <color=#ffd23c>■</color>광물 <color=#d078ff>■</color>결정";
 
         // 건물 위에 선 메카·일꾼도 보이게 건물만 조금 어두운 초록으로 둔다
         static readonly Color32 EnemyColor = new Color32(255, 70, 56, 255), UnitColor = new Color32(140, 255, 150, 255),
@@ -21,35 +18,18 @@ namespace DeepColony.Game
         Texture2D texture;
         Color32[] ground, pixels;
         GameSession session;
-        float nextPaint;
         int claimed;
         float left, bottom, span;
 
-        /// <summary>미니맵을 그리고, 누르거나 끈 지점으로 카메라를 옮긴다.</summary>
-        public void Draw(Rect r, GameBootstrap game)
+        /// <summary>지금 상태를 텍스처에 그려 돌려준다.</summary>
+        public Texture2D Paint(GameBootstrap game)
         {
-            var e = Event.current;
-            // 월드에서 시작한 드래그가 미니맵 위를 지나도 카메라가 튀지 않게, 여기서 누른 것만 받는다
-            int id = GUIUtility.GetControlID(FocusType.Passive);
-            if (e.type == EventType.MouseDown && e.button == 0 && r.Contains(e.mousePosition)) GUIUtility.hotControl = id;
-            if (GUIUtility.hotControl == id)
-            {
-                if (e.rawType == EventType.MouseUp) GUIUtility.hotControl = 0;
-                else if (e.type == EventType.MouseDown || e.type == EventType.MouseDrag)
-                {
-                    game.FocusAt(left + (e.mousePosition.x - r.x) / r.width * span, bottom + (r.yMax - e.mousePosition.y) / r.height * span);
-                    e.Use();
-                }
-            }
-            if (e.type != EventType.Repaint) return;
-            // 적이 많을 때 시야 계산이 매 프레임 쌓이지 않게 초당 20번만 다시 그린다
-            if (Time.unscaledTime >= nextPaint)
-            {
-                nextPaint = Time.unscaledTime + 0.05f;
-                Paint(game.Session, game.View, Camera.main);
-            }
-            GUI.DrawTexture(r, texture);
+            Paint(game.Session, game.View, Camera.main);
+            return texture;
         }
+
+        /// <summary>지도 위 한 점(왼쪽 아래가 0,0이고 오른쪽 위가 1,1)으로 카메라를 옮긴다.</summary>
+        public void Focus(GameBootstrap game, Vector2 at) => game.FocusAt(left + at.x * span, bottom + at.y * span);
 
         void Paint(GameSession s, WorldView view, Camera cam)
         {
