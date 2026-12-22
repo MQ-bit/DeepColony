@@ -32,7 +32,7 @@ cd DeepColony
   - `BuildingDemo.unity`는 시설 모델을 확인하는 씬이다.
   - `UnitDemo.unity`는 메카 동작을 확인하는 씬이다.
   - `MonsterDemo.unity`는 몬스터 동작을 확인하는 씬이다.
-- 테스트는 Test Runner의 EditMode 탭에서 돌린다. 테스트 코드는 `Assets/01_Script/Tests/EditMode/GameSessionTests.cs`에 있다.
+- 테스트는 Test Runner의 EditMode 탭에서 돌린다. 테스트 코드는 `Assets/01_Script/Tests/EditMode/`에 주제별 파일로 있고, 공통 준비와 도우미는 `SessionTestBase.cs`에 있다.
 
 ## 3. 코드 구조
 
