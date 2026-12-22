@@ -103,6 +103,9 @@ namespace DeepColony.Core
         public int radarPower = 1;
         /// <summary>레이더가 여러 개여도 한 번만 더한다. 쌓이면 경보 단계만 끝없이 늘릴 수 있다.</summary>
         public float radarAlarmBonus = 5f;
+        /// <summary>켜진 레이더가 적을 찾아내는 거리. 그 밖의 아군은 sightRange까지만 본다.</summary>
+        public float radarRange = 60f;
+        public float sightRange = 18f;
 
         public float repairBayCost = 90f;
         public int repairBayPower = 2;

@@ -15,6 +15,8 @@ namespace DeepColony.Game
             public Vector3 last;
             public float lastHp, hitCooldown, fireCooldown;
             public int side;
+            /// <summary>메카 공장 안에서 제자리까지 걸어 나오는 중.</summary>
+            public bool emerging;
         }
 
         static readonly float[] MechFootprint = { 1.7f, 2.4f, 2.0f };
@@ -130,11 +132,18 @@ namespace DeepColony.Game
             float dt = Time.deltaTime;
             foreach (var m in st.mechs)
             {
-                if (!mechViews.TryGetValue(m, out var v)) mechViews[m] = v = CreateMech(m);
+                if (!mechViews.TryGetValue(m, out var v))
+                {
+                    mechViews[m] = v = CreateMech(m);
+                    Launch(m, v);
+                }
                 // 시뮬레이션은 초당 10번만 움직여서 걷는 속도로 따라가며 이어 그린다. 많이 밀렸거나 멈출 때는 남은 거리에 맞춘다
                 Vector3 from = V(v.last.x, v.last.z), to = V(m.x, m.z);
                 bool ordered = m.Active && m.moving;
-                float pace = Mathf.Max(ordered ? s.Config.mechs[(int)m.type].speed : 0f, Vector3.Distance(from, to) * 6f);
+                float speed = s.Config.mechs[(int)m.type].speed, gap = Vector3.Distance(from, to);
+                // 나오자마자 명령을 받아도 따라잡도록 조금 빨리 걷는다
+                if (gap < 0.1f) v.emerging = false;
+                float pace = v.emerging ? speed * 1.4f : Mathf.Max(ordered ? speed : 0f, gap * 6f);
                 var pos = Vector3.MoveTowards(from, to, pace * dt);
                 var step = pos - from;
                 bool walking = ordered || step.magnitude > 0.2f * dt;
@@ -143,7 +152,7 @@ namespace DeepColony.Game
                 var t = v.go.transform;
                 t.position = pos;
                 var target = s.TargetOf(m);
-                var face = ordered ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
+                var face = ordered || v.emerging ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
                 if (face.sqrMagnitude > 1e-8f)
                     t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 360f * dt);
                 v.ring.position = pos + Vector3.up * 0.06f;

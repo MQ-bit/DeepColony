@@ -641,6 +641,26 @@ public class GameSessionTests
     }
 
     [Test]
+    public void Enemy_IsSpotted_OnlyInSightOrByActiveRadar()
+    {
+        s.State.ore = 1000f;
+        var near = new Enemy { x = 0f, z = -(s.Config.hqRadius + s.Config.sightRange - 1f) };
+        var far = new Enemy { x = 0f, z = -50f };
+        Assert.IsTrue(s.IsSpotted(near));
+        Assert.IsFalse(s.IsSpotted(far), "시야 밖");
+
+        BuildAndFinish(0, 0, BuildingType.Radar);
+        Assert.IsTrue(s.IsSpotted(far), "레이더에 잡힘");
+        Assert.IsFalse(s.IsSpotted(new Enemy { x = 0f, z = -95f }), "레이더 밖");
+
+        s.BuildingAt(Gx(0), Gy(0)).enabled = false;
+        Assert.IsFalse(s.IsSpotted(far), "꺼진 레이더");
+
+        s.State.mechs.Add(new Mech { x = 0f, z = -40f, hp = 1f, maxHp = 1f });
+        Assert.IsTrue(s.IsSpotted(far), "메카 시야");
+    }
+
+    [Test]
     public void MechFactory_RepairsMechs_NotHq()
     {
         var c = s.BuildingCenter(Bay());

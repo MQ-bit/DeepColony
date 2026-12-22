@@ -24,7 +24,7 @@ namespace DeepColony.Game
             (BuildingType.Solar, 1, 9, 13), (BuildingType.Solar, 2, 14, 13),
             (BuildingType.Cooler, 1, 0, 1), (BuildingType.Radar, 1, 4, 1),
             (BuildingType.RepairBay, 1, 9, 1), (BuildingType.Depot, 1, 14, 1),
-            (BuildingType.LandingPad, 1, 0, 6),
+            (BuildingType.LandingPad, 1, 0, 6), (BuildingType.Battery, 1, 4, 5),
         };
 
         void OnEnable() => Rebuild();
