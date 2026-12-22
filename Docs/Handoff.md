@@ -14,7 +14,7 @@
   - `feature/endless-defense`: 무한 막기, 채굴기 매장량과 깊이 파기, 본부 연구. 규칙은 [EndlessDefense.md](EndlessDefense.md)에 있다
   - `feature/building-fx`: 시설 작동·화재 연출, 시야와 레이더에 잡힌 적만 나오는 미니맵
   - `feature/mech-assembly`: 작업 로봇이 메카 공장으로 들어가 메카로 나오는 연출
-- EditMode 테스트는 98개다.
+- EditMode 테스트는 99개다.
 - 그 전까지의 내용은 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 로봇 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법

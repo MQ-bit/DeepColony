@@ -42,6 +42,7 @@ namespace DeepColony.Game
         public GameSession Session { get; private set; }
         public WorldView View { get; private set; }
         public bool AimingFire { get; set; }
+        public bool Paused { get; private set; }
         public Selection Sel;
 
         Camera cam;
@@ -49,7 +50,7 @@ namespace DeepColony.Game
         float accumulator;
         float distance, distanceTarget;
         uint mapSeed;
-        bool paused;
+        bool unfocused;
         Vector3 pan;
         Vector3 panTarget;
         Vector2Int? hover;
@@ -86,15 +87,29 @@ namespace DeepColony.Game
             DragBox = null;
             accumulator = 0f;
             pan = panTarget = View.Hq;
+            SetPaused(false);
         }
 
-        void OnDestroy() => View?.Destroy();
+        // 연출은 Time.deltaTime으로 움직이므로 시간 배율까지 멈춰야 화면이 함께 선다
+        public void SetPaused(bool on)
+        {
+            Paused = on && !Session.Over;
+            Time.timeScale = Paused ? 0f : 1f;
+            press = null;
+            DragBox = null;
+        }
+
+        void OnDestroy()
+        {
+            Time.timeScale = 1f;
+            View?.Destroy();
+        }
 
         void Update()
         {
             HandleInput();
             // 밀린 시간을 한꺼번에 적용하지 않도록 프레임당 시간을 자른다
-            if (!paused)
+            if (!unfocused && !Paused)
             {
                 accumulator += Mathf.Min(Time.unscaledDeltaTime, MaxFrameDelta);
                 float tick = Session.Config.tick;
@@ -111,8 +126,8 @@ namespace DeepColony.Game
         }
 
 #if !UNITY_EDITOR
-        void OnApplicationFocus(bool focus) => paused = !focus;
-        void OnApplicationPause(bool pause) => paused = pause;
+        void OnApplicationFocus(bool focus) => unfocused = !focus;
+        void OnApplicationPause(bool pause) => unfocused = pause;
 #endif
 
         // 적이 들어올 방향이 보이게 카메라를 옮긴다
@@ -127,12 +142,14 @@ namespace DeepColony.Game
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
+            if (kb != null && kb.pKey.wasPressedThisFrame) SetPaused(!Paused);
+            hover = null;
+            if (Paused) return;
             // 메카를 골라 둔 채 우클릭하면 취소 대신 이동 명령이다
             bool order = mouse != null && mouse.rightButton.wasPressedThisFrame && !AimingFire && View.MechSelection.Count > 0;
             if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (mouse != null && mouse.rightButton.wasPressedThisFrame && !order))
                 ClearSelection();
             HandlePan(kb, mouse);
-            hover = null;
             if (mouse == null || Session.Over)
             {
                 press = null;

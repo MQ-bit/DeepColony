@@ -937,6 +937,7 @@ namespace DeepColony.Core
             StepMechLosses();
             StepStructures(dt);
             StepOutcome();
+            StepGoals();
         }
 
         // 놀고 있는 로봇은 캐던 돌(없으면 본부 가장자리)에서 출발한다

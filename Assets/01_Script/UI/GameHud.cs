@@ -61,15 +61,23 @@ namespace DeepColony.Game
             if (lastHp >= 0f && St.hp < lastHp) hurtUntil = Time.unscaledTime + 1f;
             lastHp = St.hp;
 
+            if (Game.Paused)
+            {
+                DrawTopBar(w);
+                DrawPause(w, h);
+                return;
+            }
             DrawDragBox();
             DrawGroundTip();
             DrawDirMarkers();
             DrawTopBar(w);
             DrawMiniMap();
             DrawThreatButton(w);
+            DrawGoal(w);
+            if (!S.Over && GUI.Button(new Rect(w - 116f, 30f, 104f, 24f), "일시정지 (P)")) Game.SetPaused(true);
             DrawCombatPanel(w, h, DrawSelection(h));
             DrawToasts(w);
-            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  드래그 메카 선택  ·  메카 선택 후 우클릭 이동·적 공격  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부", center);
+            GUI.Label(new Rect(0f, h - 24f, w, 22f), Game.AimingFire ? "<color=#ffd040>긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)</color>" : "좌클릭 선택  ·  드래그 메카 선택  ·  메카 선택 후 우클릭 이동·적 공격  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부  ·  P 일시정지", center);
             if (S.Over) DrawEnd(w, h);
         }
 
@@ -518,6 +526,24 @@ namespace DeepColony.Game
                 GUI.Box(r, GUIContent.none);
                 GUI.Label(r, toasts[i].text, center);
             }
+        }
+
+        void DrawGoal(float w)
+        {
+            if (S.GoalText == null || S.Over) return;
+            var r = new Rect(w / 2f - 220f, 66f, 440f, 30f);
+            GUI.Box(r, GUIContent.none);
+            GUI.Label(r, $"<color=#ffd76a><b>목표 {St.goal + 1}/{GameSession.GoalCount}</b></color>   {S.GoalText}", center);
+        }
+
+        void DrawPause(float w, float h)
+        {
+            var r = Block(new Rect(0f, 0f, w, h));
+            GUI.color = new Color(0f, 0f, 0f, 0.55f);
+            GUI.DrawTexture(new Rect(0f, 58f, w, h - 58f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(0f, h / 2f - 80f, w, 50f), "일시정지", big);
+            if (GUI.Button(new Rect(w / 2f - 90f, h / 2f, 180f, 40f), "계속하기 (P)")) Game.SetPaused(false);
         }
 
         void DrawEnd(float w, float h)

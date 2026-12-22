@@ -690,6 +690,40 @@ public class GameSessionTests
     }
 
     [Test]
+    public void Goals_AdvanceInOrder_SkipWhatIsDone_AndNeverGoBack()
+    {
+        s.State.ore = 5000f;
+        Run(0.1f);
+        Assert.AreEqual(0, s.State.goal);
+        BuildAndFinish(0, 0, BuildingType.Solar);
+        Assert.AreEqual(0, s.State.goal, "먼저 할 일이 남아 있으면 넘어가지 않는다");
+        Assert.IsNull(Mine(1, 1));
+        Run(0.1f);
+        Assert.AreEqual(1, s.State.goal);
+        BuildAndFinish(3, 1, BuildingType.Gun);
+        Assert.AreEqual(3, s.State.goal, "이미 지은 태양광은 건너뛴다");
+
+        s.State.buildings.Clear();
+        s.State.miners.Clear();
+        Run(0.1f);
+        Assert.AreEqual(3, s.State.goal);
+
+        Assert.IsNull(s.QueueWorker());
+        s.State.defenses = 1;
+        s.State.mechs.Add(new Mech { id = 900, type = MechType.Kestrel, hp = 40f, maxHp = 40f });
+        Run(0.1f);
+        Assert.AreEqual(5, s.State.goal);
+        BuildAndFinish(0, 0, BuildingType.RepairBay);
+        s.State.ore = 5000f;
+        Assert.IsNull(s.BuyResearch(Research.Mining));
+        Run(0.1f);
+        Assert.IsNull(s.GoalText);
+        Assert.AreEqual(1, s.Notices.FindAll(n => n.Contains("오래 버티세요")).Count);
+        Run(1f);
+        Assert.AreEqual(1, s.Notices.FindAll(n => n.Contains("오래 버티세요")).Count, "마지막 알림은 한 번만");
+    }
+
+    [Test]
     public void PowerArea_SolarExtends_EvenWhileUpgrading()
     {
         // 레이더는 본부 원 밖이고 태양광 원 안이다
