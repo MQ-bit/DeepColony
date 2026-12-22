@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: CrystalMiner
   m_EditorClassIdentifier: DeepColony.Game::DeepColony.Game.MinerSpec
   stats:
-    ore: 100
+    ore: 75
     power: 3
-    hp: 60
+    hp: 100
+    buildTime: 4.3
     crystalInterval: 5
     upgradeOre: 0
     upgradePower: 0

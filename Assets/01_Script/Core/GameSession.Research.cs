@@ -21,6 +21,7 @@ namespace DeepColony.Core
         public string BuyResearch(Research r)
         {
             if (Over) return "게임이 끝났습니다";
+            if (State.hqLost) return "본부가 부서졌습니다";
             float cost = CostOf(r);
             int crystals = CrystalsOf(r);
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";

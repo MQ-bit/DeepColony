@@ -19,8 +19,8 @@ namespace DeepColony.Core
 
         public static int GoalCount => Goals.Length;
 
-        /// <summary>지금 보여 줄 목표. 다 끝냈으면 null.</summary>
-        public string GoalText => State.goal < Goals.Length ? Goals[State.goal].text : null;
+        /// <summary>지금 보여 줄 목표. 다 끝냈거나 본부를 잃었으면 null.</summary>
+        public string GoalText => !State.hqLost && State.goal < Goals.Length ? Goals[State.goal].text : null;
 
         bool Has(BuildingType t) => State.buildings.Exists(b => b.type == t);
 

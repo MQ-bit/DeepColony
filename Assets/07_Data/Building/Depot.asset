@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: DeepColony.Game::DeepColony.Game.BuildingSpec
   type: 5
   stats:
-    ore: 100
+    ore: 150
     power: 1
-    hp: 80
+    hp: 150
+    buildTime: 9.3
     upgradeOre: 0
     upgradeCrystal: 0
     upgradePower: 0

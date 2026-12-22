@@ -73,7 +73,7 @@ namespace DeepColony.Game
                 var size = GameSession.SizeOf(b.type);
                 FillCells(b.gx, b.gy, size.w, size.h, BuildingColor, b.Built);
             }
-            Dot(s.HqPos.x, s.HqPos.z, Mathf.RoundToInt(GameSession.HqSize * s.Config.cellSize * Side / span), BuildingColor);
+            if (!st.hqLost) Dot(s.HqPos.x, s.HqPos.z, Mathf.RoundToInt(GameSession.HqSize * s.Config.cellSize * Side / span), BuildingColor);
             foreach (var p in view.WorkerPositions) Dot(p.x, p.z, 3, UnitColor);
             foreach (var m in st.mechs) Dot(m.x, m.z, 5, UnitColor);
             foreach (var e in st.enemies)

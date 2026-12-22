@@ -49,7 +49,7 @@ namespace DeepColony.Core
             // 전력이 모자라 멈춘 로봇도 메카에는 탈 수 있다
             int free = IdleCrew + State.crewOff;
             if (free < Config.mechs[i].crew) return $"작업 로봇 {Config.mechs[i].crew - free}기 부족";
-            if (CrewTotal > CrewCap) return $"로봇 상한 초과 {CrewTotal}/{CrewCap} — 착륙장을 지으세요";
+            if (CrewTotal > CrewCap) return $"로봇 상한 초과 {CrewTotal}/{CrewCap} — 격납고를 지으세요";
             State.ore -= Config.mechs[i].ore;
             State.crystals -= Config.mechs[i].crystal;
             State.crew -= Config.mechs[i].crew;

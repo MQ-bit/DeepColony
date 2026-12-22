@@ -140,7 +140,9 @@ namespace DeepColony.Core
     {
         public Phase phase = Phase.Mining;
         public float time;
+        /// <summary>본부 체력.</summary>
         public float hp;
+        public bool hqLost;
         public float ore;
         public int crystals;
         public float vibration;

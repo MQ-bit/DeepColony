@@ -20,6 +20,7 @@ namespace DeepColony.Game
         float scale = 1f;
         float lastHp = -1f;
         float hurtUntil;
+        string tip;
         GUIStyle label, big, center, bar;
 
         GameSession S => Game.Session;
@@ -58,7 +59,12 @@ namespace DeepColony.Game
             float w = Screen.width / scale;
             float h = RefHeight;
 
-            if (lastHp >= 0f && St.hp < lastHp) hurtUntil = Time.unscaledTime + 1f;
+            if (lastHp >= 0f && St.hp < lastHp)
+            {
+                hurtUntil = Time.unscaledTime + 1f;
+                // 끝난 뒤에는 건물이 하나도 없어서 본부가 맞을 때의 기지를 보고 조언한다
+                tip = DefeatTip();
+            }
             lastHp = St.hp;
 
             if (Game.Paused)
@@ -95,8 +101,9 @@ namespace DeepColony.Game
             string stored = S.BatteryCapacity > 0f ? $" (저장 {Mathf.FloorToInt(St.stored)}/{S.BatteryCapacity:0})" : "";
             int left = Mathf.CeilToInt(S.SecondsToSwitch);
             string day = S.IsNight ? $"<color=#8fb4ff>밤</color> {left / 60}:{left % 60:00}" : $"<color=#ffd76a>낮</color> {left / 60}:{left % 60:00}";
+            string hq = St.hqLost ? $"<color=#ff5040><b>본부 파괴</b></color> (남은 건물 {St.buildings.Count + St.miners.Count})" : $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{S.HqMaxHp}</b></color>";
             GUI.Label(new Rect(12f, 6f, w, 24f),
-                $"<color={hpColor}><b>본부 {Mathf.CeilToInt(St.hp)}/{S.HqMaxHp}</b></color>     생존 <b>{Clock(St.survived)}</b>     " +
+                $"{hq}     생존 <b>{Clock(St.survived)}</b>     " +
                 $"광물 <b>{Mathf.FloorToInt(St.ore)}</b> (+{S.OreIncome:0.#}/초)     " +
                 $"결정 <b>{St.crystals}</b>     ⚡ 전력 {power}{stored}     {day}     로봇 {S.CrewTotal}/{S.CrewCap} (페라이트 {S.IdleCrew}, 채굴기 {S.CrewUsed}, 건설 {S.Builders}, 메카 {S.CrewInMechs}{(St.crewOff > 0 ? $", <color=#ffb040>전력 부족 정지 {St.crewOff}</color>" : "")})     방어 {St.defenses}회", label);
 
@@ -195,7 +202,7 @@ namespace DeepColony.Game
             if (Game.Sel.kind == SelKind.None) return default;
             bool menu = Game.Sel.kind == SelKind.Cell && S.CanBuildAt(Game.Sel.a, Game.Sel.b);
             bool bay = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b)?.type == BuildingType.RepairBay;
-            float ph = menu ? 395f : bay ? 300f : Game.Sel.kind == SelKind.Hq ? 350f : 220f, pw = menu || bay ? 490f : 370f;
+            float ph = menu ? 395f : bay ? 300f : Game.Sel.kind == SelKind.Hq && !St.hqLost ? 350f : 220f, pw = menu || bay ? 490f : 370f;
             var r = Block(new Rect(12f, h - ph - 30f, pw, ph));
             GUI.Box(r, GUIContent.none);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
@@ -240,7 +247,7 @@ namespace DeepColony.Game
                 case BuildingType.Radar: return $"경보 +{b.alarmBonus}초 (한 번만), 침공 방향·먼 적 표시";
                 case BuildingType.RepairBay: return $"메카 생산, 가까운 메카 수리 (+{b.repairHps} HP/초)";
                 case BuildingType.Depot: return $"가까운 채굴기 속도 +{100f * (b.digSpeed - 1f):0}% (한 번만)";
-                default: return $"작업 로봇 상한 +{b.crewCap}";
+                default: return $"로봇·메카 인구 상한 +{b.crewCap}";
             }
         }
 
@@ -483,6 +490,12 @@ namespace DeepColony.Game
 
         void HqPanel()
         {
+            if (St.hqLost)
+            {
+                GUILayout.Label("<b>본부</b>  부서져서 로봇 생산과 연구를 할 수 없습니다", label);
+                GUILayout.Label("남은 건물이 모두 부서지면 게임이 끝납니다", label);
+                return;
+            }
             GUILayout.Label($"<b>본부</b>  HP {Mathf.CeilToInt(St.hp)}/{S.HqMaxHp} · 기본포 초당 {S.HqCannonDps:0.#} (사거리 {C.hq.range})", label);
             string cd = St.repairCooldown > 0f ? $" — {Mathf.CeilToInt(St.repairCooldown)}초" : "";
             if (GUILayout.Button($"수리 +{C.repairHp}  (광물 {C.repairCost}){cd}")) Do(S.Repair());
@@ -553,11 +566,11 @@ namespace DeepColony.Game
             var r = Block(new Rect(0f, 0f, w, h));
             GUI.Box(r, GUIContent.none);
             GUI.Box(r, GUIContent.none);
-            GUI.Label(new Rect(0f, h / 2f - 140f, w, 50f), "본부 파괴", big);
+            GUI.Label(new Rect(0f, h / 2f - 140f, w, 50f), "모든 건물 파괴", big);
             string stats = $"생존 {Clock(St.survived)}   ·   채굴량 {Mathf.FloorToInt(St.totalOreMined)}   ·   방어 {St.defenses}회";
             GUI.Label(new Rect(0f, h / 2f - 70f, w, 26f), stats, center);
             GUI.Label(new Rect(0f, h / 2f - 40f, w, 26f), $"마지막 피해: {St.lastDamageCause}", center);
-            GUI.Label(new Rect(0f, h / 2f - 12f, w, 26f), $"다음 판에는: {DefeatTip()}", center);
+            GUI.Label(new Rect(0f, h / 2f - 12f, w, 26f), $"다음 판에는: {tip}", center);
             if (GUI.Button(new Rect(w / 2f - 90f, h / 2f + 40f, 180f, 40f), "새 게임"))
             {
                 Game.NewGame();

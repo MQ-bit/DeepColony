@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hq
   m_EditorClassIdentifier: DeepColony.Game::DeepColony.Game.HqSpec
   stats:
-    hp: 100
+    hp: 300
     power: 6
     powerRange: 24
     dps: 3

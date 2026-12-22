@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace DeepColony.Core
 {
-    // 전력 영역. 본부에서 시작하고, 원 안에 완전히 들어간 태양광·저장소·중계기가 다시 원을 펼친다
+    // 전력 영역. 본부(본부를 잃으면 남은 태양광)에서 시작하고, 원 안에 완전히 들어간 태양광·저장소·중계기가 다시 원을 펼친다
     public partial class GameSession
     {
         public float PowerRangeOf(BuildingType t) => Config.Of(t).powerRange;
@@ -16,7 +16,7 @@ namespace DeepColony.Core
         public IEnumerable<(float x, float z, float range)> PowerAreas()
         {
             var hq = HqPos;
-            yield return (hq.x, hq.z, Config.hq.powerRange);
+            if (!State.hqLost) yield return (hq.x, hq.z, Config.hq.powerRange);
             foreach (var b in State.buildings)
             {
                 if (!SendsPower(b)) continue;
@@ -29,7 +29,8 @@ namespace DeepColony.Core
         public List<(Building from, Building to)> PowerLinks()
         {
             var links = new List<(Building from, Building to)>();
-            var joined = new List<Building> { null };
+            var joined = new List<Building>();
+            if (!State.hqLost) joined.Add(null);
             var rest = State.buildings.FindAll(SendsPower);
             while (rest.Count > 0)
             {
@@ -50,7 +51,14 @@ namespace DeepColony.Core
                         to = b;
                     }
                 }
-                if (to == null) break;
+                if (to == null)
+                {
+                    int root = State.hqLost ? rest.FindIndex(b => b.type == BuildingType.Solar) : -1;
+                    if (root < 0) break;
+                    joined.Add(rest[root]);
+                    rest.RemoveAt(root);
+                    continue;
+                }
                 links.Add((from, to));
                 joined.Add(to);
                 rest.Remove(to);
@@ -66,7 +74,7 @@ namespace DeepColony.Core
 
         void LinkPower()
         {
-            foreach (var b in State.buildings) b.linked = false;
+            foreach (var b in State.buildings) b.linked = State.hqLost && b.type == BuildingType.Solar && Spreads(b);
             for (bool grew = true; grew;)
             {
                 grew = false;

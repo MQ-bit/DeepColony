@@ -39,14 +39,15 @@ public class GameSessionTests
     public void FirstThirtySeconds_RockMiningThenMinerOutput()
     {
         Run(5f); // 작업 로봇 3기가 돌을 캔다
-        Assert.AreEqual(60f + 5f * 3f * 0.6f, s.State.ore, 0.01f);
+        Assert.AreEqual(s.Config.startOre + 5f * 3f * 0.6f, s.State.ore, 0.01f);
+        float left = s.State.ore - s.Config.miner.ore;
         Assert.IsNull(Mine(1, 3));
-        Assert.AreEqual(39f, s.State.ore, 0.01f);
+        Assert.AreEqual(left, s.State.ore, 0.01f);
         // 1기가 걸어가 짓는 동안 2기가 캐고, 완료 뒤에는 그 1기가 채굴기를 돌린다
-        float site = s.WalkTime(Gx(1), Gy(3)) + s.Config.buildTime;
+        float site = s.WalkTime(Gx(1), Gy(3)) + s.Config.miner.buildTime;
         Assert.Greater(site, 4.5f, "본부에서 걸어가는 시간이 든다");
         Run(25f);
-        Assert.AreEqual(39f + site * 1.2f + (25f - site) * (1.2f + 2f), s.State.ore, 0.4f);
+        Assert.AreEqual(left + site * 1.2f + (25f - site) * (1.2f + 2f), s.State.ore, 0.4f);
     }
 
     [Test]
@@ -147,7 +148,7 @@ public class GameSessionTests
         Run(25f);
         Assert.AreEqual(Phase.Maintenance, s.State.phase);
         // 본부 기본포가 일부를 잡으므로 범위로 확인
-        Assert.That(s.State.hp, Is.LessThan(100f).And.GreaterThanOrEqualTo(75f));
+        Assert.That(s.State.hp, Is.LessThan(s.HqMaxHp).And.GreaterThanOrEqualTo(s.HqMaxHp - 25f));
         Assert.AreEqual(1, s.State.defenses);
         Assert.AreEqual(0f, s.State.vibration);
         Run(15f);
@@ -157,13 +158,13 @@ public class GameSessionTests
     [Test]
     public void TwoGunsBesideHq_HoldFirstWave()
     {
-        Assert.IsNull(s.Build(Gx(2), Gy(3), BuildingType.Gun));
         s.State.ore = 1000f;
+        Assert.IsNull(s.Build(Gx(2), Gy(3), BuildingType.Gun));
         Assert.IsNull(s.Build(Gx(5), Gy(4), BuildingType.Gun));
         Run(2f);
         s.State.vibration = 100f;
         Run(60f);
-        Assert.AreEqual(100f, s.State.hp, 0.01f);
+        Assert.AreEqual(s.HqMaxHp, s.State.hp, 0.01f);
         Assert.AreEqual(1, s.State.defenses);
     }
 
@@ -223,7 +224,7 @@ public class GameSessionTests
 
         SetUp();
         Run(5f);
-        Assert.IsNull(s.Build(Gx(0), Gy(0), BuildingType.Gun));
+        Assert.IsNull(s.Build(Gx(0), Gy(0), BuildingType.Solar));
         Run(10f);
         Assert.AreEqual(10f, s.State.survived, 0.01f, "채굴기가 아닌 시설을 주문해도 돈다");
     }
@@ -484,9 +485,9 @@ public class GameSessionTests
         Assert.AreEqual(3.6f, s.OreRateOf(miner), 0.001f);
         Assert.AreEqual(rocks * 1.2f, s.RockIncome, 0.001f);
         Assert.AreEqual(reserve * 1.2f, s.ReserveOf(miner), 0.1f, "빨리 마르지 않고 얻는 양이 는다");
-        Assert.AreEqual(7.2f, s.GunDps(1), 0.001f);
-        Assert.AreEqual(120f, s.HqMaxHp);
-        Assert.AreEqual(70f, s.State.hp);
+        Assert.AreEqual(1.2f * s.Config.Of(BuildingType.Gun).dps, s.GunDps(1), 0.001f);
+        Assert.AreEqual(1.2f * s.Config.hq.hp, s.HqMaxHp);
+        Assert.AreEqual(50f + 0.2f * s.Config.hq.hp, s.State.hp, 0.01f);
         Assert.AreEqual(gunHp * 1.2f, s.MaxHpOf(gun), 0.001f);
         Assert.AreEqual(288f, mech.maxHp);
         Assert.AreEqual(148f, mech.hp);
@@ -542,6 +543,89 @@ public class GameSessionTests
         Assert.AreEqual(3, s.State.crystals, "생산 취소는 전부 돌려준다");
         s.DemolishBuilding(gun);
         Assert.AreEqual(4, s.State.crystals, "철거는 절반");
+    }
+
+    void LoseHq()
+    {
+        s.State.hp = 0f;
+        Run(0.1f);
+        Assert.IsTrue(s.State.hqLost);
+    }
+
+    [Test]
+    public void HqLost_GameGoesOn_UntilEveryBuildingFalls()
+    {
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Gun);
+        Assert.IsNull(Mine(1, 1));
+        Run(20f);
+        Assert.IsNull(s.QueueWorker());
+        float ore = s.State.ore;
+        LoseHq();
+        Assert.IsFalse(s.Over);
+        Assert.Greater(s.State.ore, ore, "만들던 로봇 값은 돌려준다");
+        Assert.AreEqual(0, s.State.crewQueue.Count);
+        Assert.AreEqual(0, s.GeneratedPower);
+        Assert.IsNotNull(s.QueueWorker());
+        Assert.IsNotNull(s.BuyResearch(Research.Mining));
+        Assert.IsNotNull(s.Repair());
+
+        Assert.IsNull(s.Build(Gx(5), Gy(4), BuildingType.Relay));
+        s.State.buildings[0].harm = 9999f;
+        Run(0.1f);
+        Assert.IsFalse(s.Over, "채굴기도 건물이다");
+        s.State.miners[0].harm = 9999f;
+        Run(0.1f);
+        Assert.IsTrue(s.Over, "짓는 중인 자리는 세지 않는다");
+    }
+
+    [Test]
+    public void HqLost_MonstersHuntDownWhatIsLeft()
+    {
+        foreach (MonsterType t in System.Enum.GetValues(typeof(MonsterType)))
+        {
+            SetUp();
+            s.State.ore = 5000f;
+            BuildAndFinish(0, 0, BuildingType.Relay);
+            BuildAndFinish(5, 5, BuildingType.Relay);
+            LoseHq();
+            Monster(t, 2.5f, 12f);
+            Run(60f);
+            Assert.IsTrue(s.Over, $"{t}");
+            StringAssert.Contains(GameSession.NameOf(t), s.State.lastDamageCause);
+        }
+        for (uint seed = 1; seed <= 6; seed++)
+        {
+            s = new GameSession(new GameConfig { mapSeed = seed });
+            s.State.ore = 5000f;
+            int placed = 0;
+            for (int i = 0; i < s.GridSide * s.GridSide && placed < 4; i += 37)
+                if (s.Build(i % s.GridSide, i / s.GridSide, BuildingType.Relay) == null) placed++;
+            Run(60f);
+            LoseHq();
+            s.State.vibration = 100f;
+            Run(120f);
+            Assert.IsTrue(s.Over, $"시드 {seed}: 남은 건물 {s.State.buildings.Count}, 적 {s.State.enemies.Count}");
+        }
+    }
+
+    [Test]
+    public void HqLost_SolarBecomesPowerSource()
+    {
+        s = new GameSession(new GameConfig());
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Solar);
+        BuildAndFinish(2, 0, BuildingType.Gun);
+        BuildAndFinish(5, 5, BuildingType.Relay);
+        LoseHq();
+        Run(0.2f);
+        var solar = s.State.buildings.Find(b => b.type == BuildingType.Solar);
+        Assert.IsTrue(solar.linked);
+        Assert.IsTrue(s.State.buildings.Find(b => b.type == BuildingType.Gun).Active);
+        foreach (var link in s.PowerLinks()) Assert.IsNotNull(link.from, "본부에서 나가는 관은 없다");
+        solar.harm = 9999f;
+        Run(0.2f);
+        Assert.IsFalse(s.State.buildings.Exists(b => b.linked), "태양광이 없으면 모두 꺼진다");
     }
 
     [Test]
@@ -908,7 +992,7 @@ public class GameSessionTests
         s.State.ore = 5000f;
         for (int i = 0; i < 3; i++) Assert.IsNull(s.QueueWorker());
         Assert.AreEqual(5000f - 150f, s.State.ore);
-        Assert.AreEqual("로봇 상한 6기 — 착륙장을 지으면 4기 늘어납니다", s.QueueWorker(), "만드는 중인 로봇도 상한에 든다");
+        Assert.AreEqual("로봇 상한 6기 — 격납고를 지으면 4기 늘어납니다", s.QueueWorker(), "만드는 중인 로봇도 상한에 든다");
         s.CancelWorker(2);
         Assert.AreEqual(5000f - 100f, s.State.ore);
         Run(s.Config.crewTime * 2f + 0.1f);
@@ -1167,10 +1251,10 @@ public class GameSessionTests
         Assert.Greater(z - (c.z + 2.5f), 5f, "사거리 밖으로 다가가지 않는다");
         Run(3f);
         Assert.AreEqual(z, e.z, 0.001f, "쏘는 동안 멈춘다");
-        Run(12f);
+        Run(26f);
         Assert.IsFalse(s.State.buildings.Contains(solar));
         Assert.Contains("태양광 패널 파괴", s.Notices);
-        Assert.Less(s.State.ore, income + 15f * 3f * s.Config.rockRate + 1f, "파괴는 환급이 없다");
+        Assert.Less(s.State.ore, income + 29f * 3f * s.Config.rockRate + 1f, "파괴는 환급이 없다");
         Assert.Less(e.z, z, "부순 뒤 다시 전진한다");
     }
 

@@ -49,7 +49,7 @@ namespace DeepColony.Core
         public bool Reachable(int block) => nextBlock[block] >= 0;
         public int NextBlock(int block) => nextBlock[block];
 
-        // 건설·철거 시 본부에서 역탐색한다. 열린 통로를 모두 탐색한 뒤에만
+        // 건설·철거 시 본부(본부를 잃으면 남은 시설 모두)에서 역탐색한다. 열린 통로를 모두 탐색한 뒤에만
         // 막힌 블록을 통과시켜, 본부를 완전히 둘러싸도 웨이브가 멈추지 않는다.
         void BuildRoutes()
         {
@@ -73,13 +73,18 @@ namespace DeepColony.Core
             foreach (var m in State.miners) Mark(m.gx, m.gy, MinerSize, MinerSize);
             int x = (int)((HqPos.x + HalfWorld) / (2 * Config.cellSize));
             int y = (int)((HqPos.z + HalfWorld) / (2 * Config.cellSize));
-            for (int dy = -1; dy <= 0; dy++)
-            for (int dx = -1; dx <= 0; dx++)
+            void Root(int i)
             {
-                int i = (y + dy) * n + x + dx;
                 nextBlock[i] = i;
                 queue.Enqueue(i);
             }
+            if (State.hqLost)
+            {
+                for (int i = 0; i < occupied.Length; i++) if (occupied[i]) Root(i);
+            }
+            else
+                for (int dy = -1; dy <= 0; dy++)
+                for (int dx = -1; dx <= 0; dx++) Root((y + dy) * n + x + dx);
             while (queue.Count > 0 || blocked.Count > 0)
             {
                 if (queue.Count == 0) (queue, blocked) = (blocked, queue);
@@ -315,8 +320,8 @@ namespace DeepColony.Core
             BuildingType.Cooler => "진동 흡수기",
             BuildingType.Radar => "레이더 탑",
             BuildingType.RepairBay => "메카 공장",
-            BuildingType.Depot => "보급 창고",
-            _ => "착륙장"
+            BuildingType.Depot => "채굴 가속기",
+            _ => "격납고"
         };
 
         // 남서쪽 칸이 기준점이다. 시설 하나는 한 구역 안에 있어야 한다.
@@ -439,7 +444,7 @@ namespace DeepColony.Core
         {
             get
             {
-                int s = Config.hq.power;
+                int s = State.hqLost ? 0 : Config.hq.power;
                 foreach (var b in State.buildings) s += SolarOf(b);
                 return s;
             }
@@ -510,7 +515,7 @@ namespace DeepColony.Core
 
         public int CrewTotal => State.crew + CrewInMechs;
 
-        // 로봇이 하나도 없으면 광물을 캐지도 착륙장을 짓지도 못하므로, 한 기는 상한과 상관없이 공짜로 만든다
+        // 로봇이 하나도 없으면 광물을 캐지도 격납고를 짓지도 못하므로, 한 기는 상한과 상관없이 공짜로 만든다
         bool NoWorkers => State.crew == 0 && State.crewQueue.Count == 0;
 
         public float WorkerCost => NoWorkers ? 0f : Config.crewCost;
@@ -518,8 +523,9 @@ namespace DeepColony.Core
         public string QueueWorker()
         {
             if (Over) return "게임이 끝났습니다";
+            if (State.hqLost) return "본부가 부서졌습니다";
             if (State.crewQueue.Count >= Config.crewQueueMax) return $"대기열은 {Config.crewQueueMax}기까지입니다";
-            if (!NoWorkers && CrewTotal + State.crewQueue.Count >= CrewCap) return $"로봇 상한 {CrewCap}기 — 착륙장을 지으면 {Config.Of(BuildingType.LandingPad).crewCap}기 늘어납니다";
+            if (!NoWorkers && CrewTotal + State.crewQueue.Count >= CrewCap) return $"로봇 상한 {CrewCap}기 — 격납고를 지으면 {Config.Of(BuildingType.LandingPad).crewCap}기 늘어납니다";
             float cost = WorkerCost;
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
             State.ore -= cost;
@@ -576,7 +582,7 @@ namespace DeepColony.Core
             return r * BonusOf(Research.Mining) * DigSpeedOf(m);
         }
 
-        /// <summary>채굴기가 범위 안에 완전히 들어간 가장 가까운 켜진 보급 창고. 없으면 null.</summary>
+        /// <summary>채굴기가 범위 안에 완전히 들어간 가장 가까운 켜진 채굴 가속기. 없으면 null.</summary>
         public Building DepotFor(Miner m)
         {
             Building best = null;
@@ -699,7 +705,7 @@ namespace DeepColony.Core
             State.miners.Add(new Miner
             {
                 id = State.nextId++, region = region, gx = gx, gy = gy, crystal = crystal,
-                onVein = deposit == Deposit.Vein, build = Config.buildTime, spent = cost, order = State.nextOrder++,
+                onVein = deposit == Deposit.Vein, build = (crystal ? Config.crystalMiner : Config.miner).buildTime, spent = cost, order = State.nextOrder++,
             });
             BuildRoutes();
             State.envClockStarted = true;
@@ -715,7 +721,7 @@ namespace DeepColony.Core
             State.ore -= cost;
             State.buildings.Add(new Building
             {
-                id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.buildTime, spent = cost, order = State.nextOrder++,
+                id = State.nextId++, gx = gx, gy = gy, type = type, build = Config.Of(type).buildTime, spent = cost, order = State.nextOrder++,
             });
             BuildRoutes();
             State.envClockStarted = true;
@@ -734,7 +740,7 @@ namespace DeepColony.Core
             m.level = 2;
             m.enabled = false;
             m.starved = false;
-            m.build = Config.buildTime;
+            m.build = Config.Of(m).buildTime;
             m.order = State.nextOrder++;
             return null;
         }
@@ -755,7 +761,7 @@ namespace DeepColony.Core
             b.level = 2;
             b.enabled = false;
             b.starved = false;
-            b.build = Config.buildTime;
+            b.build = Config.Of(b.type).buildTime;
             b.order = State.nextOrder++;
             return null;
         }
@@ -842,6 +848,7 @@ namespace DeepColony.Core
         public string Repair()
         {
             if (Over) return "게임이 끝났습니다";
+            if (State.hqLost) return "본부가 부서졌습니다";
             if (State.repairCooldown > 0f) return $"재사용까지 {Math.Ceiling(State.repairCooldown)}초";
             if (State.hp >= HqMaxHp) return "체력이 가득합니다";
             if (State.ore < Config.repairCost) return $"광물 {Math.Ceiling(Config.repairCost - State.ore)} 부족";
@@ -1264,7 +1271,7 @@ namespace DeepColony.Core
             return PickTarget(e => Dist(e.x, e.z, c.x, c.z) <= Config.Of(BuildingType.Gun).range);
         }
 
-        public Enemy HqTarget() => PickTarget(e => DistToHq(e) <= Config.hq.range);
+        public Enemy HqTarget() => State.hqLost ? null : PickTarget(e => DistToHq(e) <= Config.hq.range);
 
         public float DistToHq(Enemy e)
         {
@@ -1297,15 +1304,15 @@ namespace DeepColony.Core
             {
                 var e = s.enemies[i];
                 if (StepMonsterAttack(e, dt)) continue;
-                var hq = HqPos;
-                float d = Dist(e.x, e.z, hq.x, hq.z);
-                if (d > Config.hqRadius)
+                var goal = GoalOf(e);
+                float d = Dist(e.x, e.z, goal.x, goal.z), stop = s.hqLost ? 0f : Config.hqRadius;
+                if (d > stop)
                 {
                     // 블록 중심에 도착하고 남은 거리는 같은 틱의 다음 구간으로 넘긴다.
                     float step = (d > 14f ? Config.approachSpeed * Config.monsterSpeed[(int)e.type] / Config.monsterSpeed[0] : e.speed) * PaceOf(e) * dt;
-                    while (step > 0 && Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius)
+                    while (step > 0 && Dist(e.x, e.z, goal.x, goal.z) > stop)
                     {
-                        float tx = hq.x, tz = hq.z;
+                        float tx = goal.x, tz = goal.z;
                         int target = e.targetBlock;
                         if (target >= 0 && nextBlock[target] != target)
                         {
@@ -1327,20 +1334,33 @@ namespace DeepColony.Core
                             break;
                         }
                     }
-                    if (Dist(e.x, e.z, hq.x, hq.z) > Config.hqRadius) continue;
+                    if (Dist(e.x, e.z, goal.x, goal.z) > stop) continue;
                 }
+                if (s.hqLost) continue;
                 s.hp -= e.damage;
                 s.lastDamageCause = CauseOf(e);
                 s.enemies.RemoveAt(i);
             }
         }
 
+        /// <summary>본부 말고 다 지은 건물이 하나라도 남았는지. 강화 중인 것도 센다.</summary>
+        bool AnyStanding => State.buildings.Exists(b => b.Built || b.level > 1) || State.miners.Exists(m => m.Built || m.level > 1);
+
+        void LoseHq()
+        {
+            State.hp = 0f;
+            State.hqLost = true;
+            while (State.crewQueue.Count > 0) CancelWorker(State.crewQueue.Count - 1);
+            BuildRoutes();
+            if (AnyStanding) Notices.Add("본부 파괴! 남은 건물이 모두 부서지면 끝납니다");
+        }
+
         void StepOutcome()
         {
             var s = State;
-            if (s.hp <= 0f)
+            if (s.hp <= 0f && !s.hqLost) LoseHq();
+            if (s.hqLost && !AnyStanding)
             {
-                s.hp = 0f;
                 s.phase = Phase.Lost;
                 return;
             }

@@ -33,6 +33,8 @@ namespace DeepColony.Core
         /// <summary>쓰는 전력.</summary>
         public int power;
         public float hp;
+        /// <summary>짓는 시간(초). 강화에도 같은 시간이 든다.</summary>
+        public float buildTime;
 
         public float upgradeOre;
         public int upgradeCrystal;
@@ -41,7 +43,7 @@ namespace DeepColony.Core
 
         /// <summary>전력을 나눠 주는 반경. 건물이 원 안에 완전히 들어가야 켜진다.</summary>
         public float powerRange;
-        /// <summary>능력이 닿는 거리. 기관포 사거리, 레이더 탐지, 메카 공장 수리, 보급 창고 가속에 쓴다.</summary>
+        /// <summary>능력이 닿는 거리. 기관포 사거리, 레이더 탐지, 메카 공장 수리, 채굴 가속기에 쓴다.</summary>
         public float range;
 
         public float dps;
@@ -69,6 +71,7 @@ namespace DeepColony.Core
         public float ore;
         public int power;
         public float hp;
+        public float buildTime;
         /// <summary>결정을 하나씩 얻는 간격(초). 일반 채굴기는 깊이 판 뒤부터 얻는다.</summary>
         public float crystalInterval;
 
@@ -109,7 +112,7 @@ namespace DeepColony.Core
         public int researchFreeLevels = 3;
         public int researchCrystalStep = 5;
 
-        public float startOre = 60f;
+        public float startOre = 75f;
 
         // 채굴기에 묶이지 않은 작업 로봇이 본부에서 가까운 지표 암석부터 캔다
         public int rocksPerRegion = 10;
@@ -136,22 +139,23 @@ namespace DeepColony.Core
         public float ridgeNoiseScale = 0.75f;
         public float salvageFraction = 0.25f;
 
+        // 스타크래프트 2 테란 건물에서 가져왔다. 비용은 그대로, 체력과 건설 시간은 1/5. 짝은 Docs/EndlessDefense.md
         // 본부와 건물. 게임에서는 GameBootstrap이 07_Data/Building 에셋 값으로 바꾸고, 이 값은 테스트가 쓴다
-        public HqStats hq = new HqStats { hp = 100f, power = 6, powerRange = 24f, dps = 3f, range = 8.5f };
-        public MinerStats miner = new MinerStats { ore = 30f, power = 2, hp = 60f, crystalInterval = 30f, upgradeOre = 60f, upgradePower = 1, upgradeOutputMul = 2f, upgradeNoiseMul = 2f, upgradeYieldMul = 1.5f };
-        public MinerStats crystalMiner = new MinerStats { ore = 100f, power = 3, hp = 60f, crystalInterval = 5f };
+        public HqStats hq = new HqStats { hp = 300f, power = 6, powerRange = 24f, dps = 3f, range = 8.5f };
+        public MinerStats miner = new MinerStats { ore = 75f, power = 2, hp = 100f, buildTime = 4.3f, crystalInterval = 30f, upgradeOre = 60f, upgradePower = 1, upgradeOutputMul = 2f, upgradeNoiseMul = 2f, upgradeYieldMul = 1.5f };
+        public MinerStats crystalMiner = new MinerStats { ore = 75f, power = 3, hp = 100f, buildTime = 4.3f, crystalInterval = 5f };
         // 인덱스 = BuildingType (Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay)
         public BuildingStats[] buildings =
         {
-            new BuildingStats { ore = 45f, power = 2, hp = 60f, range = 12f, dps = 6f, upgradeOre = 75f, upgradeCrystal = 2, upgradePower = 1, upgradeDps = 11f },
-            new BuildingStats { ore = 50f, hp = 40f, powerRange = 14f, solarDay = 4, solarNight = 1, upgradeOre = 90f },
-            new BuildingStats { ore = 60f, power = 1, hp = 50f, noiseCut = 0.15f },
-            new BuildingStats { ore = 70f, power = 1, hp = 40f, range = 60f, alarmBonus = 5f },
-            new BuildingStats { ore = 90f, power = 2, hp = 90f, range = 6f, repairHps = 4f },
-            new BuildingStats { ore = 100f, power = 1, hp = 80f, range = 14f, digSpeed = 1.3f },
-            new BuildingStats { ore = 120f, power = 1, hp = 90f, crewCap = 4 },
-            new BuildingStats { ore = 60f, hp = 50f, powerRange = 14f, batteryCapacity = 160f, batteryOutput = 3 },
-            new BuildingStats { ore = 20f, hp = 30f, powerRange = 16f },
+            new BuildingStats { ore = 100f, power = 2, hp = 80f, buildTime = 5.7f, range = 12f, dps = 8f, upgradeOre = 75f, upgradeCrystal = 2, upgradePower = 1, upgradeDps = 12f },
+            new BuildingStats { ore = 50f, hp = 80f, buildTime = 7.1f, powerRange = 14f, solarDay = 4, solarNight = 1, upgradeOre = 90f },
+            new BuildingStats { ore = 125f, power = 1, hp = 170f, buildTime = 5f, noiseCut = 0.15f },
+            new BuildingStats { ore = 100f, power = 1, hp = 40f, buildTime = 3.6f, range = 60f, alarmBonus = 5f },
+            new BuildingStats { ore = 150f, power = 2, hp = 250f, buildTime = 8.6f, range = 6f, repairHps = 4f },
+            new BuildingStats { ore = 150f, power = 1, hp = 150f, buildTime = 9.3f, range = 14f, digSpeed = 1.3f },
+            new BuildingStats { ore = 100f, power = 1, hp = 80f, buildTime = 4.3f, crewCap = 4 },
+            new BuildingStats { ore = 50f, hp = 80f, buildTime = 3.6f, powerRange = 14f, batteryCapacity = 160f, batteryOutput = 3 },
+            new BuildingStats { ore = 20f, hp = 30f, buildTime = 4f, powerRange = 16f },
         };
         public BuildingStats Of(BuildingType t) => buildings[(int)t];
         public MinerStats Of(Miner m) => m.crystal ? crystalMiner : miner;
@@ -186,13 +190,12 @@ namespace DeepColony.Core
         public int startRegion = 12;
 
         public float repairCost = 35f;
-        public float repairHp = 15f;
+        public float repairHp = 45f;
         public float repairCooldown = 15f;
         public float emergencyDamage = 12f;
         public float emergencyCooldown = 20f;
         public float emergencyRadius = 4f;
 
-        public float buildTime = 4f;
         // 작업 로봇이 본부에서 현장까지 걷는 속도(칸 단위 맨해튼 거리 기준)
         public float workerSpeed = 4.2f;
 

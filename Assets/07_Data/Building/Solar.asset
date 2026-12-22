@@ -16,7 +16,8 @@ MonoBehaviour:
   stats:
     ore: 50
     power: 0
-    hp: 40
+    hp: 80
+    buildTime: 7.1
     upgradeOre: 90
     upgradeCrystal: 0
     upgradePower: 0
