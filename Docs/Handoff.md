@@ -11,7 +11,10 @@
   - `feature/mech-economy`: 자원 체계(`8b832c2`), 메카 시뮬레이션(`5492a7c`), 메카 화면 연결(`d10527a`), SCV식 건설(`c8adafe`), 이 문서
   - `feature/mech-controls`: 드래그 선택, 공격 대상 지정, 메카 밀어내기, 건설 주문 순서, 좁은 화면 HUD, 작업 로봇 생산
   - `feature/monsters`: 몬스터 3종과 시설 내구도. 규칙은 [Monsters.md](Monsters.md)에 있다
-- `feature/endless-defense`에서 무한 막기를 구현했다(아직 합치지 않음). EditMode 테스트는 96개다.
+  - `feature/endless-defense`: 무한 막기, 채굴기 매장량과 깊이 파기, 본부 연구. 규칙은 [EndlessDefense.md](EndlessDefense.md)에 있다
+  - `feature/building-fx`: 시설 작동·화재 연출, 시야와 레이더에 잡힌 적만 나오는 미니맵
+  - `feature/mech-assembly`: 작업 로봇이 정비소로 들어가 메카로 나오는 연출
+- EditMode 테스트는 96개다.
 - 그 전까지의 내용은 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 로봇 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법
