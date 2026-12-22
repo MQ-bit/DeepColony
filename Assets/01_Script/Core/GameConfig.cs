@@ -7,6 +7,7 @@ namespace DeepColony.Core
     public class MechStats
     {
         public float ore;
+        public int crystal;
         /// <summary>태우는 작업 로봇 수.</summary>
         public int crew;
         public int power;
@@ -106,6 +107,7 @@ namespace DeepColony.Core
         public int gunPower = 2;
         public float gunDps = 6f;
         public float gunUpgradeCost = 75f;
+        public int gunUpgradeCrystals = 2;
         public int gunUpgradePower = 1;
         public float gunUpgradeDps = 11f;
 
@@ -114,7 +116,7 @@ namespace DeepColony.Core
         {
             new MechStats { ore = 70f, crew = 1, power = 1, buildTime = 8f, hp = 40f, dps = 6f, range = 9f, speed = 3f, radius = 0.85f },
             new MechStats { ore = 100f, crew = 2, power = 2, buildTime = 12f, hp = 240f, dps = 6f, range = 4f, block = 3f, speed = 2.5f, radius = 1.2f },
-            new MechStats { ore = 130f, crew = 2, power = 2, buildTime = 12f, hp = 80f, dps = 14f, range = 7f, splash = 3.5f, speed = 2.6f, radius = 1f },
+            new MechStats { ore = 130f, crystal = 3, crew = 2, power = 2, buildTime = 12f, hp = 80f, dps = 14f, range = 7f, splash = 3.5f, speed = 2.6f, radius = 1f },
         };
         public int mechQueueMax = 3;
         public float mechRepairHps = 4f;
@@ -161,6 +163,8 @@ namespace DeepColony.Core
         public float[] monsterSpeed = { 2f, 1.6f, 1.2f };
         public float[] monsterDps = { 2f, 3f, 8f };
         public float[] monsterRange = { 1.2f, 7f, 2.8f };
+        /// <summary>잡으면 남기는 결정.</summary>
+        public int[] monsterCrystals = { 0, 1, 2 };
         // 본부 포(hqCannonRange - hqRadius)보다 짧아야 포탑이 없어도 웨이브가 끝난다
         public float monsterHqRange = 3f;
 

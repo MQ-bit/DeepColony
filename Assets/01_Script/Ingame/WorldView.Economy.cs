@@ -20,7 +20,7 @@ namespace DeepColony.Game
                 var go = Rock(art.rocksLarge, Cell(gx, gy), s.Config.cellSize * 0.8f, Hash(gx * 3 + 5, gy * 7 + 1));
                 if (go == null) continue;
                 go.name = "HarvestRock";
-                // 붉은 장식 돌·청록 광맥과 구분되게 회색 광석 재질에 밝은 돌빛을 입힌다
+                // 붉은 장식 돌·금빛 광맥과 구분되게 회색 광석 재질에 밝은 돌빛을 입힌다
                 if (art.depositMaterial != null)
                     foreach (var mr in go.GetComponentsInChildren<MeshRenderer>()) mr.sharedMaterial = art.depositMaterial;
                 Recolor(go, StoneTint);

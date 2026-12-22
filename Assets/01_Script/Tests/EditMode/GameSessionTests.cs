@@ -305,6 +305,42 @@ public class GameSessionTests
     }
 
     [Test]
+    public void Monsters_LeaveCrystalsWhenKilled()
+    {
+        Monster(MonsterType.Nibbler, 24f, 0f, 5f);
+        Monster(MonsterType.Spitter, 25f, 0f, 5f);
+        Monster(MonsterType.Stomper, 26f, 0f, 5f);
+        Assert.IsNull(s.EmergencyFire(25f, 0f));
+        Assert.AreEqual(1 + 2, s.State.crystals, "침뱉이 1, 쿵쿵이 2, 깨물이는 없음");
+        Assert.Contains("쿵쿵이 처치 — 결정 +2", s.Notices);
+        Spawn(MechType.Kestrel, 12f, 0f);
+        Monster(MonsterType.Spitter, 18f, 0f, 1f);
+        Run(0.5f);
+        Assert.AreEqual(4, s.State.crystals, "메카가 잡아도 남긴다");
+    }
+
+    [Test]
+    public void Crystals_PayForGunUpgradeAndCinder_ComeBackOnDemolishAndCancel()
+    {
+        var bay = Bay();
+        BuildAndFinish(1, 2, BuildingType.Gun);
+        var gun = s.BuildingAt(Gx(1), Gy(2));
+        float ore = s.State.ore;
+        Assert.AreEqual("결정 2개 부족", s.UpgradeBuilding(gun));
+        Assert.AreEqual("결정 3개 부족", s.QueueMech(bay, MechType.Cinder));
+        Assert.AreEqual(ore, s.State.ore, "거절되면 광물도 그대로");
+        s.State.crystals = 5;
+        Assert.IsNull(s.UpgradeBuilding(gun));
+        Assert.AreEqual(3, s.State.crystals);
+        Assert.IsNull(s.QueueMech(bay, MechType.Cinder));
+        Assert.AreEqual(0, s.State.crystals);
+        s.CancelMech(bay, 0);
+        Assert.AreEqual(3, s.State.crystals, "생산 취소는 전부 돌려준다");
+        s.DemolishBuilding(gun);
+        Assert.AreEqual(4, s.State.crystals, "철거는 절반");
+    }
+
+    [Test]
     public void Beacon_SurvivingFinalDefense_Wins()
     {
         s.State.crystals = 30;
@@ -870,6 +906,7 @@ public class GameSessionTests
         Assert.IsNull(s.QueueMech(bay, MechType.Bastion));
         Assert.AreEqual(ore - s.Config.mechs[0].ore - s.Config.mechs[1].ore, s.State.ore);
         Assert.AreEqual(0, s.State.crew, "인원은 생산을 걸 때 메카로 넘어간다");
+        s.State.crystals = s.Config.mechs[2].crystal;
         Assert.AreEqual("작업 로봇 2기 부족", s.QueueMech(bay, MechType.Cinder));
         s.CancelMech(bay, 1);
         Assert.AreEqual(ore - s.Config.mechs[0].ore, s.State.ore);
@@ -1096,6 +1133,7 @@ public class GameSessionTests
     public void Builders_TakeSitesInOrderPlaced_IncludingUpgrades()
     {
         s.State.ore = 5000f;
+        s.State.crystals = s.Config.gunUpgradeCrystals;
         BuildAndFinish(0, 0, BuildingType.Gun);
         var gun = s.BuildingAt(Gx(0), Gy(0));
         s.State.crew = 0;

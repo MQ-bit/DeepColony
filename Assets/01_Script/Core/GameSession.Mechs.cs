@@ -45,11 +45,13 @@ namespace DeepColony.Core
             if (b.queue.Count >= Config.mechQueueMax) return $"대기열은 {Config.mechQueueMax}기까지입니다";
             int i = (int)t;
             if (State.ore < Config.mechs[i].ore) return $"광물 {Math.Ceiling(Config.mechs[i].ore - State.ore)} 부족";
+            if (State.crystals < Config.mechs[i].crystal) return $"결정 {Config.mechs[i].crystal - State.crystals}개 부족";
             // 전력이 모자라 멈춘 로봇도 메카에는 탈 수 있다
             int free = IdleCrew + State.crewOff;
             if (free < Config.mechs[i].crew) return $"작업 로봇 {Config.mechs[i].crew - free}기 부족";
             if (CrewTotal > CrewCap) return $"로봇 상한 초과 {CrewTotal}/{CrewCap} — 착륙장을 지으세요";
             State.ore -= Config.mechs[i].ore;
+            State.crystals -= Config.mechs[i].crystal;
             State.crew -= Config.mechs[i].crew;
             SettleWorkers();
             b.queue.Add(t);
@@ -61,6 +63,7 @@ namespace DeepColony.Core
             if (index < 0 || index >= b.queue.Count) return;
             int i = (int)b.queue[index];
             State.ore += Config.mechs[i].ore;
+            State.crystals += Config.mechs[i].crystal;
             State.crew += Config.mechs[i].crew;
             b.queue.RemoveAt(index);
             if (index == 0) b.produce = 0f;

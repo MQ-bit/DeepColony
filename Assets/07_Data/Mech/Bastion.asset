@@ -15,6 +15,7 @@ MonoBehaviour:
   type: 1
   stats:
     ore: 100
+    crystal: 0
     crew: 2
     power: 2
     buildTime: 12
