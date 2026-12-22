@@ -14,6 +14,8 @@ namespace DeepColony.Game
 
         readonly List<GameObject>[] regionDecor;
         readonly List<(int gx, int gy, GameObject go)> cellRocks = new List<(int, int, GameObject)>();
+        bool[] covered;
+        int standingKey;
 
         public GroundDecor(ViewStage stage)
         {
@@ -116,7 +118,21 @@ namespace DeepColony.Game
         public void Sync()
         {
             var st = s.State;
-            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!stage.Occupied(gx, gy) && st.ground[gy * s.Map.GridSide + gx] > 0f);
+            // Occupied는 시설을 모두 훑으므로 시설이 늘거나 줄 때만 다시 본다
+            int key = 17;
+            foreach (var b in st.buildings) key = key * 31 + b.id;
+            foreach (var m in st.miners) key = key * 31 + m.id;
+            if (covered == null || key != standingKey)
+            {
+                standingKey = key;
+                covered ??= new bool[cellRocks.Count];
+                for (int i = 0; i < covered.Length; i++) covered[i] = stage.Occupied(cellRocks[i].gx, cellRocks[i].gy);
+            }
+            for (int i = 0; i < covered.Length; i++)
+            {
+                var (gx, gy, go) = cellRocks[i];
+                go.SetActive(!covered[i] && st.ground[gy * s.Map.GridSide + gx] > 0f);
+            }
             for (int i = 0; i < regionDecor.Length; i++)
                 foreach (var d in regionDecor[i]) d.SetActive(!st.regions[i].claimed);
         }
