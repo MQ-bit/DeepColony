@@ -839,7 +839,7 @@ namespace DeepColony.Core
             int i = 0;
             foreach (float start in Config.finalGroupTimes)
                 for (int k = 0; k < Config.finalGroupCount; k++, i++)
-                    QueueSpawn(TypeAt(k, Config.finalGroupCount, Config.finalSpitters, Config.finalStompers),
+                    QueueSpawn(TypeAt(k, Config.finalGroupCount, Config.finalSpitters, Config.finalStompers, Config.finalFlappers),
                         i % Dirs.Count, Config.finalHp, start + k * Config.finalSpawnInterval);
             Notices.Add("구조 신호기 가동! 45초를 버티세요");
             return null;
@@ -1113,17 +1113,18 @@ namespace DeepColony.Core
                 case Phase.Final:
                     s.phaseTimer += dt;
                     float now = s.phaseTimer + 1e-3f;
-                    foreach (var p in s.spawnQueue)
+                    for (int i = 0; i < s.spawnQueue.Count && s.enemies.Count < Config.maxMonsters; i++)
                     {
+                        var p = s.spawnQueue[i];
                         if (p.at > now) continue;
+                        s.spawnQueue.RemoveAt(i--);
                         var at = SpawnPoint(p.dir, p.offset);
                         s.enemies.Add(new Enemy
                         {
-                            id = s.nextId++, type = p.type, dir = p.dir, x = at.x, z = at.z, targetBlock = EntryBlock(at.x, at.z), hp = p.hp, maxHp = p.hp,
+                            id = s.nextId++, type = p.type, dir = p.dir, x = at.x, z = at.z, targetBlock = FirstBlock(p.type, at.x, at.z), hp = p.hp, maxHp = p.hp,
                             speed = Config.monsterSpeed[(int)p.type], damage = Config.scoutDamage,
                         });
                     }
-                    s.spawnQueue.RemoveAll(p => p.at <= now);
                     break;
 
                 case Phase.Maintenance:
@@ -1180,7 +1181,8 @@ namespace DeepColony.Core
             float hp = Pick(Config.waveHp, s.waveNumber);
             s.spawnQueue.Clear();
             for (int i = 0; i < total; i++)
-                QueueSpawn(TypeAt(i, total, Pick(Config.waveSpitters, s.waveNumber), Pick(Config.waveStompers, s.waveNumber)),
+                QueueSpawn(TypeAt(i, total, Pick(Config.waveSpitters, s.waveNumber), Pick(Config.waveStompers, s.waveNumber),
+                        Pick(Config.waveFlappers, s.waveNumber)),
                     s.waveDirs[i % s.waveDirs.Length], hp, i * Config.spawnInterval);
             s.phase = Phase.Combat;
             s.phaseTimer = 0f;

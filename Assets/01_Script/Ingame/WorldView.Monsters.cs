@@ -7,12 +7,13 @@ namespace DeepColony.Game
     {
         // 위치·피해는 GameSession이 정하고, 여기서는 MonsterRig 동작과 타격 효과만 맞춘다
         static readonly Color AcidColor = new Color(0.71f, 0.95f, 0.24f);
+        static readonly Color BladeColor = new Color(0.96f, 0.93f, 0.8f);
         static readonly Color GooColor = new Color(0.6f, 0.3f, 0.75f);
         static readonly Color DustColor = new Color(0.8f, 0.5f, 0.32f);
         static readonly Color HurtTint = new Color(1f, 0.42f, 0.34f);
 
         // 인덱스 = MonsterType. 탄이 겨누는 높이
-        static readonly float[] MonsterAim = { 0.5f, 0.9f, 1.3f };
+        static readonly float[] MonsterAim = { 0.5f, 0.9f, 1.3f, 2.1f };
 
         // 규칙에서는 모두 블록 가운데 길로 걸어서, 겹쳐 보이지 않게 화면에서만 옆으로 흩어 놓는다
         Vector3 MonsterFoot(Enemy e)
@@ -79,8 +80,9 @@ namespace DeepColony.Game
                 var to = V(target.Value.x, target.Value.z);
                 bool hq = target.Value.mech == null && target.Value.building == null && target.Value.miner == null;
                 to.y = TopAt(to) + (hq ? 2.2f : 0.9f);
-                Shoot(FxKind.Shell, mouth, to, 13f, null, AcidColor, 0.34f);
-                Sparks(mouth, 3, 3f, AcidColor);
+                bool blade = e.type == MonsterType.Flapper;
+                Shoot(FxKind.Shell, mouth, to, blade ? 18f : 13f, null, blade ? BladeColor : AcidColor, blade ? 0.26f : 0.34f);
+                Sparks(mouth, 3, 3f, blade ? BladeColor : AcidColor);
             }
         }
 
