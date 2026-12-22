@@ -21,7 +21,7 @@ namespace DeepColony.Core
         public string BuyResearch(Research r)
         {
             if (Over) return "게임이 끝났습니다";
-            if (State.hqLost) return "본부가 부서졌습니다";
+            if (!HasHq) return "본부가 부서졌습니다";
             float cost = CostOf(r);
             int crystals = CrystalsOf(r);
             if (State.ore < cost) return $"광물 {Math.Ceiling(cost - State.ore)} 부족";
@@ -31,7 +31,7 @@ namespace DeepColony.Core
             float hqBefore = HqMaxHp;
             State.research[(int)r]++;
             // 늘어난 최대치만큼 지금 체력도 채워 준다
-            State.hp += HqMaxHp - hqBefore;
+            if (!State.hqLost) State.hp += HqMaxHp - hqBefore;
             foreach (var m in State.mechs)
             {
                 float max = MaxHpOf(m.type);

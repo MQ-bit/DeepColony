@@ -37,8 +37,9 @@ namespace DeepColony.Game
             }
             foreach (var kv in minerObjs)
                 if (kv.Key.harm > 0f) Burn(BodyBounds(kv.Value), 1f - kv.Key.harm / s.MaxHpOf(kv.Key), kv.Key.id * 0.37f);
+            if (s.State.hqLost) return;
             float side = GameSession.HqSize * s.Config.cellSize;
-            Burn(new Bounds(new Vector3(Hq.x, hqTop.y * 0.4f, Hq.z), new Vector3(side, hqTop.y * 0.8f, side)), s.State.hqLost ? BlazeAt : s.State.hp / s.HqMaxHp, 0f);
+            Burn(new Bounds(new Vector3(Hq.x, hqTop.y * 0.4f, Hq.z), new Vector3(side, hqTop.y * 0.8f, side)), s.State.hp / s.HqMaxHp, 0f);
         }
 
         // 덧붙인 번개 선이나 로봇 팔까지 재면 효과 자리가 밀려나므로 첫 자식인 본체만 잰다

@@ -195,17 +195,17 @@ namespace DeepColony.Game
                 }
             }
 
-            var hq = Prim(PrimitiveType.Cube, SurfaceRoot, Hq + Vector3.up, new Vector3(cfg.cellSize * GameSession.HqSize, 2f, cfg.cellSize * GameSession.HqSize), HqColor);
+            hqView = new GameObject("Hq");
+            hqView.transform.SetParent(SurfaceRoot, false);
+            var hq = Prim(PrimitiveType.Cube, hqView.transform, Hq + Vector3.up, new Vector3(cfg.cellSize * GameSession.HqSize, 2f, cfg.cellSize * GameSession.HqSize), HqColor);
             AddClick(hq, ClickKind.Hq);
-            var hqModel = Model(art.hq, SurfaceRoot, Hq, cfg.cellSize * GameSession.HqSize);
+            var hqModel = Model(art.hq, hqView.transform, Hq, cfg.cellSize * GameSession.HqSize);
             hqTop = Hq + Vector3.up * 2f;
             if (hqModel != null)
             {
                 hq.GetComponent<Renderer>().enabled = false;
-                var roof = Model(art.hqRoof, SurfaceRoot, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 225f);
+                var roof = Model(art.hqRoof, hqView.transform, new Vector3(Hq.x, WorldBounds(hqModel).max.y - 0.05f, Hq.z), cfg.cellSize * GameSession.HqSize * 0.85f, 225f);
                 hqTop.y = WorldBounds(roof != null ? roof : hqModel).max.y;
-                hqBody = hqModel;
-                hqRoof = roof;
             }
             BuildRim();
             BuildDeposits();
@@ -701,7 +701,7 @@ namespace DeepColony.Game
                     gunHeads.Remove(kv.Key);
                 }
             BurstLostStructures();
-            if (s.State.hqLost && hqBody != null) RuinHq();
+            if (s.State.hqLost && hqView != null) BurstHq();
             SyncSet(buildingObjs, st.buildings, CreateBuilding, (b, go) =>
             {
                 float k = b.Built ? 1f : Mathf.Lerp(1f, 0.3f, b.build / s.Config.Of(b.type).buildTime);
@@ -760,6 +760,10 @@ namespace DeepColony.Game
                     case BuildingType.Radar: main = Model(art.radar, holder.transform, basePos, cell * 0.7f); break;
                     case BuildingType.RepairBay: main = Model(art.repairBay, holder.transform, basePos, cell * 0.95f); break;
                     case BuildingType.Depot: main = Model(art.depot, holder.transform, basePos, cell * 0.95f); break;
+                    case BuildingType.Hq:
+                        main = Model(art.hq, holder.transform, basePos, cell);
+                        if (main != null) Model(art.hqRoof, holder.transform, new Vector3(basePos.x, WorldBounds(main).max.y - 0.05f, basePos.z), cell * 0.85f, 225f);
+                        break;
                     default: main = Model(art.landingPad, holder.transform, basePos, cell * 0.98f); break;
                 }
                 if (main == null)

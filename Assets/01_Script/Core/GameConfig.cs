@@ -89,7 +89,7 @@ namespace DeepColony.Core
     public class HqStats
     {
         public float hp;
-        /// <summary>제 몫을 쓰고 남아 둘레에 나눠 주는 전력.</summary>
+        /// <summary>제 몫을 쓰고 남아 둘레에 나눠 주는 전력. 추가 본부도 하나마다 같은 양을 준다.</summary>
         public int power;
         public float powerRange;
         public float dps;
@@ -144,7 +144,7 @@ namespace DeepColony.Core
         public HqStats hq = new HqStats { hp = 300f, power = 6, powerRange = 24f, dps = 3f, range = 8.5f };
         public MinerStats miner = new MinerStats { ore = 75f, power = 2, hp = 100f, buildTime = 4.3f, crystalInterval = 30f, upgradeOre = 60f, upgradePower = 1, upgradeOutputMul = 2f, upgradeNoiseMul = 2f, upgradeYieldMul = 1.5f };
         public MinerStats crystalMiner = new MinerStats { ore = 75f, power = 3, hp = 100f, buildTime = 4.3f, crystalInterval = 5f };
-        // 인덱스 = BuildingType (Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay)
+        // 인덱스 = BuildingType (Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay, Hq)
         public BuildingStats[] buildings =
         {
             new BuildingStats { ore = 100f, power = 2, hp = 80f, buildTime = 5.7f, range = 12f, dps = 8f, upgradeOre = 75f, upgradeCrystal = 2, upgradePower = 1, upgradeDps = 12f },
@@ -156,6 +156,7 @@ namespace DeepColony.Core
             new BuildingStats { ore = 100f, power = 1, hp = 80f, buildTime = 4.3f, crewCap = 4 },
             new BuildingStats { ore = 50f, hp = 80f, buildTime = 3.6f, powerRange = 14f, batteryCapacity = 160f, batteryOutput = 3 },
             new BuildingStats { ore = 20f, hp = 30f, buildTime = 4f, powerRange = 16f },
+            new BuildingStats { ore = 400f, hp = 300f, buildTime = 14.2f, powerRange = 24f },
         };
         public BuildingStats Of(BuildingType t) => buildings[(int)t];
         public MinerStats Of(Miner m) => m.crystal ? crystalMiner : miner;
@@ -237,6 +238,8 @@ namespace DeepColony.Core
         public float waveHp = 12f;
         /// <summary>1분마다 체력에 곱하는 값.</summary>
         public float waveHpGrowth = 1.15f;
+        /// <summary>전투가 이 시간(초)을 넘기면 적이 남아 있어도 다음 경보가 울린다. 없으면 한 마리를 살려 둬 침공을 멈출 수 있다.</summary>
+        public float combatLimit = 90f;
         public int waveCount = 5;
         public float waveCountPerMinute = 1f;
         // 웹 빌드에서 적이 끝없이 늘어 느려지지 않게 막는다. 채굴 소음으로 느는 몬스터는 따로 더한다

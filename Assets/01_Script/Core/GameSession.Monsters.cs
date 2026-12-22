@@ -189,7 +189,7 @@ namespace DeepColony.Core
         // 파괴되면 환급은 없지만 안에 있던 작업 로봇과 생산 대기열 비용은 돌아온다
         void StepStructures(float dt)
         {
-            bool fighting = State.phase == Phase.Combat;
+            bool fighting = State.phase == Phase.Combat || State.enemies.Count > 0;
             float heal = fighting ? 0f : Config.structureRepairHps * dt;
             for (int i = State.buildings.Count - 1; i >= 0; i--)
             {

@@ -180,14 +180,10 @@ namespace DeepColony.Game
                 if (kv.Key.harm >= s.MaxHpOf(kv.Key) && !s.State.miners.Contains(kv.Key)) Collapse(kv.Value.transform.position);
         }
 
-        // 본부가 부서져도 게임은 이어지므로 잔해를 남긴다
-        void RuinHq()
+        void BurstHq()
         {
-            if (hqRoof != null) Kill(hqRoof);
-            hqBody.transform.localScale = Vector3.Scale(hqBody.transform.localScale, new Vector3(1f, 0.35f, 1f));
-            Tint(hqBody, OffColor);
-            hqTop.y = WorldBounds(hqBody).max.y;
-            hqBody = null;
+            Kill(hqView);
+            hqView = null;
             float side = GameSession.HqSize * s.Config.cellSize * 0.35f;
             for (int i = 0; i < 5; i++) Collapse(Hq + (i == 4 ? Vector3.up * 2f : Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward * side));
         }

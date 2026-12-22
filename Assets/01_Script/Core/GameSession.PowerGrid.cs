@@ -2,13 +2,16 @@ using System.Collections.Generic;
 
 namespace DeepColony.Core
 {
-    // 전력 영역. 본부(본부를 잃으면 남은 태양광)에서 시작하고, 원 안에 완전히 들어간 태양광·저장소·중계기가 다시 원을 펼친다
+    // 전력 영역. 본부와 추가 본부(첫 본부를 잃으면 남은 태양광도)에서 시작하고, 원 안에 완전히 들어간 태양광·저장소·중계기가 다시 원을 펼친다
     public partial class GameSession
     {
         public float PowerRangeOf(BuildingType t) => Config.Of(t).powerRange;
 
         // 강화하는 동안 원이 사라지면 그 너머가 모두 꺼지므로 한 번 지은 것은 계속 잇는다
         bool Spreads(Building b) => PowerRangeOf(b.type) > 0f && (b.Built || b.level > 1);
+
+        // 이어진 곳이 없어도 스스로 전력을 내는 것
+        bool IsPowerRoot(Building b) => Spreads(b) && (b.type == BuildingType.Hq || (State.hqLost && b.type == BuildingType.Solar));
 
         public bool SendsPower(Building b) => b.linked && Spreads(b);
 
@@ -53,7 +56,7 @@ namespace DeepColony.Core
                 }
                 if (to == null)
                 {
-                    int root = State.hqLost ? rest.FindIndex(b => b.type == BuildingType.Solar) : -1;
+                    int root = rest.FindIndex(IsPowerRoot);
                     if (root < 0) break;
                     joined.Add(rest[root]);
                     rest.RemoveAt(root);
@@ -74,7 +77,7 @@ namespace DeepColony.Core
 
         void LinkPower()
         {
-            foreach (var b in State.buildings) b.linked = State.hqLost && b.type == BuildingType.Solar && Spreads(b);
+            foreach (var b in State.buildings) b.linked = IsPowerRoot(b);
             for (bool grew = true; grew;)
             {
                 grew = false;

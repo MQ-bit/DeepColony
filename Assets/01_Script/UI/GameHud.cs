@@ -201,8 +201,9 @@ namespace DeepColony.Game
         {
             if (Game.Sel.kind == SelKind.None) return default;
             bool menu = Game.Sel.kind == SelKind.Cell && S.CanBuildAt(Game.Sel.a, Game.Sel.b);
-            bool bay = Game.Sel.kind == SelKind.Cell && S.BuildingAt(Game.Sel.a, Game.Sel.b)?.type == BuildingType.RepairBay;
-            float ph = menu ? 395f : bay ? 300f : Game.Sel.kind == SelKind.Hq && !St.hqLost ? 350f : 220f, pw = menu || bay ? 490f : 370f;
+            var picked = Game.Sel.kind == SelKind.Cell ? S.BuildingAt(Game.Sel.a, Game.Sel.b)?.type : null;
+            bool bay = picked == BuildingType.RepairBay, hq = picked == BuildingType.Hq || (Game.Sel.kind == SelKind.Hq && !St.hqLost);
+            float ph = menu ? 420f : bay ? 300f : hq ? 350f : 220f, pw = menu || bay ? 490f : 370f;
             var r = Block(new Rect(12f, h - ph - 30f, pw, ph));
             GUI.Box(r, GUIContent.none);
             GUILayout.BeginArea(new Rect(r.x + 10f, r.y + 8f, r.width - 20f, r.height - 16f));
@@ -231,7 +232,7 @@ namespace DeepColony.Game
         static readonly BuildingType[] BuildOrder =
         {
             BuildingType.Gun, BuildingType.Solar, BuildingType.Battery, BuildingType.Relay, BuildingType.Cooler, BuildingType.Radar,
-            BuildingType.RepairBay, BuildingType.Depot, BuildingType.LandingPad,
+            BuildingType.RepairBay, BuildingType.Depot, BuildingType.LandingPad, BuildingType.Hq,
         };
 
         string EffectOf(BuildingType t)
@@ -247,6 +248,7 @@ namespace DeepColony.Game
                 case BuildingType.Radar: return $"경보 +{b.alarmBonus}초 (한 번만), 침공 방향·먼 적 표시";
                 case BuildingType.RepairBay: return $"메카 생산, 가까운 메카 수리 (+{b.repairHps} HP/초)";
                 case BuildingType.Depot: return $"가까운 채굴기 속도 +{100f * (b.digSpeed - 1f):0}% (한 번만)";
+                case BuildingType.Hq: return $"전력 +{C.hq.power}, 로봇 생산과 연구";
                 default: return $"로봇·메카 인구 상한 +{b.crewCap}";
             }
         }
@@ -323,6 +325,11 @@ namespace DeepColony.Game
                 case BuildingType.RepairBay:
                     GUILayout.Label(EffectOf(b.type) + $" · 전력 {S.PowerOf(b)}", label);
                     ProductionPanel(b);
+                    break;
+                case BuildingType.Hq:
+                    GUILayout.Label(EffectOf(b.type), label);
+                    GUI.enabled = b.Active;
+                    CommandPanel();
                     break;
                 default:
                     GUILayout.Label(EffectOf(b.type) + (S.PowerOf(b) > 0 ? $" · 전력 {S.PowerOf(b)}" : ""), label);
@@ -492,13 +499,18 @@ namespace DeepColony.Game
         {
             if (St.hqLost)
             {
-                GUILayout.Label("<b>본부</b>  부서져서 로봇 생산과 연구를 할 수 없습니다", label);
+                GUILayout.Label("<b>본부</b>  부서졌습니다. 이 자리나 다른 칸에 추가 본부를 지을 수 있습니다", label);
                 GUILayout.Label("남은 건물이 모두 부서지면 게임이 끝납니다", label);
                 return;
             }
             GUILayout.Label($"<b>본부</b>  HP {Mathf.CeilToInt(St.hp)}/{S.HqMaxHp} · 기본포 초당 {S.HqCannonDps:0.#} (사거리 {C.hq.range})", label);
             string cd = St.repairCooldown > 0f ? $" — {Mathf.CeilToInt(St.repairCooldown)}초" : "";
             if (GUILayout.Button($"수리 +{C.repairHp}  (광물 {C.repairCost}){cd}")) Do(S.Repair());
+            CommandPanel();
+        }
+
+        void CommandPanel()
+        {
             if (GUILayout.Button($"작업 로봇 생산  (광물 {S.WorkerCost}, {C.crewTime}초) — {S.CrewTotal}/{S.CrewCap}기")) Do(S.QueueWorker());
             GUILayout.Label($"로봇 유지 전력 ⚡{C.crewPower}씩 · {C.freeCrew}기까지는 본부가 충전", label);
             if (St.crewQueue.Count > 0)

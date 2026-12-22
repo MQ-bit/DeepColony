@@ -35,7 +35,7 @@ namespace DeepColony.Game
         readonly Dictionary<Building, float> gunCooldown = new Dictionary<Building, float>();
         readonly Dictionary<Enemy, float> enemyFlash = new Dictionary<Enemy, float>();
         Vector3 hqTop;
-        GameObject hqBody, hqRoof;
+        GameObject hqView;
         float hqCooldown;
 
         Vector3 EnemyPos(Enemy e) => MonsterFoot(e) + Vector3.up * MonsterAim[(int)e.type];

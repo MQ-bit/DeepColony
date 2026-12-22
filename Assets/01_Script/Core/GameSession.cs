@@ -133,11 +133,11 @@ namespace DeepColony.Core
         public int RegionOfCell(int gx, int gy) =>
             gy / Config.cellsPerRegion * Config.regionsPerSide + gx / Config.cellsPerRegion;
 
-        /// <summary>본부가 차지한 시작 칸 가운데 4×4.</summary>
+        /// <summary>첫 본부가 차지한 시작 칸 가운데 4×4. 본부가 부서지면 빈 땅이 된다.</summary>
         public bool IsReservedCell(int gx, int gy)
         {
             int c = Config.cellsPerRegion, lx = gx % c, ly = gy % c;
-            return InGrid(gx, gy) && RegionOfCell(gx, gy) == State.startRegion &&
+            return !State.hqLost && InGrid(gx, gy) && RegionOfCell(gx, gy) == State.startRegion &&
                 lx >= (c - HqSize) / 2 && lx < (c + HqSize) / 2 &&
                 ly >= (c - HqSize) / 2 && ly < (c + HqSize) / 2;
         }
@@ -308,6 +308,7 @@ namespace DeepColony.Core
             BuildingType.Gun or BuildingType.Relay => (1, 1),
             BuildingType.RepairBay => (3, 2),
             BuildingType.LandingPad => (3, 3),
+            BuildingType.Hq => (HqSize, HqSize),
             _ => (2, 2)
         };
 
@@ -321,6 +322,7 @@ namespace DeepColony.Core
             BuildingType.Radar => "레이더 탑",
             BuildingType.RepairBay => "메카 공장",
             BuildingType.Depot => "채굴 가속기",
+            BuildingType.Hq => "추가 본부",
             _ => "격납고"
         };
 
@@ -444,7 +446,7 @@ namespace DeepColony.Core
         {
             get
             {
-                int s = State.hqLost ? 0 : Config.hq.power;
+                int s = (CountOf(BuildingType.Hq, true) + (State.hqLost ? 0 : 1)) * Config.hq.power;
                 foreach (var b in State.buildings) s += SolarOf(b);
                 return s;
             }
@@ -520,10 +522,13 @@ namespace DeepColony.Core
 
         public float WorkerCost => NoWorkers ? 0f : Config.crewCost;
 
+        /// <summary>로봇 생산과 연구를 할 수 있는 본부가 하나라도 있는지.</summary>
+        public bool HasHq => !State.hqLost || CountOf(BuildingType.Hq, true) > 0;
+
         public string QueueWorker()
         {
             if (Over) return "게임이 끝났습니다";
-            if (State.hqLost) return "본부가 부서졌습니다";
+            if (!HasHq) return "본부가 부서졌습니다";
             if (State.crewQueue.Count >= Config.crewQueueMax) return $"대기열은 {Config.crewQueueMax}기까지입니다";
             if (!NoWorkers && CrewTotal + State.crewQueue.Count >= CrewCap) return $"로봇 상한 {CrewCap}기 — 격납고를 지으면 {Config.Of(BuildingType.LandingPad).crewCap}기 늘어납니다";
             float cost = WorkerCost;
@@ -539,6 +544,11 @@ namespace DeepColony.Core
             State.ore += State.crewQueue[index];
             State.crewQueue.RemoveAt(index);
             if (index == 0) State.crewProgress = 0f;
+        }
+
+        void RefundCrewQueue()
+        {
+            while (State.crewQueue.Count > 0) CancelWorker(State.crewQueue.Count - 1);
         }
 
         public int CrewUsed
@@ -819,6 +829,7 @@ namespace DeepColony.Core
         {
             while (b.queue.Count > 0) CancelMech(b, b.queue.Count - 1);
             State.buildings.Remove(b);
+            if (!HasHq) RefundCrewQueue();
             BuildRoutes();
             EnforcePower();
         }
@@ -1169,6 +1180,7 @@ namespace DeepColony.Core
                             speed = Config.monsterSpeed[(int)p.type], damage = Config.scoutDamage,
                         });
                     }
+                    if (s.phaseTimer >= Config.combatLimit && s.spawnQueue.Count == 0 && s.enemies.Count > 0) StartAlarm();
                     break;
 
                 case Phase.Maintenance:
@@ -1350,7 +1362,7 @@ namespace DeepColony.Core
         {
             State.hp = 0f;
             State.hqLost = true;
-            while (State.crewQueue.Count > 0) CancelWorker(State.crewQueue.Count - 1);
+            if (!HasHq) RefundCrewQueue();
             BuildRoutes();
             if (AnyStanding) Notices.Add("본부 파괴! 남은 건물이 모두 부서지면 끝납니다");
         }

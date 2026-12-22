@@ -74,6 +74,7 @@ public class GameSessionTests
             if (s.IsReservedCell(x, y)) reserved++;
         Assert.AreEqual(16, reserved);
         s.State.ore = 10000;
+        ClearRocks(0, 0, 4, 4);
         foreach (BuildingType type in System.Enum.GetValues(typeof(BuildingType)))
         {
             var (w, h) = GameSession.SizeOf(type);
@@ -626,6 +627,59 @@ public class GameSessionTests
         solar.harm = 9999f;
         Run(0.2f);
         Assert.IsFalse(s.State.buildings.Exists(b => b.linked), "태양광이 없으면 모두 꺼진다");
+    }
+
+    [Test]
+    public void ExtraHq_PowersFarRegion_AndKeepsWorkersAndResearch_AfterFirstHqFalls()
+    {
+        s = new GameSession(new GameConfig());
+        s.State.ore = 5000f;
+        s.State.defenses = 1;
+        Assert.IsNull(s.ClaimRegion(13));
+        System.Array.Clear(s.State.rocks, 0, s.State.rocks.Length);
+        int power = s.GeneratedPower;
+        Assert.IsFalse(s.HasPowerAt(56, 32, 4, 4), "첫 본부의 전력이 닿지 않는 곳");
+        Assert.IsNull(s.Build(56, 32, BuildingType.Hq));
+        var hq = s.BuildingAt(59, 35);
+        for (int i = 0; i < 600 && !hq.Built; i++) s.Tick(s.Config.tick);
+        Run(0.2f);
+        Assert.IsTrue(hq.Active);
+        Assert.AreEqual(power + s.Config.hq.power, s.GeneratedPower);
+
+        Assert.IsNull(s.QueueWorker());
+        LoseHq();
+        Run(0.2f);
+        Assert.IsFalse(s.Over);
+        Assert.AreEqual(1, s.State.crewQueue.Count, "남은 본부가 이어서 만든다");
+        Assert.IsNull(s.BuyResearch(Research.Armor));
+        Assert.AreEqual(0f, s.State.hp, "연구로 부서진 본부가 되살아나지 않는다");
+
+        float ore = s.State.ore;
+        hq.harm = 9999f;
+        s.State.buildings.Add(new Building { id = 9999, gx = 32, gy = 32, type = BuildingType.Relay });
+        Run(0.1f);
+        Assert.IsEmpty(s.State.crewQueue);
+        Assert.AreEqual(ore + s.Config.crewCost, s.State.ore, 1f);
+        Assert.IsNotNull(s.QueueWorker());
+        Assert.IsNotNull(s.BuyResearch(Research.Armor));
+    }
+
+    [Test]
+    public void HqLost_FreesItsGround_ForBuildingAndWalking()
+    {
+        BuildAndFinish(0, 0, BuildingType.Solar);
+        s.State.ore = 1000f;
+        Assert.IsNotNull(s.Build(38, 38, BuildingType.Hq), "서 있는 본부 자리");
+        LoseHq();
+        Run(0.2f);
+        var c = s.CellCenter(39, 39);
+        Spawn(MechType.Kestrel, c.x - 20f, c.z);
+        var mech = s.State.mechs[0];
+        s.OrderMove(mech, c.x, c.z);
+        Run(15f);
+        Assert.Less(GameSession.Dist(mech.x, mech.z, c.x, c.z), 0.5f, "본부가 있던 자리로 걸어 들어간다");
+        Assert.IsNull(s.Build(38, 38, BuildingType.Hq));
+        Assert.IsFalse(s.CanBuildAt(40, 40));
     }
 
     [Test]
@@ -1219,6 +1273,29 @@ public class GameSessionTests
         Assert.AreEqual(2, s.State.enemies.Count, "빈자리를 채운다");
         Assert.AreEqual(2, s.State.spawnQueue.Count);
         Assert.AreEqual(Phase.Combat, s.State.phase, "대기 중인 몬스터가 있으면 침공이 끝나지 않는다");
+    }
+
+    [Test]
+    public void LongCombat_BringsNextWave_WhileSurvivorStays()
+    {
+        var gun = BuiltAt(4, 7, BuildingType.Gun);
+        gun.enabled = false;
+        gun.harm = 10f;
+        s.State.phase = Phase.Combat;
+        s.State.waveNumber = 1;
+        var survivor = new Enemy { id = 999, x = 90f, z = 90f, hp = 1e6f, maxHp = 1e6f };
+        s.State.enemies.Add(survivor);
+        Run(s.Config.combatLimit - 1f);
+        Assert.AreEqual(Phase.Combat, s.State.phase);
+        Run(1.5f);
+        Assert.AreEqual(Phase.Alarm, s.State.phase);
+        Assert.AreEqual(2, s.State.waveNumber);
+        Assert.AreEqual(0, s.State.defenses, "적이 남았으면 막은 것으로 치지 않는다");
+        Run(s.Config.alarmDuration);
+        Assert.AreEqual(Phase.Combat, s.State.phase);
+        Assert.Contains(survivor, s.State.enemies);
+        Assert.Greater(s.State.enemies.Count + s.State.spawnQueue.Count, 1);
+        Assert.AreEqual(10f, gun.harm, 0.01f, "적이 남은 동안에는 경보 중에도 회복하지 않는다");
     }
 
     [Test]
