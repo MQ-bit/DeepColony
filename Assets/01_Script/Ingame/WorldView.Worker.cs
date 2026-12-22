@@ -63,14 +63,14 @@ namespace DeepColony.Game
             workerHome = dock;
             int best = int.MaxValue;
             for (int j = -3; j <= 2; j++)
-            for (int i = -3; i <= 2; i++)
-            {
-                var p = new Vector2Int(x + i, y + j);
-                int distance = (p - dock).sqrMagnitude;
-                if (!Standable(p) || distance >= best) continue;
-                best = distance;
-                workerHome = p;
-            }
+                for (int i = -3; i <= 2; i++)
+                {
+                    var p = new Vector2Int(x + i, y + j);
+                    int distance = (p - dock).sqrMagnitude;
+                    if (!Standable(p) || distance >= best) continue;
+                    best = distance;
+                    workerHome = p;
+                }
             // 편집 모드 미리보기에는 한 기만 세워 둔다
             if (!Application.isPlaying) AddBot();
         }

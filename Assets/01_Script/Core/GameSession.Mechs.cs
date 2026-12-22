@@ -253,7 +253,7 @@ namespace DeepColony.Core
             void Mark(int gx, int gy, int w, int h)
             {
                 for (int y = gy; y < gy + h; y++)
-                for (int x = gx; x < gx + w; x++) solid[y * n + x] = true;
+                    for (int x = gx; x < gx + w; x++) solid[y * n + x] = true;
             }
             var start = State.regions[State.startRegion];
             if (!State.hqLost) Mark(start.x * c + (c - HqSize) / 2, start.y * c + (c - HqSize) / 2, HqSize, HqSize);

@@ -1,0 +1,2 @@
+# CRLF로 체크아웃되면 macOS·Linux에서 훅이 실행되지 않는다.
+* text eol=lf

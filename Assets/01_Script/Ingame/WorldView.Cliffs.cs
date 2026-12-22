@@ -12,50 +12,51 @@ namespace DeepColony.Game
             int n = s.BlocksPerSide;
             float half = s.Config.cellSize;
             for (int y = -RimRings; y < n + RimRings; y++)
-            for (int x = -RimRings; x < n + RimRings; x++)
-            {
-                if (x >= -1 && y >= -1 && x <= n && y <= n) continue;
-                var p = BlockCenter(x, y);
-                if (Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(p.z)) <= s.Config.spawnSpread + half * 2) continue;
-                float noise = TerrainGen.Soil(s.State.mapSeed ^ 901u, x * 0.45f, y * 0.45f);
-                if (noise < 0.58f || CliffNoise(p, 364) < 0.34f) continue;
-                float radius = half * (0.74f + CliffNoise(p, 51) * 0.65f);
-                float height = radius * (0.32f + (noise - 0.58f) * 2.1f + CliffNoise(p, 44) * 0.46f);
-                p += V(CliffNoise(p, 16) - 0.5f, CliffNoise(p, 91) - 0.5f) * half;
-                float yaw = CliffNoise(p, 981) * Mathf.PI;
-                float aspect = 0.54f + CliffNoise(p, 323) * 0.36f;
-                var summit = p + Vector3.up * height;
-                RimPoint prev = default;
-                const int sides = 14;
-                for (int k = 0; k <= sides; k++)
+                for (int x = -RimRings; x < n + RimRings; x++)
                 {
-                    float angle = (k % sides) * 2f * Mathf.PI / sides;
-                    var dir = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * V(Mathf.Cos(angle), -Mathf.Sin(angle) * aspect);
-                    float r = radius * (0.72f + CliffNoise(p + dir, 43) * 0.29f);
-                    var point = new RimPoint {
-                        foot = p + dir * r,
-                        top = summit + dir * (r * 0.61f) + Vector3.up * (dir.z * height * 0.09f),
-                        fold = CliffNoise(p + dir, 32)
-                    };
-                    if (k > 0)
+                    if (x >= -1 && y >= -1 && x <= n && y <= n) continue;
+                    var p = BlockCenter(x, y);
+                    if (Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(p.z)) <= s.Config.spawnSpread + half * 2) continue;
+                    float noise = TerrainGen.Soil(s.State.mapSeed ^ 901u, x * 0.45f, y * 0.45f);
+                    if (noise < 0.58f || CliffNoise(p, 364) < 0.34f) continue;
+                    float radius = half * (0.74f + CliffNoise(p, 51) * 0.65f);
+                    float height = radius * (0.32f + (noise - 0.58f) * 2.1f + CliffNoise(p, 44) * 0.46f);
+                    p += V(CliffNoise(p, 16) - 0.5f, CliffNoise(p, 91) - 0.5f) * half;
+                    float yaw = CliffNoise(p, 981) * Mathf.PI;
+                    float aspect = 0.54f + CliffNoise(p, 323) * 0.36f;
+                    var summit = p + Vector3.up * height;
+                    RimPoint prev = default;
+                    const int sides = 14;
+                    for (int k = 0; k <= sides; k++)
                     {
-                        SandstoneFace(prev, point);
-                        int j = cliffVertices.Count;
-                        cliffVertices.Add(summit); cliffVertices.Add(prev.top); cliffVertices.Add(point.top);
-                        for (int v = 0; v < 3; v++)
+                        float angle = (k % sides) * 2f * Mathf.PI / sides;
+                        var dir = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * V(Mathf.Cos(angle), -Mathf.Sin(angle) * aspect);
+                        float r = radius * (0.72f + CliffNoise(p + dir, 43) * 0.29f);
+                        var point = new RimPoint
                         {
-                            cliffUV.Add(new Vector2(0.35f, 0.95f));
-                            cliffIndices.Add(j + v);
+                            foot = p + dir * r,
+                            top = summit + dir * (r * 0.61f) + Vector3.up * (dir.z * height * 0.09f),
+                            fold = CliffNoise(p + dir, 32)
+                        };
+                        if (k > 0)
+                        {
+                            SandstoneFace(prev, point);
+                            int j = cliffVertices.Count;
+                            cliffVertices.Add(summit); cliffVertices.Add(prev.top); cliffVertices.Add(point.top);
+                            for (int v = 0; v < 3; v++)
+                            {
+                                cliffUV.Add(new Vector2(0.35f, 0.95f));
+                                cliffIndices.Add(j + v);
+                            }
                         }
+                        prev = point;
                     }
-                    prev = point;
+                    for (int j = 0; j < 5; j++)
+                    {
+                        float a = yaw + j * 1.32f;
+                        Talus(p + V(Mathf.Cos(a), Mathf.Sin(a)) * radius * 0.8f, radius * (0.18f + 0.30f * CliffNoise(p, j)));
+                    }
                 }
-                for (int j = 0; j < 5; j++)
-                {
-                    float a = yaw + j * 1.32f;
-                    Talus(p + V(Mathf.Cos(a), Mathf.Sin(a)) * radius * 0.8f, radius * (0.18f + 0.30f * CliffNoise(p, j)));
-                }
-            }
             FinishCliffs();
         }
 
@@ -99,14 +100,14 @@ namespace DeepColony.Game
             float height = 0;
             var outward = Vector3.zero;
             for (int x = 0; x <= 1; x++)
-            for (int z = 0; z <= 1; z++)
-            {
-                int index = (by + z * (int)diagonal.z) * n + bx + x * (int)diagonal.x;
-                if (s.Terrain[index] == 0) continue;
-                count++;
-                height = Mathf.Max(height, HeightAt(index, pos));
-                outward += V(diagonal.x * (1 - 2 * x), diagonal.z * (1 - 2 * z));
-            }
+                for (int z = 0; z <= 1; z++)
+                {
+                    int index = (by + z * (int)diagonal.z) * n + bx + x * (int)diagonal.x;
+                    if (s.Terrain[index] == 0) continue;
+                    count++;
+                    height = Mathf.Max(height, HeightAt(index, pos));
+                    outward += V(diagonal.x * (1 - 2 * x), diagonal.z * (1 - 2 * z));
+                }
             // 대각선으로만 맞닿는 두 언덕은 각자의 끝을 깎는다.
             bool tip = count == 1 || (count == 2 && outward == Vector3.zero);
             if (tip) outward = diagonal;
@@ -114,8 +115,10 @@ namespace DeepColony.Game
             float noise = CliffNoise(pos, 257);
             float inset = tip ? 0.64f + noise * 0.22f : count == 3 ? -0.26f : 0.06f + noise * 0.26f;
             var top = pos - outward * (half * inset) + Vector3.up * height;
-            return new RimPoint {
-                top = top, fold = noise,
+            return new RimPoint
+            {
+                top = top,
+                fold = noise,
                 foot = pos + outward * (half * (tip ? -0.24f : count == 3 ? 0.43f : 0.15f))
             };
         }
@@ -283,13 +286,13 @@ namespace DeepColony.Game
             cliffVertices.Clear(); cliffIndices.Clear(); cliffUV.Clear();
             cliffVertices.TrimExcess(); cliffIndices.TrimExcess(); cliffUV.TrimExcess();
             strata = new Texture2D(8, SandstoneColors.Length, TextureFormat.RGBA32, false)
-                { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             for (int y = 0; y < SandstoneColors.Length; y++)
-            for (int x = 0; x < 8; x++)
-            {
-                Color c = SandstoneColors[y];
-                strata.SetPixel(x, y, c * (0.82f + x * 0.048f));
-            }
+                for (int x = 0; x < 8; x++)
+                {
+                    Color c = SandstoneColors[y];
+                    strata.SetPixel(x, y, c * (0.82f + x * 0.048f));
+                }
             strata.Apply(false, true);
             cliffSurface = new Material(soilMaterial) { hideFlags = HideFlags.DontSave };
             cliffSurface.SetTexture("_BaseMap", strata);

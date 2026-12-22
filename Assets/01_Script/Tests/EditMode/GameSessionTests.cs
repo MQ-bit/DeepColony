@@ -26,7 +26,7 @@ public class GameSessionTests
     void ClearRocks(int lx, int ly, int w = 2, int h = 2)
     {
         for (int y = Gy(ly); y < Gy(ly) + h; y++)
-        for (int x = Gx(lx); x < Gx(lx) + w; x++) s.State.rocks[y * s.GridSide + x] = 0f;
+            for (int x = Gx(lx); x < Gx(lx) + w; x++) s.State.rocks[y * s.GridSide + x] = 0f;
     }
 
     string Mine(int lx, int ly)
@@ -70,8 +70,8 @@ public class GameSessionTests
         Assert.AreEqual(80, s.GridSide);
         int reserved = 0;
         for (int y = 0; y < s.GridSide; y++)
-        for (int x = 0; x < s.GridSide; x++)
-            if (s.IsReservedCell(x, y)) reserved++;
+            for (int x = 0; x < s.GridSide; x++)
+                if (s.IsReservedCell(x, y)) reserved++;
         Assert.AreEqual(16, reserved);
         s.State.ore = 10000;
         ClearRocks(0, 0, 4, 4);
@@ -81,12 +81,12 @@ public class GameSessionTests
             Assert.IsNull(s.Build(32, 32, type));
             var b = s.BuildingAt(32, 32);
             for (int x = 32; x < 32 + w; x++)
-            for (int y = 32; y < 32 + h; y++)
-            {
-                Assert.AreSame(b, s.BuildingAt(x, y));
-                Assert.IsFalse(s.CanBuildAt(x, y));
-                Assert.IsFalse(s.CanPlaceMinerAt(x, y));
-            }
+                for (int y = 32; y < 32 + h; y++)
+                {
+                    Assert.AreSame(b, s.BuildingAt(x, y));
+                    Assert.IsFalse(s.CanBuildAt(x, y));
+                    Assert.IsFalse(s.CanPlaceMinerAt(x, y));
+                }
             Assert.IsNull(s.BuildingAt(32 + w, 32));
             Assert.IsNull(s.BuildingAt(32, 32 + h));
             s.DemolishBuilding(b);
@@ -422,13 +422,13 @@ public class GameSessionTests
         var game = new GameSession(new GameConfig { mapSeed = 5 });
         var seen = new System.Collections.Generic.HashSet<int>();
         for (int ly = 0; ly < 16; ly += 2)
-        for (int lx = 0; lx < 16; lx += 2)
-        {
-            if (game.DepositAt(32 + lx, 32 + ly) != Deposit.None) continue;
-            float amount = game.GroundAt(32 + lx, 32 + ly);
-            Assert.That(amount, Is.InRange(240f * 0.7f - 0.1f, 240f * 1.3f + 0.1f));
-            seen.Add((int)amount);
-        }
+            for (int lx = 0; lx < 16; lx += 2)
+            {
+                if (game.DepositAt(32 + lx, 32 + ly) != Deposit.None) continue;
+                float amount = game.GroundAt(32 + lx, 32 + ly);
+                Assert.That(amount, Is.InRange(240f * 0.7f - 0.1f, 240f * 1.3f + 0.1f));
+                seen.Add((int)amount);
+            }
         Assert.Greater(seen.Count, 30);
     }
 
@@ -1879,14 +1879,14 @@ public class GameSessionTests
             {
                 int raised = 0;
                 for (int by = 0; by < per; by++)
-                for (int bx = 0; bx < per; bx++)
-                {
-                    int x = r % 5 * per + bx, y = r / 5 * per + by, v = a[y * n + x];
-                    bool center = bx >= 3 && bx <= 4 && by >= 3 && by <= 4;
-                    if (center) Assert.AreEqual(0, v, $"시드 {seed} 칸 {r} 가운데는 평지");
-                    if (v > 0) raised++;
-                    Assert.That(v, Is.InRange(0, 1));
-                }
+                    for (int bx = 0; bx < per; bx++)
+                    {
+                        int x = r % 5 * per + bx, y = r / 5 * per + by, v = a[y * n + x];
+                        bool center = bx >= 3 && bx <= 4 && by >= 3 && by <= 4;
+                        if (center) Assert.AreEqual(0, v, $"시드 {seed} 칸 {r} 가운데는 평지");
+                        if (v > 0) raised++;
+                        Assert.That(v, Is.InRange(0, 1));
+                    }
                 Assert.LessOrEqual(raised, TerrainGen.MaxRaisedPerRegion, $"시드 {seed} 칸 {r}");
                 raisedAll += raised;
             }
@@ -2040,12 +2040,12 @@ public class GameSessionTests
             s = new GameSession(new GameConfig { mapSeed = seed });
             s.State.ore = 1000f;
             for (int ly = 0; ly < 8; ly++)
-            for (int lx = 0; lx < 8; lx++)
-                if (s.LevelAt(Gx(lx), Gy(ly)) > 0)
-                {
-                    Assert.IsNotNull(s.Build(Gx(lx), Gy(ly), BuildingType.Gun));
-                    return;
-                }
+                for (int lx = 0; lx < 8; lx++)
+                    if (s.LevelAt(Gx(lx), Gy(ly)) > 0)
+                    {
+                        Assert.IsNotNull(s.Build(Gx(lx), Gy(ly), BuildingType.Gun));
+                        return;
+                    }
         }
         Assert.Fail("시작 칸에 대지가 있는 시드를 못 찾음");
     }
