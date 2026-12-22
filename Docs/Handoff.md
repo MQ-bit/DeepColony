@@ -38,7 +38,7 @@ cd DeepColony
 | `Ingame/WorldView*.cs` | 상태를 읽어 화면에 그리기만 한다. 파일별 담당은 Fx(사격 효과), Economy(돌·낮밤 조명), Mechs(메카 표시), Worker(작업 로봇), Cliffs(지형) |
 | `Ingame/GameBootstrap.cs` | 입력, 카메라, `Session.Tick` 호출, `View.Sync` 호출 |
 | `UI/GameHud.cs` | IMGUI로 만든 임시 HUD |
-| `UI/MiniMap.cs` | 왼쪽 위 미니맵. 시설·메카·적을 텍스처 한 장에 찍는다 |
+| `UI/MiniMap.cs` | 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
 | `Ingame/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
 | `Editor/ColonyMechBuilder.cs` | `Assets/03_Model/ColonyMechs/` 메카 프리팹을 생성한다 |
 
