@@ -250,10 +250,17 @@ namespace DeepColony.Game
         void Hit(Enemy e, Vector3 from, float power)
         {
             if (!enemyObjs.TryGetValue(e, out var go)) return;
+            bool rigged = go.TryGetComponent<MonsterRig>(out var rig);
             // 연사에 맞는 동안 하얗게 켜져 있기만 하면 맞는 박자가 보이지 않는다
-            if (!enemyFlash.ContainsKey(e)) enemyFlash[e] = FlashTime;
+            if (!enemyFlash.ContainsKey(e))
+            {
+                // 불길에 스친 무리가 한꺼번에 하얘지면 화면이 번쩍이는 것처럼 보여서 움찔하기만 한다
+                bool grazed = power < 0.15f;
+                enemyFlash[e] = grazed ? 0f : FlashTime;
+                if (grazed && rigged) rig.Flinch();
+            }
             lastHitFrom[e] = from;
-            if (go.TryGetComponent<MonsterRig>(out var rig)) rig.Knock(go.transform.InverseTransformDirection(Away(go.transform.position, from)) * power);
+            if (rigged) rig.Knock(go.transform.InverseTransformDirection(Away(go.transform.position, from)) * power);
         }
 
         /// <summary>폭발에 휘말린 적을 바깥으로 날린다. 다음 Sync 전에 불러야 방금 죽은 적도 날아간다. shell은 지상만 맞히는 박격포탄이다.</summary>
