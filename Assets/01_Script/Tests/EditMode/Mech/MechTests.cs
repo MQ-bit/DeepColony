@@ -119,10 +119,9 @@ public class MechTests : SessionTestBase
     {
         Bay();
         var m = Spawn(MechType.Kestrel, -12f, 0f);
-        // 꺼진 채굴기 네 대로 메카가 선 칸을 바람개비처럼 둘러막는다
+        // 시설은 지나갈 수 있으므로 메카가 선 자리만 비탈 없는 절벽 위로 올린다
         int x = (int)((m.x + s.Map.HalfWorld) / s.Config.cellSize), y = (int)((m.z + s.Map.HalfWorld) / s.Config.cellSize);
-        foreach (var (gx, gy) in new[] { (x - 2, y), (x, y + 1), (x + 1, y - 1), (x - 1, y - 2) })
-            s.State.miners.Add(new Miner { gx = gx, gy = gy, region = s.Map.RegionOfCell(gx, gy) });
+        s.Map.Terrain[y / 2 * s.Map.BlocksPerSide + x / 2] = 1;
         s.Squad.OrderDismantle(m);
         Run(2f);
         Assert.IsTrue(s.State.mechs.Contains(m));

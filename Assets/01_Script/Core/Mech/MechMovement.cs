@@ -19,29 +19,32 @@ namespace DeepColony.Core
         }
 
         int[] pathPrev, pathDepth;
-        bool[] solid;
+        bool[] solid, wall;
         readonly Stack<int> pathNear = new Stack<int>(), pathFar = new Stack<int>();
 
         void MarkSolid()
         {
             int n = map.GridSide, c = config.cellsPerRegion;
             solid ??= new bool[n * n];
+            wall ??= new bool[n * n];
             Array.Clear(solid, 0, solid.Length);
-            void Mark(int gx, int gy, int w, int h)
+            Array.Clear(wall, 0, wall.Length);
+            void Mark(int gx, int gy, int w, int h, bool hq = false)
             {
                 for (int y = gy; y < gy + h; y++)
-                    for (int x = gx; x < gx + w; x++) solid[y * n + x] = true;
+                    for (int x = gx; x < gx + w; x++) (solid[y * n + x], wall[y * n + x]) = (true, hq);
             }
             var start = state.regions[state.startRegion];
-            if (!state.hqLost) Mark(start.x * c + (c - HqSize) / 2, start.y * c + (c - HqSize) / 2, HqSize, HqSize);
-            foreach (var b in state.buildings) Mark(b.gx, b.gy, SizeOf(b.type).w, SizeOf(b.type).h);
+            if (!state.hqLost) Mark(start.x * c + (c - HqSize) / 2, start.y * c + (c - HqSize) / 2, HqSize, HqSize, true);
+            foreach (var b in state.buildings) Mark(b.gx, b.gy, SizeOf(b.type).w, SizeOf(b.type).h, b.type == BuildingType.Hq);
             foreach (var m in state.miners) Mark(m.gx, m.gy, MinerSize, MinerSize);
         }
 
-        // 시설이 덮은 자리에 서 있던 메카는 빠져나올 수 있게 막힌 칸끼리는 지나게 둔다
+        // 시설은 지나가고 본부만 돌아간다. 시설에 둘러싸인 메카가 갇히지 않게 하려는 것이다.
+        // 본부가 덮은 자리에 서 있던 메카는 빠져나올 수 있게 본부 칸끼리는 지나게 둔다
         bool CanWalk(int from, int dir, int to)
         {
-            if (solid[to] && !solid[from]) return false;
+            if (wall[to] && !wall[from]) return false;
             int n = map.BlocksPerSide;
             int Block(int cell) => cell / map.GridSide / 2 * n + cell % map.GridSide / 2;
             return Block(from) == Block(to) || TerrainGen.CanStep(map.Terrain, map.RampDirs, n, Block(from), dir);
@@ -112,10 +115,10 @@ namespace DeepColony.Core
             foreach (var m in state.mechs)
             {
                 if (!m.Active) continue;
-                // 걷는 사이 길목에, 또는 서 있는 자리에 시설이 들어서면 길을 다시 찾는다
-                bool inside = map.IsBlocked(map.CellOf(m.x, m.z));
-                if (m.moving && !inside && m.path.Count > 0 && map.IsBlocked(m.path[0])) PathTo(m, m.tx, m.tz);
-                else if (!m.moving && inside) PathTo(m, m.x, m.z);
+                // 걷는 사이 멈출 자리에 시설이, 길목에 본부가 들어서면 길을 다시 찾는다. 시설 안에서 멈추면 밖으로 나간다
+                int here = map.CellOf(m.x, m.z);
+                if (!m.moving ? map.IsBlocked(here) : map.IsBlocked(map.CellOf(m.tx, m.tz)) || (m.path.Count > 0 && map.IsWall(m.path[0]) && !map.IsWall(here)))
+                    PathTo(m, m.moving ? m.tx : m.x, m.moving ? m.tz : m.z);
                 if (!m.moving) continue;
                 float step = config.mechs[(int)m.type].speed * dt;
                 while (step > 0f)
