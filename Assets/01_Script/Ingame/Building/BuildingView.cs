@@ -148,6 +148,7 @@ namespace DeepColony.Game
             }
             beam.gameObject.SetActive(firing);
             if (!firing) return;
+            if (Time.deltaTime > 0f) SoundManager.Laser();
             var muzzle = head.TransformPoint(BuildingModels.LaserMuzzle);
             var to = monsters.AimPoint(target);
             float width = (b.level > 1 ? 0.55f : 0.4f) * (1f + 0.15f * Mathf.Sin(Time.time * 40f)) * (1f + 0.7f * stage.Heat);
@@ -165,7 +166,6 @@ namespace DeepColony.Game
                 fx.HitMonster(target, muzzle, 0.15f);
                 fx.Flare(muzzle, 3.5f, 0.25f);
                 fx.Flare(to, 3.5f, 0.25f);
-                SoundManager.Play(Sfx.Kestrel);
             }
             gunCooldown[b] = cd;
         }

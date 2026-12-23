@@ -142,6 +142,13 @@ namespace DeepColony.Game
             return b;
         }
 
+        protected string Buy(Research r)
+        {
+            string err = S.Lab.BuyResearch(r);
+            if (err == null) SoundManager.Play(Sfx.Upgrade);
+            return err;
+        }
+
         protected void Do(string err)
         {
             if (err != null) hud.Reject(err);

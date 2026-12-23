@@ -138,7 +138,7 @@ namespace DeepColony.Game
             foreach (var n in Session.Notices) hud.Toast(n);
             Session.Notices.Clear();
             View.Sync(Sel, hover, aim);
-            sound.Sync(Session.State);
+            sound.Sync(Session);
             rig.Update();
         }
 

@@ -9,8 +9,9 @@ namespace DeepColony.Game
     public enum Sfx
     {
         Gun, HqGun, Emergency, Kestrel, Bastion, MechDown,
-        NibblerAttack, SpitterAttack, StomperAttack, FlapperAttack, SmallDeath, StomperDeath,
-        Place, Built, Collapse, HqDown, Alarm, Win, GameOver, Click, Fail
+        NibblerAttack, SpitterAttack, StomperAttack, FlapperAttack, ShellHit, SmallDeath, StomperDeath,
+        Place, Built, Collapse, HqDown, Alarm, Win, GameOver, Click, Fail,
+        AllOut, Upgrade, RankUp, Breakthrough, Select, Move, MechOut, EngineerOut, Muster, Quake, Success, Demolish
     }
 
     // 게임의 모든 소리를 맡는 싱글톤. 화면 클래스는 SoundManager.Play만 부르고, 경보나 완공처럼 상태로 알 수 있는 것은 여기서 알아챈다.
@@ -22,7 +23,7 @@ namespace DeepColony.Game
         const float Master = 0.75f, SfxVolume = 0.8f;
         // 포탑이 많아도 같은 소리는 이 간격보다 촘촘히 내지 않는다
         const float MinGap = 0.06f;
-        const float FlameHold = 0.2f, FlameFade = 0.1f;
+        const float LoopHold = 0.2f, LoopFade = 0.1f;
         const string MuteKey = "mute";
 
         // 음량은 원곡마다 다른 크기를 맞춘 값이다
@@ -38,10 +39,12 @@ namespace DeepColony.Game
         readonly float[] lastPlayed = new float[Enum.GetValues(typeof(Sfx)).Length];
         readonly Dictionary<object, bool> built = new Dictionary<object, bool>();
         Playlist calm, battle;
-        AudioSource flame;
-        float flameUntil;
+        Loop flame, laser;
         GameState seen;
         Phase phase;
+        int rank, crew, crewQueue, musteredWave;
+        float allOut;
+        bool quaking;
 
         void Awake()
         {
@@ -52,9 +55,8 @@ namespace DeepColony.Game
                 lastPlayed[i] = -1f;
             }
             for (int i = 0; i < Voices; i++) voices[i] = AddSource();
-            flame = AddSource();
-            flame.clip = Resources.Load<AudioClip>("Sfx/Flame");
-            flame.loop = true;
+            flame = new Loop(AddSource(), "Flame");
+            laser = new Loop(AddSource(), "Laser");
             calm = new Playlist(AddSource(), Calm);
             battle = new Playlist(AddSource(), Battle);
             AudioListener.volume = PlayerPrefs.GetInt(MuteKey, 0) == 1 ? 0f : Master;
@@ -80,7 +82,13 @@ namespace DeepColony.Game
         /// <summary>화염을 쏘는 동안 계속 부른다. 부르지 않으면 곧 꺼진다.</summary>
         public static void Flame()
         {
-            if (Instance != null) Instance.flameUntil = Time.unscaledTime + FlameHold;
+            if (Instance != null) Instance.flame.Hold();
+        }
+
+        /// <summary>광선을 쏘는 동안 계속 부른다. 부르지 않으면 곧 꺼진다.</summary>
+        public static void Laser()
+        {
+            if (Instance != null) Instance.laser.Hold();
         }
 
         public static bool Muted => AudioListener.volume <= 0f;
@@ -107,14 +115,16 @@ namespace DeepColony.Game
         }
 
         /// <summary>매 프레임 한 번, 화면을 갱신한 뒤에 부른다.</summary>
-        public void Sync(GameState s)
+        public void Sync(GameSession session)
         {
+            var s = session.State;
             bool fresh = s != seen;
             if (fresh)
             {
                 seen = s;
                 phase = s.phase;
                 built.Clear();
+                musteredWave = 0;
             }
             foreach (var b in s.buildings) WatchSite(b, b.Built, fresh);
             foreach (var m in s.miners) WatchSite(m, m.Built, fresh);
@@ -125,12 +135,34 @@ namespace DeepColony.Game
                 else if (phase == Phase.Maintenance) PlayOne(Sfx.Win);
                 else if (phase == Phase.Lost) PlayOne(Sfx.GameOver);
             }
+            WatchEvents(session, fresh);
 
             float dt = Time.unscaledDeltaTime;
             bool fighting = phase == Phase.Alarm || phase == Phase.Combat;
             calm.Sync(!fighting && !s.Over, dt);
             battle.Sync(fighting, dt);
-            BurnFlame(dt);
+            flame.Sync(dt);
+            laser.Sync(dt);
+        }
+
+        void WatchEvents(GameSession session, bool fresh)
+        {
+            var s = session.State;
+            bool quake = session.Invasion.DisasterActive;
+            if (!fresh)
+            {
+                if (s.mineRank > rank) PlayOne(Sfx.RankUp);
+                // 메카를 해체해도 엔지니어가 늘어서 대기열이 줄었는지 함께 본다
+                if (s.crew > crew && s.crewQueue.Count < crewQueue) PlayOne(Sfx.EngineerOut);
+                if (s.allOut > allOut) PlayOne(Sfx.AllOut);
+                if (quake && !quaking) PlayOne(Sfx.Quake);
+                if (musteredWave != s.waveNumber && s.enemies.Exists(e => e.waited > 0f && !e.charging))
+                {
+                    musteredWave = s.waveNumber;
+                    PlayOne(Sfx.Muster);
+                }
+            }
+            (rank, crew, crewQueue, allOut, quaking) = (s.mineRank, s.crew, s.crewQueue.Count, s.allOut, quake);
         }
 
         void WatchSite(object site, bool done, bool fresh)
@@ -142,16 +174,32 @@ namespace DeepColony.Game
             else if (done && !was) PlayOne(Sfx.Built);
         }
 
-        void BurnFlame(float dt)
+        // 여럿이 함께 쏴도 하나만 이어서 튼다
+        class Loop
         {
-            bool on = Time.unscaledTime < flameUntil;
-            flame.volume = Mathf.MoveTowards(flame.volume, on ? EffectVolume : 0f, dt / FlameFade);
-            if (on && !flame.isPlaying)
+            readonly AudioSource source;
+            float until;
+
+            public Loop(AudioSource source, string clip)
             {
-                flame.volume = 0f;
-                flame.Play();
+                this.source = source;
+                source.clip = Resources.Load<AudioClip>("Sfx/" + clip);
+                source.loop = true;
             }
-            else if (!on && flame.volume <= 0f && flame.isPlaying) flame.Stop();
+
+            public void Hold() => until = Time.unscaledTime + LoopHold;
+
+            public void Sync(float dt)
+            {
+                bool on = Time.unscaledTime < until;
+                source.volume = Mathf.MoveTowards(source.volume, on ? EffectVolume : 0f, dt / LoopFade);
+                if (on && !source.isPlaying)
+                {
+                    source.volume = 0f;
+                    source.Play();
+                }
+                else if (!on && source.volume <= 0f && source.isPlaying) source.Stop();
+            }
         }
 
 #if !UNITY_EDITOR
