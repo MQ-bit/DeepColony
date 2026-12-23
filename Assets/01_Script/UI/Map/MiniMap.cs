@@ -119,22 +119,20 @@ namespace DeepColony.Game
                 }
         }
 
-        // 지금 화면에 보이는 땅. 카메라가 기울어 있어 사다리꼴이 된다
+        // 화면에 보이는 땅은 원래 사다리꼴이지만, 한눈에 읽히게 화면 가운데의 너비와 높이로 만든 사각형으로 보여 준다
         void DrawView(Camera cam)
         {
-            var corners = new Vector2Int[4];
-            for (int i = 0; i < 4; i++)
+            Vector2Int At(float u, float v)
             {
-                var ray = cam.ViewportPointToRay(new Vector3(i == 1 || i == 2 ? 1f : 0f, i < 2 ? 0f : 1f));
+                var ray = cam.ViewportPointToRay(new Vector3(u, v));
                 var p = ray.GetPoint(-ray.origin.y / Mathf.Min(ray.direction.y, -0.05f));
-                corners[i] = ToPixel(p.x, p.z);
+                return ToPixel(p.x, p.z);
             }
-            for (int i = 0; i < 4; i++)
-            {
-                Vector2Int a = corners[i], b = corners[(i + 1) % 4];
-                int steps = Mathf.Max(1, Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y));
-                for (int k = 0; k <= steps; k++) Fill(a.x + (b.x - a.x) * k / steps, a.y + (b.y - a.y) * k / steps, 1, 1, ViewColor);
-            }
+            int x0 = At(0f, 0.5f).x, x1 = At(1f, 0.5f).x, y0 = At(0.5f, 0f).y, y1 = At(0.5f, 1f).y;
+            Fill(x0, y0, x1 - x0 + 1, 1, ViewColor);
+            Fill(x0, y1, x1 - x0 + 1, 1, ViewColor);
+            Fill(x0, y0, 1, y1 - y0 + 1, ViewColor);
+            Fill(x1, y0, 1, y1 - y0 + 1, ViewColor);
         }
 
         Vector2Int ToPixel(float x, float z) =>
