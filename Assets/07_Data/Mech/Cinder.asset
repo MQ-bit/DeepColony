@@ -17,7 +17,7 @@ MonoBehaviour:
     ore: 130
     crystal: 3
     crew: 2
-    power: 2
+    power: 0
     buildTime: 12
     hp: 80
     dps: 14

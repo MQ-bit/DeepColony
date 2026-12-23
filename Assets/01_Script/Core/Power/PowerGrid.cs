@@ -239,7 +239,7 @@ namespace DeepColony.Core
                 var m = LowestTierActiveMiner();
                 if (m != null) { m.enabled = false; m.starved = true; continue; }
                 Mech lastMech = null;
-                foreach (var x in state.mechs) if (x.Active) lastMech = x;
+                foreach (var x in state.mechs) if (x.Active && PowerOf(x) > 0) lastMech = x;
                 if (lastMech != null) { lastMech.enabled = false; lastMech.starved = true; continue; }
                 Building last = null;
                 foreach (var b in state.buildings) if (b.Active && PowerOf(b) > 0) last = b;

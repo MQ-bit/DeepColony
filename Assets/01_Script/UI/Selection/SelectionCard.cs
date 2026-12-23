@@ -293,7 +293,7 @@ namespace DeepColony.Game
                 Thumb(make, t.ToString());
                 Text(make, "item-name", () => Names.Of(t));
                 Prices(make, m.ore, m.crystal, 0, m.crew);
-                Tip(make, () => $"{MechInfo[(int)t]}\nHP {S.Lab.MaxHpOf(t):0} · 초당 피해 {S.Lab.DpsOf(t):0.#} · 사거리 {S.Lab.RangeOf(t):0.#} · 전력 {m.power} · {m.buildTime:0.#}초");
+                Tip(make, () => $"{MechInfo[(int)t]}\nHP {S.Lab.MaxHpOf(t):0} · 초당 피해 {S.Lab.DpsOf(t):0.#} · 사거리 {S.Lab.RangeOf(t):0.#}{(m.power > 0 ? $" · 전력 {m.power}" : "")} · {m.buildTime:0.#}초");
             }
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.Factory.CancelMech(b, i));
             var sortie = Box(actions, "sortie");
