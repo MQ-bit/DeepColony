@@ -37,7 +37,7 @@ public class ResearchTests : SessionTestBase
         FinishSites();
         var miner = s.Map.MinerAt(gx, gy);
         var gun = s.Map.BuildingAt(Gx(0), Gy(0));
-        float rocks = s.Mining.RockIncome, reserve = s.Ore.ReserveOf(miner), gunHp = s.Lab.MaxHpOf(gun);
+        float rocks = s.Mining.RockIncome, gunHp = s.Lab.MaxHpOf(gun);
         var mech = new Mech { id = 900, type = MechType.Bastion, hp = 100f, maxHp = 240f, enabled = true };
         s.State.mechs.Add(mech);
         s.State.hp = 50f;
@@ -45,7 +45,6 @@ public class ResearchTests : SessionTestBase
 
         Assert.AreEqual(3.75f, s.Mining.OreRateOf(miner), 0.001f);
         Assert.AreEqual(rocks * 1.25f, s.Mining.RockIncome, 0.001f);
-        Assert.AreEqual(reserve * 1.25f, s.Ore.ReserveOf(miner), 0.1f, "빨리 마르지 않고 얻는 양이 는다");
         Assert.AreEqual(1.25f * s.Config.Of(BuildingType.Gun).dps, s.Lab.GunDps(1), 0.001f);
         Assert.AreEqual(1.25f * s.Config.hq.hp, s.Lab.HqMaxHp);
         Assert.AreEqual(50f + 0.25f * s.Config.hq.hp, s.State.hp, 0.01f);
@@ -76,6 +75,23 @@ public class ResearchTests : SessionTestBase
     }
 
     [Test]
+    public void CraftCrystals_TradesOre_AndGetsPricier()
+    {
+        s.State.ore = 420f;
+        int crystals = s.State.crystals;
+        Assert.IsNull(s.Lab.CraftCrystals());
+        Assert.AreEqual(crystals + 5, s.State.crystals);
+        Assert.AreEqual(220f, s.State.ore, 0.01f);
+        Assert.AreEqual(220f, s.Lab.CrystalCraftCost);
+        Assert.IsNull(s.Lab.CraftCrystals());
+        Assert.IsNotNull(s.Lab.CraftCrystals(), "광물 부족");
+        Assert.AreEqual(crystals + 10, s.State.crystals);
+        s.State.hqLost = true;
+        s.State.ore = 1000f;
+        Assert.IsNotNull(s.Lab.CraftCrystals(), "본부가 없으면 못 만든다");
+    }
+
+    [Test]
     public void MineRank_RaisesIncome_AndOpensUpgrades()
     {
         s.State.ore = 5000f;
@@ -87,12 +103,12 @@ public class ResearchTests : SessionTestBase
         Run(0.2f);
         Assert.AreEqual(1, s.State.mineRank);
         Assert.AreEqual(income * 1.25f, s.Mining.RockIncome, 0.001f);
-        Assert.AreEqual(1500f, s.Lab.NextRankOre);
+        Assert.AreEqual(2000f, s.Lab.NextRankOre);
         Assert.IsNull(s.Lab.BuyResearch(Research.Work));
         Assert.AreEqual(income * 1.25f * 1.25f, s.Mining.RockIncome, 0.001f);
         Assert.GreaterOrEqual(s.State.bestIncome, income);
 
-        s.State.totalOreMined = 14000f;
+        s.State.totalOreMined = 33000f;
         Run(0.1f);
         Assert.AreEqual(4, s.State.mineRank, "한 번에 여러 등급을 오른다");
         foreach (Research r in System.Enum.GetValues(typeof(Research))) Assert.IsTrue(s.Lab.IsOpen(r));

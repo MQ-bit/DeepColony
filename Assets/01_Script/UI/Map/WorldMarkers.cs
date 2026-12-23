@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace DeepColony.Game
 {
-    // 월드 위에 겹쳐 그리는 표시: 침공 방향, 선택 상자, 커서 옆 매장량
+    // 월드 위에 겹쳐 그리는 표시: 침공 방향, 선택 상자, 커서 옆 채굴 속도
     public class WorldMarkers : HudPanel
     {
         // 방향 표시의 중심에서 글자 아래까지의 길이
@@ -102,16 +102,12 @@ namespace DeepColony.Game
             dragBox.style.height = b.y - a.y;
         }
 
-        // 채굴기를 놓을 자리를 고르는 동안 커서 옆에 그 자리의 매장량을 보여 준다
+        // 채굴기를 놓을 자리를 고르는 동안 커서 옆에 그 자리의 채굴 속도를 보여 준다
         void DrawGroundTip()
         {
             string text = null;
             if (Game.Hover is Vector2Int h && !Game.AimingFire && Game.View.Mechs.Picked.Count == 0)
-            {
-                var miner = S.Map.MinerAt(h.x, h.y);
-                if (miner != null) text = $"남은 양 {GroundText(miner.crystal, S.Ore.ReserveOf(miner))}";
-                else if (S.Construction.CanPlaceMinerAt(h.x, h.y)) text = $"매장량 {GroundText(S.Ore.DepositAt(h.x, h.y) == Deposit.Crystal, S.Ore.ReserveAt(h.x, h.y))}";
-            }
+                text = CanMineAround(h.x, h.y) ? YieldText(h.x, h.y) : null;
             Show(groundTip, text != null);
             if (text == null) return;
             groundTip.text = text;

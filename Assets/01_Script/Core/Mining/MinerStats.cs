@@ -18,7 +18,5 @@ namespace DeepColony.Core
         public int upgradePower;
         public float upgradeOutputMul;
         public float upgradeNoiseMul;
-        /// <summary>깊이 파면 같은 땅에서 이만큼 더 얻는다.</summary>
-        public float upgradeYieldMul;
     }
 }

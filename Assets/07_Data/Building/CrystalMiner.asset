@@ -22,4 +22,3 @@ MonoBehaviour:
     upgradePower: 0
     upgradeOutputMul: 0
     upgradeNoiseMul: 0
-    upgradeYieldMul: 0

@@ -4,102 +4,26 @@ using static DeepColony.Core.ColonyMap;
 
 namespace DeepColony.Core
 {
-    // 광맥·결정맥의 자리와 칸마다 남은 매장량, 땅 위의 돌.
+    // 광맥·결정맥의 자리와 땅 위의 돌.
     public class OreField
     {
         readonly GameConfig config;
         readonly GameState state;
         readonly ColonyMap map;
-        readonly ResearchLab lab;
         readonly Deposit[] deposits;
 
-        internal OreField(GameConfig config, GameState state, ColonyMap map, ResearchLab lab)
+        internal OreField(GameConfig config, GameState state, ColonyMap map)
         {
             this.config = config;
             this.state = state;
             this.map = map;
-            this.lab = lab;
             deposits = new Deposit[map.GridSide * map.GridSide];
             PlaceDeposits();
-            state.ground = new float[map.GridSide * map.GridSide];
-            for (int i = 0; i < state.ground.Length; i++) state.ground[i] = CapacityOf(i % map.GridSide, i / map.GridSide);
             PlaceRocks();
         }
 
-        /// <summary>다 캔 매장물은 None이다.</summary>
-        public Deposit DepositAt(int gx, int gy)
-        {
-            if (!map.InGrid(gx, gy)) return Deposit.None;
-            int i = BlockOf(gx, gy);
-            return deposits[i] != Deposit.None && state.ground[i] > 0f ? deposits[i] : Deposit.None;
-        }
-
-        int BlockOf(int gx, int gy) => (gy - gy % MinerSize) * map.GridSide + gx - gx % MinerSize;
-
-        // 칸 하나에 처음 묻힌 양
-        float CapacityOf(int gx, int gy)
-        {
-            int block = BlockOf(gx, gy), region = map.RegionOfCell(gx, gy);
-            float rate = config.tierRate[state.regions[region].tier];
-            float total = deposits[block] switch
-            {
-                Deposit.Crystal => config.crystalGround,
-                Deposit.Vein => rate * map.VeinBonus(region) * config.veinGroundTime,
-                _ => rate * config.groundTime
-            };
-            // 시드 0은 고정 배치라 매장량도 고르게 둔다
-            if (config.mapSeed != 0)
-            {
-                uint h = (config.mapSeed + 1u) * 2654435761u ^ (uint)(block + 1) * 2246822519u;
-                h ^= h >> 15; h *= 3266489917u; h ^= h >> 13;
-                total *= 1f + config.groundSpread * (h % 1000 / 499.5f - 1f);
-            }
-            return total / (MinerSize * MinerSize);
-        }
-
-        float SumBlock(int gx, int gy, Func<int, int, float> amount)
-        {
-            float sum = 0f;
-            for (int y = gy; y < gy + MinerSize; y++)
-                for (int x = gx; x < gx + MinerSize; x++)
-                    if (map.InGrid(x, y)) sum += amount(x, y);
-            return sum;
-        }
-
-        /// <summary>이 자리에 채굴기를 놓으면 캘 수 있는 양. 결정맥이면 결정 개수다.</summary>
-        public float GroundAt(int gx, int gy)
-        {
-            (gx, gy) = MinerOrigin(gx, gy);
-            return SumBlock(gx, gy, (x, y) => state.ground[y * map.GridSide + x]);
-        }
-
-        /// <summary>강화하지 않은 채굴기를 놓았을 때 실제로 얻는 양.</summary>
-        public float ReserveAt(int gx, int gy) =>
-            GroundAt(gx, gy) * (DepositAt(gx, gy) == Deposit.Crystal ? 1f : lab.MineGain);
-        public float ReserveOf(Miner m) => GroundAt(m.gx, m.gy) * YieldOf(m);
-        /// <summary>처음 묻혀 있던 양 가운데 캐낸 비율.</summary>
-        public float DugOf(Miner m) => 1f - GroundAt(m.gx, m.gy) / SumBlock(m.gx, m.gy, CapacityOf);
-
-        // 채굴량 연구는 캐는 속도와 얻는 양을 함께 늘려, 자리가 마르는 시간은 그대로다
-        internal float YieldOf(Miner m) => m.crystal ? 1f : (m.level > 1 ? config.miner.upgradeYieldMul : 1f) * lab.MineGain;
-
-        // 네 칸이 같은 비율로 줄어 함께 바닥난다
-        internal void DigGround(Miner m, float amount)
-        {
-            float keep = Math.Max(0f, 1f - amount / GroundAt(m.gx, m.gy));
-            for (int y = m.gy; y < m.gy + MinerSize; y++)
-                for (int x = m.gx; x < m.gx + MinerSize; x++)
-                    state.ground[y * map.GridSide + x] *= keep;
-        }
-
-        /// <summary>남은 양을 비우고 구덩이로 남긴다.</summary>
-        internal void MarkExhausted(Miner m)
-        {
-            for (int y = m.gy; y < m.gy + MinerSize; y++)
-                for (int x = m.gx; x < m.gx + MinerSize; x++)
-                    state.ground[y * map.GridSide + x] = 0f;
-            state.pits.Add(m.gy * map.GridSide + m.gx);
-        }
+        public Deposit DepositAt(int gx, int gy) =>
+            map.InGrid(gx, gy) ? deposits[(gy - gy % MinerSize) * map.GridSide + gx - gx % MinerSize] : Deposit.None;
 
         public (int x, int y) MinerOrigin(int gx, int gy) => DepositAt(gx, gy) == Deposit.None
             ? (gx, gy) : (gx - gx % MinerSize, gy - gy % MinerSize);
@@ -110,7 +34,7 @@ namespace DeepColony.Core
             int c = config.cellsPerRegion, ox = region % config.regionsPerSide * c, oy = region / config.regionsPerSide * c;
             for (int ly = 0; ly < c; ly++)
                 for (int lx = 0; lx < c; lx++)
-                    if (deposits[(oy + ly) * map.GridSide + ox + lx] == kind && DepositAt(ox + lx, oy + ly) == kind) list.Add((ox + lx, oy + ly));
+                    if (deposits[(oy + ly) * map.GridSide + ox + lx] == kind) list.Add((ox + lx, oy + ly));
             return list;
         }
 

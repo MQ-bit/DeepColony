@@ -50,10 +50,6 @@ namespace DeepColony.Core
         public float[] rocks = new float[0];
         /// <summary>플레이어가 먼저 캐라고 고른 돌의 칸 번호. 없으면 -1.</summary>
         public int firstRock = -1;
-        /// <summary>칸마다 채굴기가 캘 수 있는 남은 양. 결정맥 칸은 결정 개수다.</summary>
-        public float[] ground = new float[0];
-        /// <summary>채굴기가 다 캐서 구덩이가 남은 자리(2×2의 남서쪽 칸 번호).</summary>
-        public List<int> pits = new List<int>();
         public float stored;
         public int waveSize;
         public float waveHp;
@@ -64,6 +60,8 @@ namespace DeepColony.Core
         public float totalOreMined;
         /// <summary>누적 채굴량으로 오르는 등급. 내려가지 않는다.</summary>
         public int mineRank;
+        /// <summary>결정을 제조한 횟수. 할 때마다 가격이 오른다.</summary>
+        public int crystalCrafts;
         /// <summary>이번 판에서 가장 높았던 초당 광물 수입.</summary>
         public float bestIncome;
         public string lastDamageCause = "";

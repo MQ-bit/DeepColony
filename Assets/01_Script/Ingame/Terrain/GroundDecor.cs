@@ -130,8 +130,7 @@ namespace DeepColony.Game
             }
             for (int i = 0; i < covered.Length; i++)
             {
-                var (gx, gy, go) = cellRocks[i];
-                go.SetActive(!covered[i] && st.ground[gy * s.Map.GridSide + gx] > 0f);
+                cellRocks[i].go.SetActive(!covered[i]);
             }
             for (int i = 0; i < regionDecor.Length; i++)
                 foreach (var d in regionDecor[i]) d.SetActive(!st.regions[i].claimed);

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using static DeepColony.Core.ColonyMap;
 
 namespace DeepColony.Core
@@ -9,23 +8,19 @@ namespace DeepColony.Core
     {
         readonly GameConfig config;
         readonly GameState state;
-        readonly List<string> notices;
         readonly ColonyMap map;
         readonly OreField ore;
         readonly Crew crew;
         readonly ResearchLab lab;
-        readonly Construction construction;
 
-        internal Mining(GameConfig config, GameState state, List<string> notices, ColonyMap map, OreField ore, Crew crew, ResearchLab lab, Construction construction)
+        internal Mining(GameConfig config, GameState state, ColonyMap map, OreField ore, Crew crew, ResearchLab lab)
         {
             this.config = config;
             this.state = state;
-            this.notices = notices;
             this.map = map;
             this.ore = ore;
             this.crew = crew;
             this.lab = lab;
-            this.construction = construction;
         }
 
         public float RockIncome => ore.HarvestCell >= 0 ? crew.IdleCrew * config.rockRate * lab.BonusOf(Research.Work) * lab.MineGain : 0f;
@@ -42,11 +37,13 @@ namespace DeepColony.Core
         public float OreRateOf(Miner m)
         {
             if (m.crystal) return 0f;
-            float r = config.tierRate[map.TierOf(m)];
-            if (m.onVein) r *= map.VeinBonus(m.region);
-            if (m.level > 1) r *= config.miner.upgradeOutputMul;
-            return r * lab.MineGain * DigSpeedOf(m);
+            return BaseRate(m.region, m.onVein) * (m.level > 1 ? config.miner.upgradeOutputMul : 1f) * DigSpeedOf(m);
         }
+
+        /// <summary>이 칸에 강화하지 않은 채굴기를 놓았을 때의 초당 광물.</summary>
+        public float OreRateAt(int gx, int gy) => BaseRate(map.RegionOfCell(gx, gy), ore.DepositAt(gx, gy) == Deposit.Vein);
+
+        float BaseRate(int region, bool vein) => config.tierRate[state.regions[region].tier] * (vein ? map.VeinBonus(region) : 1f) * lab.MineGain;
 
         /// <summary>채굴기가 범위 안에 완전히 들어간 가장 가까운 켜진 채굴 가속기. 없으면 null.</summary>
         public Building DepotFor(Miner m)
@@ -96,10 +93,8 @@ namespace DeepColony.Core
         internal void StepMiners(float dt)
         {
             var s = state;
-            // 다 캔 채굴기는 목록에서 빠지므로 뒤에서부터 돈다
-            for (int i = s.miners.Count - 1; i >= 0; i--)
+            foreach (var m in s.miners)
             {
-                var m = s.miners[i];
                 if (!m.Active) continue;
                 float interval = config.Of(m).crystalInterval;
                 if (m.crystal || m.level > 1) m.crystalProgress += dt * DigSpeedOf(m);
@@ -107,24 +102,11 @@ namespace DeepColony.Core
                 {
                     m.crystalProgress -= interval;
                     s.crystals++;
-                    if (m.crystal) ore.DigGround(m, 1f);
                 }
-                if (!m.crystal)
-                {
-                    float o = Math.Min(OreRateOf(m) * dt, ore.ReserveOf(m));
-                    s.ore += o;
-                    s.totalOreMined += o;
-                    ore.DigGround(m, o / ore.YieldOf(m));
-                }
-                if (ore.ReserveOf(m) < (m.crystal ? 0.99f : 0.01f)) Exhaust(m);
+                float o = OreRateOf(m) * dt;
+                s.ore += o;
+                s.totalOreMined += o;
             }
-        }
-
-        void Exhaust(Miner m)
-        {
-            ore.MarkExhausted(m);
-            notices.Add($"{(m.crystal ? "제노 결정맥" : m.onVein ? "황금 페라이트 광맥" : "땅")}을 다 캤습니다 — 채굴기 철거, 광물 +{Math.Floor(m.spent / 2f)}");
-            construction.DemolishMiner(m);
         }
     }
 }

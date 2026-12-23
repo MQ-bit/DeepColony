@@ -51,6 +51,7 @@ namespace DeepColony.Game
         Vector2Int? hover;
         public Vector2Int? Hover => hover;
         Vector2? press;
+        Vector3? aim;
 
         static float PixelScale => Screen.height / 720f;
 
@@ -120,7 +121,7 @@ namespace DeepColony.Game
             }
             foreach (var n in Session.Notices) hud.Toast(n);
             Session.Notices.Clear();
-            View.Sync(Sel, hover);
+            View.Sync(Sel, hover, aim);
             sound.Sync(Session.State);
             rig.Update();
         }
@@ -142,11 +143,14 @@ namespace DeepColony.Game
             if (kb != null && kb.pKey.wasPressedThisFrame) SetPaused(!Paused);
             if (kb != null && kb.mKey.wasPressedThisFrame) SoundManager.ToggleMute();
             hover = null;
+            aim = null;
             if (Paused) return;
+            bool escape = kb != null && kb.escapeKey.wasPressedThisFrame, right = mouse != null && mouse.rightButton.wasPressedThisFrame;
             // 메카를 골라 둔 채 우클릭하면 취소 대신 이동 명령이다
-            bool order = mouse != null && mouse.rightButton.wasPressedThisFrame && !AimingFire && View.Mechs.Picked.Count > 0;
-            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (mouse != null && mouse.rightButton.wasPressedThisFrame && !order))
-                ClearSelection();
+            bool order = right && !AimingFire && View.Mechs.Picked.Count > 0;
+            // 조준을 취소할 때 골라 둔 메카까지 풀리지 않게 한다
+            if (AimingFire && (escape || right)) AimingFire = false;
+            else if (escape || (right && !order && !hud.IsPointerOver(mouse.position.ReadValue()))) ClearSelection();
             rig.Pan(kb, mouse);
             if (mouse == null || Session.Over)
             {
@@ -160,9 +164,11 @@ namespace DeepColony.Game
             // 끌다가 HUD 위에서 놓아도 선택이 끝나도록 HUD 검사보다 먼저 처리한다
             if (DragSelect(mouse, pos, add) || hud.IsPointerOver(pos)) return;
             rig.Zoom(mouse.scroll.ReadValue().y);
-            bool hit = Physics.Raycast(cam.ScreenPointToRay(pos), out var info, 1000f);
+            var ray = cam.ScreenPointToRay(pos);
+            bool hit = Physics.Raycast(ray, out var info, 1000f);
             var click = hit ? info.collider.GetComponent<Clickable>() : null;
-            hover = BuildableCell(click, info.point);
+            var site = View.SiteAt(ray, hit ? info.distance : 1000f);
+            hover = site is Vector2Int c ? (Session.Map.IsReservedCell(c.x, c.y) ? null : site) : BuildableCell(click, info.point);
 
             if (order)
             {
@@ -173,6 +179,7 @@ namespace DeepColony.Game
             }
             if (AimingFire)
             {
+                if (hit) aim = info.point;
                 if (mouse.leftButton.wasPressedThisFrame) FireAt(click, info.point);
                 return;
             }
@@ -180,7 +187,12 @@ namespace DeepColony.Game
             // 끌면 상자 선택이 되므로 클릭은 버튼을 뗄 때 처리한다
             if (press == null || !mouse.leftButton.wasReleasedThisFrame) return;
             press = null;
-            Select(click, info.point, add);
+            if (site is Vector2Int at)
+            {
+                View.Mechs.Picked.Clear();
+                SelectCell(at.x, at.y);
+            }
+            else Select(click, info.point, add);
         }
 
         // 개척한 구역 안에서 본부 자리가 아닌 칸
@@ -193,7 +205,7 @@ namespace DeepColony.Game
 
         void FireAt(Clickable click, Vector3 point)
         {
-            if (click == null) { ClearSelection(); return; }
+            if (click == null) return;
             var err = Session.Battle.EmergencyFire(point.x, point.z);
             if (err != null) hud.Reject(err);
             else
@@ -279,6 +291,11 @@ namespace DeepColony.Game
         void ClickGround(Vector3 point)
         {
             if (!View.Stage.PointToCell(point, out int gx, out int gy)) { Sel = default; return; }
+            SelectCell(gx, gy);
+        }
+
+        void SelectCell(int gx, int gy)
+        {
             (gx, gy) = Session.Ore.MinerOrigin(gx, gy);
             int region = Session.Map.RegionOfCell(gx, gy);
             var r = Session.State.regions[region];

@@ -31,7 +31,7 @@ namespace DeepColony.Core
         }
 
         // 남서쪽 칸이 기준점이다. 시설 하나는 한 구역 안에 있어야 한다.
-        bool AreaFree(int gx, int gy, int w, int h, bool miner)
+        bool AreaFree(int gx, int gy, int w, int h, bool miner, bool ignoreRocks = false)
         {
             if (!map.InGrid(gx, gy) || !map.InGrid(gx + w - 1, gy + h - 1)) return false;
             int region = map.RegionOfCell(gx, gy);
@@ -39,7 +39,7 @@ namespace DeepColony.Core
             for (int y = gy; y < gy + h; y++)
                 for (int x = gx; x < gx + w; x++)
                 {
-                    if (map.IsReservedCell(x, y) || ore.RockAt(x, y) > 0f || map.LevelAt(x, y) != 0 || map.BuildingAt(x, y) != null || map.MinerAt(x, y) != null)
+                    if (map.IsReservedCell(x, y) || (!ignoreRocks && ore.RockAt(x, y) > 0f) || map.LevelAt(x, y) != 0 || map.BuildingAt(x, y) != null || map.MinerAt(x, y) != null)
                         return false;
                     if (ore.DepositAt(x, y) != Deposit.None && (!miner || ore.MinerOrigin(x, y) != (gx, gy))) return false;
                 }
@@ -55,8 +55,35 @@ namespace DeepColony.Core
         public bool CanPlaceMinerAt(int gx, int gy)
         {
             var origin = ore.MinerOrigin(gx, gy);
-            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true) && ore.GroundAt(gx, gy) >= 1f;
+            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true);
         }
+
+        // type이 null이면 채굴기다
+        bool Fits(int gx, int gy, BuildingType? type, bool ignoreRocks)
+        {
+            if (type is BuildingType t)
+            {
+                var size = SizeOf(t);
+                return AreaFree(gx, gy, size.w, size.h, false, ignoreRocks);
+            }
+            return ore.MinerOrigin(gx, gy) == (gx, gy) && AreaFree(gx, gy, MinerSize, MinerSize, true, ignoreRocks);
+        }
+
+        /// <summary>누른 칸을 포함해 지을 수 있는 자리의 남서쪽 칸. 없으면 돌만 치우면 되는 자리, 그것도 없으면 누른 칸이다. type이 null이면 채굴기다.</summary>
+        public (int x, int y) SpotFor(int gx, int gy, BuildingType? type)
+        {
+            var (w, h) = type is BuildingType t ? SizeOf(t) : (MinerSize, MinerSize);
+            foreach (bool ignoreRocks in new[] { false, true })
+                for (int y = gy; y > gy - h; y--)
+                    for (int x = gx; x > gx - w; x--)
+                        if (Fits(x, y, type, ignoreRocks)) return (x, y);
+            return (gx, gy);
+        }
+
+        /// <summary>남은 돌만 캐면 지을 수 있는 자리인지. type이 null이면 채굴기다.</summary>
+        public bool BlockedByRocks(int gx, int gy, BuildingType? type) => !Fits(gx, gy, type, false) && Fits(gx, gy, type, true);
+
+        const string RocksFirst = "이 자리의 돌을 먼저 캐야 합니다";
 
         public float CostOf(BuildingType t) => config.Of(t).ore;
 
@@ -64,8 +91,7 @@ namespace DeepColony.Core
         {
             if (state.Over) return "게임이 끝났습니다";
             (gx, gy) = ore.MinerOrigin(gx, gy);
-            if (ore.GroundAt(gx, gy) < 1f) return "이미 다 캔 자리입니다";
-            if (!CanPlaceMinerAt(gx, gy)) return "같은 구역 안에 2×2 평지가 필요합니다";
+            if (!CanPlaceMinerAt(gx, gy)) return BlockedByRocks(gx, gy, null) ? RocksFirst : "같은 구역 안에 2×2 평지가 필요합니다";
             int region = map.RegionOfCell(gx, gy);
             var deposit = ore.DepositAt(gx, gy);
             bool crystal = deposit == Deposit.Crystal;
@@ -92,7 +118,7 @@ namespace DeepColony.Core
         public string Build(int gx, int gy, BuildingType type)
         {
             if (state.Over) return "게임이 끝났습니다";
-            if (!CanBuildAt(gx, gy, type)) return "같은 구역 안에 건물 크기만큼 빈 평지가 필요합니다";
+            if (!CanBuildAt(gx, gy, type)) return BlockedByRocks(gx, gy, type) ? RocksFirst : "같은 구역 안에 건물 크기만큼 빈 평지가 필요합니다";
             float cost = CostOf(type);
             if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
             state.ore -= cost;

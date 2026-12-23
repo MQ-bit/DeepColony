@@ -72,7 +72,7 @@ namespace DeepColony.Game
             return holder.gameObject;
         }
 
-        // 드릴 머리가 돌면서 내리찍는다. 캘수록, 강화하면 더 깊이 들어간다
+        // 드릴 머리가 돌면서 내리찍는다. 강화하면 더 깊이 들어간다
         void DrillOre(Miner m, GameObject go)
         {
             if (!m.Active || !Application.isPlaying) return;
@@ -81,7 +81,7 @@ namespace DeepColony.Game
             {
                 head.Rotate(Vector3.up, 260f * Time.deltaTime, Space.World);
                 // 1은 drill_structure 프리팹에서 드릴 머리가 달린 높이다
-                float depth = 0.1f + 0.3f * s.Ore.DugOf(m) + (m.level > 1 ? 0.25f : 0f);
+                float depth = 0.25f + (m.level > 1 ? 0.25f : 0f);
                 head.localPosition = new Vector3(0f, 1f - depth + 0.08f * Mathf.Sin(Time.time * 6f + m.id), 0f);
             }
             var foot = go.transform.position + Vector3.up * 0.3f;

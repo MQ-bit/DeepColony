@@ -69,8 +69,8 @@ namespace DeepColony.Game
             Markers = new MarkerView(stage);
         }
 
-        /// <summary>hover는 마우스 아래 격자 칸(없으면 null).</summary>
-        public void Sync(Selection sel, Vector2Int? hover)
+        /// <summary>hover는 마우스 아래 격자 칸, aim은 긴급 사격을 조준하는 지점(없으면 null).</summary>
+        public void Sync(Selection sel, Vector2Int? hover, Vector3? aim = null)
         {
             Workers.Sync();
             ore.SyncRocks(Workers.DiggingRock);
@@ -78,7 +78,7 @@ namespace DeepColony.Game
             ore.SyncDeposits();
             ground.Sync(sel, hover);
             decor.Sync();
-            Markers.Sync(sel, hover);
+            Markers.Sync(sel, hover, aim);
             powerLines.Sync();
 
             buildings.RemoveUpgraded();
@@ -98,6 +98,41 @@ namespace DeepColony.Game
             Bursts.Update();
         }
 
+        // 모델은 위로 갈수록 좁아져서, 상자를 그대로 쓰면 옆의 빈 땅까지 잡힌다
+        const float SiteWidth = 0.8f;
+        readonly List<MeshRenderer> parts = new List<MeshRenderer>();
+
+        /// <summary>광선이 처음 닿는 본부, 시설, 채굴기의 칸. before보다 멀거나 없으면 null.</summary>
+        public Vector2Int? SiteAt(Ray ray, float before)
+        {
+            Vector2Int? found = null;
+            // 바닥의 칸만 보면 높은 건물의 윗부분을 눌렀을 때 뒤쪽 땅이 잡힌다
+            void Try(GameObject go, int gx, int gy)
+            {
+                go.GetComponentsInChildren(parts);
+                foreach (var part in parts)
+                {
+                    if (!part.enabled) continue;
+                    var t = part.transform;
+                    var local = new Ray(t.InverseTransformPoint(ray.origin), t.InverseTransformVector(ray.direction));
+                    var box = part.localBounds;
+                    var up = t.InverseTransformDirection(Vector3.up);
+                    var size = box.size;
+                    for (int i = 0; i < 3; i++) if (Mathf.Abs(up[i]) < 0.5f) size[i] *= SiteWidth;
+                    box.size = size;
+                    if (!box.IntersectRay(local, out float d)) continue;
+                    float dist = Vector3.Distance(ray.origin, t.TransformPoint(local.GetPoint(d)));
+                    if (dist >= before) continue;
+                    before = dist;
+                    found = new Vector2Int(gx, gy);
+                }
+            }
+            foreach (var kv in buildings.Objects) Try(kv.Value, kv.Key.gx, kv.Key.gy);
+            foreach (var kv in miners.Objects) Try(kv.Value, kv.Key.gx, kv.Key.gy);
+            if (hq.Model != null && Stage.PointToCell(Stage.Hq, out int hx, out int hy)) Try(hq.Model, hx, hy);
+            return found;
+        }
+
         // 편집 모드 미리보기가 씬에 저장되지 않게 한다
         public void MarkPreview()
         {
@@ -108,6 +143,7 @@ namespace DeepColony.Game
         public void Destroy()
         {
             sky.Restore();
+            Markers.Destroy();
             ViewKit.Kill(Stage.Root.gameObject);
             cliffs.Destroy();
             soil.Destroy();
