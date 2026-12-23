@@ -105,7 +105,9 @@ namespace DeepColony.Core
 
         public int LowestMech => Math.Min(state.mechLevel[0], Math.Min(state.mechLevel[1], state.mechLevel[2]));
         public float SquadBonus => (float)Math.Pow(SquadStep, LowestMech / SquadEvery);
-        public float DpsOf(MechType t) => config.mechs[(int)t].dps * BonusOf(t) * (float)Math.Pow(BreakStep, LevelOf(t) / BreakEvery) * SquadBonus * AllOutBonus;
+        /// <summary>업그레이드로 오른 그 메카의 피해 배수. 돌파와 혼성 편대까지 넣는다.</summary>
+        public float DamageBonusOf(MechType t) => BonusOf(t) * (float)Math.Pow(BreakStep, LevelOf(t) / BreakEvery) * SquadBonus;
+        public float DpsOf(MechType t) => config.mechs[(int)t].dps * DamageBonusOf(t) * AllOutBonus;
         public float RangeOf(MechType t) => config.mechs[(int)t].range * (t == MechType.Kestrel ? 1f + RangeStep * TraitOf(t) : 1f);
         public float SplashOf(MechType t) => config.mechs[(int)t].splash * (t == MechType.Cinder ? 1f + SplashStep * TraitOf(t) : 1f);
         public float GuardShare => GuardStep * TraitOf(MechType.Bastion);

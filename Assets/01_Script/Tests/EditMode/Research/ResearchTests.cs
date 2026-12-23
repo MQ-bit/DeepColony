@@ -211,6 +211,7 @@ public class ResearchTests : SessionTestBase
         s.State.mechs.Add(new Mech { id = 900, type = MechType.Kestrel, hp = 40f, maxHp = 40f });
         Run(0.1f);
         Assert.AreEqual(5, s.State.goal);
+        StringAssert.Contains("업그레이드", s.Goals.GoalText, "첫 방어 다음에는 메카보다 업그레이드를 먼저 알려 준다");
         BuildAndFinish(0, 0, BuildingType.RepairBay);
         s.State.ore = 5000f;
         Assert.IsNull(s.Lab.BuyResearch(Research.Mining));
