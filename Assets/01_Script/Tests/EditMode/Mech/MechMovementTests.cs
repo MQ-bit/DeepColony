@@ -159,6 +159,35 @@ public class MechMovementTests : SessionTestBase
     }
 
     [Test]
+    public void Mechs_StoppedInOneLine_SpreadSideways()
+    {
+        // 공장 벽 앞에 나온 메카들은 정확히 한 줄에 선다
+        for (int i = 0; i < 20; i++) Spawn(i % 2 == 0 ? MechType.Kestrel : MechType.Bastion, 8f + 0.3f * i, 10f);
+        Run(6f);
+        var mechs = s.State.mechs;
+        for (int i = 0; i < mechs.Count; i++)
+            for (int j = i + 1; j < mechs.Count; j++)
+                Assert.Greater(ColonyMap.Dist(mechs[i].x, mechs[i].z, mechs[j].x, mechs[j].z), 1.5f, $"{i}-{j}");
+    }
+
+    [Test]
+    public void Mechs_StoppedOnOneSpot_BetweenBuildings_SpreadAlongTheGap()
+    {
+        s.State.ore = 5000f;
+        ClearRocks(0, 0, 5, 2);
+        // 같은 길을 따라와 한 점에 선 메카들. 동서가 막힌 한 칸 통로라 남북으로만 비킬 수 있다
+        Assert.IsNull(s.Construction.Build(Gx(0), Gy(0), BuildingType.Gun));
+        Assert.IsNull(s.Construction.Build(Gx(0) + 2, Gy(0), BuildingType.Gun));
+        var c = s.Map.CellCenter(Gx(0) + 1, Gy(0));
+        var a = Spawn(MechType.Kestrel, c.x, c.z);
+        var b = Spawn(MechType.Bastion, c.x, c.z);
+        Run(6f);
+        Assert.Greater(ColonyMap.Dist(a.x, a.z, b.x, b.z), 1.5f);
+        Assert.IsNull(s.Map.BuildingAt((int)((a.x + s.Map.HalfWorld) / s.Config.cellSize), (int)((a.z + s.Map.HalfWorld) / s.Config.cellSize)), "포탑 안으로 밀리지 않는다");
+        Assert.IsNull(s.Map.BuildingAt((int)((b.x + s.Map.HalfWorld) / s.Config.cellSize), (int)((b.z + s.Map.HalfWorld) / s.Config.cellSize)), "포탑 안으로 밀리지 않는다");
+    }
+
+    [Test]
     public void Mech_ShootingUnderOrders_MakesWay_WithoutWalkingInPlace()
     {
         var shooter = Spawn(MechType.Kestrel, 11.25f, 0f);

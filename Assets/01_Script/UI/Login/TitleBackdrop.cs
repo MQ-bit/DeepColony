@@ -46,8 +46,16 @@ namespace DeepColony.Game
         {
             var config = new GameConfig
             {
-                startRegion = Start, crystalMinTier = 0, rocksPerRegion = 0, startCrew = 14, baseCrewCap = 14, crewPower = 0, workerSpeed = 1e6f,
-                envAlarmTime = float.MaxValue, alarmThreshold = float.MaxValue, hq = { powerRange = 1000f, power = 100 },
+                startRegion = Start,
+                crystalMinTier = 0,
+                rocksPerRegion = 0,
+                startCrew = 14,
+                baseCrewCap = 14,
+                crewPower = 0,
+                workerSpeed = 1e6f,
+                envAlarmTime = float.MaxValue,
+                alarmThreshold = float.MaxValue,
+                hq = { powerRange = 1000f, power = 100 },
             };
             config.miner.buildTime = config.crystalMiner.buildTime = 0.1f;
             foreach (var stats in config.buildings) stats.buildTime = 0.1f;

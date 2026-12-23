@@ -22,6 +22,8 @@ namespace DeepColony.Game
             public string thumb, name, effect;
             public float ore, time;
             public int power, crew, w, h;
+            /// <summary>채굴기면 null.</summary>
+            public BuildingType? type;
             /// <summary>누른 칸을 포함해 실제로 들어설 자리의 남서쪽 칸.</summary>
             public Func<(int x, int y)> spot;
             public Func<bool> fits, rocks;
@@ -106,6 +108,7 @@ namespace DeepColony.Game
         // type이 null이면 채굴기다
         void Item(int gx, int gy, Plan plan, BuildingType? type)
         {
+            plan.type = type;
             plan.spot = () => S.Construction.SpotFor(gx, gy, type);
             plan.rocks = () => { var (x, y) = plan.spot(); return S.Construction.BlockedByRocks(x, y, type); };
             plan.fits = () => { var (x, y) = plan.spot(); return type is BuildingType t ? S.Construction.CanBuildAt(x, y, t) : S.Construction.CanPlaceMinerAt(x, y); };

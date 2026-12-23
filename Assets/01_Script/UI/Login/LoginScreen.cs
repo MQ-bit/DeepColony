@@ -14,7 +14,7 @@ namespace DeepColony.Game
 
         TextField email, password, nickname;
         Label message;
-        Button start, fresh, ranks, options, submit, change;
+        Button start, fresh, ranks, options, submit, change, back;
         VisualElement form;
         SettingsScreen settings;
         RankingScreen ranking;
@@ -56,6 +56,12 @@ namespace DeepColony.Game
             {
                 SoundManager.Play(Sfx.Click);
                 SetMode(!signingUp);
+            };
+            back = root.Q<Button>("back");
+            back.clicked += () =>
+            {
+                SoundManager.Play(Sfx.Click);
+                ShowMenu(true);
             };
             root.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             SetMode(false);
@@ -115,8 +121,12 @@ namespace DeepColony.Game
         {
             if (e.keyCode == KeyCode.Escape)
             {
-                settings.Close();
-                ranking.Close();
+                if (settings.IsOpen || ranking.IsOpen)
+                {
+                    settings.Close();
+                    ranking.Close();
+                }
+                else if (!busy) ShowMenu(true);
             }
             if (e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter) return;
             // 버튼에 포커스가 있으면 Enter가 그 버튼을 누른다
@@ -190,6 +200,7 @@ namespace DeepColony.Game
             nickname.SetEnabled(!on);
             submit.SetEnabled(!on);
             change.SetEnabled(!on);
+            back.SetEnabled(!on);
         }
 
         void Say(string text, bool bad)

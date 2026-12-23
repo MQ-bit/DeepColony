@@ -208,20 +208,26 @@ namespace DeepColony.Core
                     float overlap = config.mechs[(int)a.type].radius + config.mechs[(int)b.type].radius - d;
                     if (overlap <= 1e-3f) continue;
                     float dx = d > 1e-3f ? (b.x - a.x) / d : 1f, dz = d > 1e-3f ? (b.z - a.z) / d : 0f;
-                    Push(a, -dx, -dz, overlap * 0.5f, dt);
-                    Push(b, dx, dz, overlap * 0.5f, dt);
+                    // 한 줄로 선 메카들은 줄 방향으로만 밀려 가운데가 풀리지 않는다. 짝마다 조금 비스듬히 밀어 줄을 흩는다
+                    float tilt = (a.id + b.id) % 2 == 0 ? 0.3f : -0.3f;
+                    (dx, dz) = (dx - tilt * dz, dz + tilt * dx);
+                    // 둘 다 시설에 막히는 좁은 통로에서는 통로를 따라 비킨다
+                    if (Push(a, -dx, -dz, overlap * 0.5f, dt) | Push(b, dx, dz, overlap * 0.5f, dt)) continue;
+                    Push(a, dz, -dx, overlap * 0.5f, dt);
+                    Push(b, -dz, dx, overlap * 0.5f, dt);
                 }
         }
 
-        void Push(Mech m, float dx, float dz, float amount, float dt)
+        bool Push(Mech m, float dx, float dz, float amount, float dt)
         {
-            if (!m.Active) return;
+            if (!m.Active) return false;
             amount = Math.Min(amount, config.mechs[(int)m.type].speed * dt);
             float x = m.x + dx * amount, z = m.z + dz * amount;
             float r = config.mechs[(int)m.type].radius;
-            if (!CanShift(m.x, m.z, x, z) || map.IsBlocked(map.CellOf(x + dx * r, z + dz * r))) return;
+            if (!CanShift(m.x, m.z, x, z) || map.IsBlocked(map.CellOf(x + dx * r, z + dz * r))) return false;
             m.x = x;
             m.z = z;
+            return true;
         }
 
         // 밀려서 절벽을 넘거나 시설 안으로 들어가지 않게 한다

@@ -39,7 +39,7 @@ public class MechTests : SessionTestBase
         var c = s.Map.BuildingCenter(bay);
         Assert.Less(ColonyMap.Dist(m.x, m.z, c.x, c.z), 6f, "메카 공장 바로 옆");
         Assert.Contains("레인저 출격", s.Notices);
-        Assert.AreEqual(2 + 1, s.Power.PowerUsed, "메카 공장 2 + 레인저 1");
+        Assert.AreEqual(2, s.Power.PowerUsed, "메카 공장만 쓴다");
     }
 
     [Test]
@@ -145,8 +145,28 @@ public class MechTests : SessionTestBase
     }
 
     [Test]
-    public void Mech_PowerShortageParksIt_ThenRestartsAtDawn()
+    public void Mech_KeepsFightingThroughPowerShortage()
     {
+        Bay();
+        var m = Spawn(MechType.Bastion, 12f, 0f);
+        BuildAndFinish(1, 0, BuildingType.Gun);
+        BuildAndFinish(1, 2, BuildingType.Gun);
+        BuildAndFinish(0, 2, BuildingType.Battery);
+        Assert.AreEqual(2 + 4, s.Power.PowerUsed);
+        // 저장소가 4분의 1 아래면 한번 꺼진 것은 바로 다시 켜지지 않는다
+        s.State.stored = 10f;
+        s.Config.hq.power = -2;
+        Run(0.2f);
+        Assert.AreEqual(4, s.Power.PowerUsed, "공급 5라 포탑 하나가 꺼진다");
+        Assert.IsTrue(m.enabled);
+        Scout(12f, 2f, 100f);
+        Assert.IsNotNull(s.Squad.TargetOf(m));
+    }
+
+    [Test]
+    public void Mech_WithPowerCost_ParksOnShortage_ThenRestartsAtDawn()
+    {
+        s.Config.mechs[(int)MechType.Bastion].power = 2;
         var bay = Bay();
         var m = Spawn(MechType.Bastion, 12f, 0f);
         BuildAndFinish(1, 0, BuildingType.Gun);

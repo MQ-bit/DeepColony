@@ -17,6 +17,7 @@
         <ui:Label name="message" class="login-message" />
         <ui:Button name="submit" class="slot main login-button login-submit" />
         <ui:Button name="change" class="slot login-button" />
+        <ui:Button name="back" text="뒤로" class="slot login-button" />
       </ui:VisualElement>
     </ui:VisualElement>
   </ui:VisualElement>

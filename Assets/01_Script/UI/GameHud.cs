@@ -117,6 +117,8 @@ namespace DeepColony.Game
             hideRankUp.ExecuteLater(RankUpMs);
         }
 
+        public bool Back() => screens != null && screens.Back();
+
         public bool IsPointerOver(Vector2 screenPos) => Root.panel?.Pick(ToPanel(screenPos)) != null;
 
         // 화면 픽셀(아래가 0)을 HUD 좌표(위가 0)로 바꾼다
@@ -134,6 +136,7 @@ namespace DeepColony.Game
                 shownStage = Evolution.StageOf(St.waveNumber);
                 hurtUntil = 0f;
                 toasts.Clear();
+                rankUp.AddToClassList("hidden");
                 menu.Forget();
                 card.Forget();
             }
@@ -169,6 +172,9 @@ namespace DeepColony.Game
             hint.text = Game.AimingFire ? "궤도 폭격: 지상의 목표 지점을 클릭 (우클릭 취소)"
                 : "좌클릭 선택  ·  드래그 메카 선택  ·  메카 선택 후 우클릭 이동·적 공격  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부  ·  F 배속  ·  P 일시정지  ·  M 소리 끄기";
             hint.EnableInClassList("hint-aim", Game.AimingFire);
+            // 끝 화면이 반투명이라 남은 알림이 제목 뒤로 비친다
+            toasts.EnableInClassList("hidden", S.Over);
+            if (S.Over) rankUp.AddToClassList("hidden");
             screens.Refresh();
         }
 

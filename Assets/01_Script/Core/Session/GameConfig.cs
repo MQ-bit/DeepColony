@@ -84,9 +84,9 @@ namespace DeepColony.Core
         // 메카. 인덱스 = MechType (Kestrel, Bastion, Cinder). 게임에서는 GameBootstrap이 MechSpec 에셋 값으로 바꾸고, 이 값은 테스트가 쓴다
         public MechStats[] mechs =
         {
-            new MechStats { ore = 70f, crew = 1, power = 1, buildTime = 8f, hp = 40f, dps = 6f, range = 9f, speed = 4.5f, radius = 0.85f },
-            new MechStats { ore = 100f, crew = 2, power = 2, buildTime = 12f, hp = 240f, dps = 6f, range = 4f, block = 3f, speed = 4.5f, radius = 1.2f },
-            new MechStats { ore = 130f, crystal = 3, crew = 2, power = 2, buildTime = 12f, hp = 80f, dps = 14f, range = 7f, splash = 3.5f, speed = 4.5f, radius = 1f },
+            new MechStats { ore = 70f, crew = 1, buildTime = 8f, hp = 40f, dps = 6f, range = 9f, speed = 4.5f, radius = 0.85f },
+            new MechStats { ore = 100f, crew = 2, buildTime = 12f, hp = 240f, dps = 6f, range = 4f, block = 3f, speed = 4.5f, radius = 1.2f },
+            new MechStats { ore = 130f, crystal = 3, crew = 2, buildTime = 12f, hp = 80f, dps = 14f, range = 7f, splash = 3.5f, speed = 4.5f, radius = 1f },
         };
         public int mechQueueMax = 3;
 
