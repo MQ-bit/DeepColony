@@ -78,6 +78,7 @@ namespace DeepColony.Game
             if (minerSpec) config.miner = minerSpec.stats;
             if (crystalMinerSpec) config.crystalMiner = crystalMinerSpec.stats;
             foreach (var spec in buildingSpecs) config.buildings[(int)spec.type] = spec.stats;
+            GameData.Tables?.Apply(config);
             Session = new GameSession(config);
             View = new WorldView(Session, transform, art);
             Sel = default;

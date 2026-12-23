@@ -67,6 +67,12 @@ namespace DeepColony.Game
             try
             {
                 error = signingUp ? await Account.SignUp(mail, pass, nick) : await Account.LogIn(mail, pass);
+                if (error == null)
+                {
+                    error = await GameData.Load();
+                    // 가입은 이미 끝났으므로 다시 누를 때는 로그인이어야 한다
+                    if (error != null && this != null) SetMode(false);
+                }
             }
             catch (Exception e)
             {

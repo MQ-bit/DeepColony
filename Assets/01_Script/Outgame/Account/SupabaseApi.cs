@@ -12,11 +12,12 @@ namespace DeepColony.Game
         const int TimeoutSeconds = 15;
 
         /// <summary>서버에 닿지 못하면 status가 0이다.</summary>
-        public static async Awaitable<(long status, string body)> Post(string path, string json)
+        public static async Awaitable<(long status, string body)> Post(string path, string json, string token = null)
         {
             using var request = UnityWebRequest.Post(Url + path, json, "application/json");
             request.timeout = TimeoutSeconds;
             request.SetRequestHeader("apikey", PublishableKey);
+            if (token != null) request.SetRequestHeader("Authorization", "Bearer " + token);
             await request.SendWebRequest();
             // 시간이 넘으면 앞서 받은 상태 코드가 남아 있을 수 있다
             bool reached = request.result == UnityWebRequest.Result.Success || request.result == UnityWebRequest.Result.ProtocolError;
