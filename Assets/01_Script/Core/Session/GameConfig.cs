@@ -59,7 +59,7 @@ namespace DeepColony.Core
             new BuildingStats { ore = 100f, power = 1, hp = 40f, buildTime = 3.6f, range = 60f, alarmBonus = 5f },
             new BuildingStats { ore = 150f, power = 2, hp = 250f, buildTime = 8.6f, range = 6f, repairHps = 4f },
             new BuildingStats { ore = 150f, power = 2, hp = 150f, buildTime = 9.3f, upgradeOre = 150f, upgradePower = 1, crystalOre = 40f, crystalInterval = 10f },
-            new BuildingStats { ore = 100f, power = 1, hp = 80f, buildTime = 4.3f, crewCap = 4 },
+            new BuildingStats { ore = 100f, power = 1, hp = 80f, buildTime = 4.3f, crewCap = 10 },
             new BuildingStats { ore = 50f, hp = 80f, buildTime = 3.6f, powerRange = 14f, batteryCapacity = 160f, batteryOutput = 3 },
             new BuildingStats { ore = 20f, hp = 30f, buildTime = 4f, powerRange = 16f },
             new BuildingStats { ore = 400f, hp = 300f, buildTime = 14.2f, powerRange = 24f },
@@ -75,7 +75,7 @@ namespace DeepColony.Core
         // 작업 로봇은 본부에서 뽑는다. 상한에는 메카에 탄 로봇도 들어간다
         public int baseCrewCap = 6;
         public float crewCost = 50f;
-        public float crewTime = 12f;
+        public float crewTime = 6f;
         public int crewQueueMax = 5;
         // 유지비. freeCrew기까지는 본부가 충전해 주어 전력 없이도 움직인다
         public int freeCrew = 3;

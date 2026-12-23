@@ -52,6 +52,10 @@ namespace DeepColony.Game
             var sky = day[0];
             Bind(() => { sky.EnableInClassList("icon-sun", !S.Day.IsNight); sky.EnableInClassList("icon-moon", S.Day.IsNight); });
             Cell(right, "shield", () => $"{St.defenses}", () => $"막아 낸 침공 {St.defenses}회");
+            var speed = Slot(right, "square cell", Game.ToggleSpeed, () => !S.Over);
+            Text(speed, "cell-text", () => $"×{Game.Speed}");
+            Bind(() => speed.EnableInClassList("on", Game.Speed > 1));
+            Tip(speed, () => "게임 속도를 1배와 2배로 바꿉니다 (F)");
             var pause = Slot(right, "square cell", () => Game.SetPaused(!Game.Paused), () => !S.Over);
             var mark = Icon(pause, "pause");
             Bind(() => { mark.EnableInClassList("icon-pause", !Game.Paused); mark.EnableInClassList("icon-play", Game.Paused); });

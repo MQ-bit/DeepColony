@@ -37,7 +37,7 @@ public class CrewTests : SessionTestBase
         s.State.ore = 5000f;
         for (int i = 0; i < 3; i++) Assert.IsNull(s.Crew.QueueWorker());
         Assert.AreEqual(5000f - 150f, s.State.ore);
-        Assert.AreEqual("인구 상한 6기 — 격납고를 지으면 4기 늘어납니다", s.Crew.QueueWorker(), "만드는 중인 엔지니어도 상한에 든다");
+        Assert.AreEqual("인구 상한 6기 — 격납고를 지으면 10기 늘어납니다", s.Crew.QueueWorker(), "만드는 중인 엔지니어도 상한에 든다");
         s.Crew.CancelWorker(2);
         Assert.AreEqual(5000f - 100f, s.State.ore);
         Run(s.Config.crewTime * 2f + 0.1f);
@@ -47,7 +47,10 @@ public class CrewTests : SessionTestBase
 
         s.State.ore = 5000f;
         BuildAndFinish(0, 0, BuildingType.LandingPad);
-        Assert.AreEqual(10, s.Crew.CrewCap);
+        Assert.AreEqual(16, s.Crew.CrewCap);
+        s.Config.baseCrewCap = 1000;
+        Assert.AreEqual(200, s.Crew.CrewCap, "아무리 지어도 200기까지다");
+        s.Config.baseCrewCap = 6;
         for (int i = 0; i < 5; i++) Assert.IsNull(s.Crew.QueueWorker());
         Assert.AreEqual("대기열은 5기까지입니다", s.Crew.QueueWorker());
         s.Construction.DemolishBuilding(s.Map.BuildingAt(Gx(0), Gy(0)));

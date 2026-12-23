@@ -40,6 +40,8 @@ namespace DeepColony.Game
         public WorldView View { get; private set; }
         public bool AimingFire { get; set; }
         public bool Paused { get; private set; }
+        /// <summary>게임이 흐르는 배속. 1 아니면 2.</summary>
+        public int Speed { get; private set; } = 1;
         public Selection Sel;
 
         Camera cam;
@@ -95,9 +97,15 @@ namespace DeepColony.Game
         public void SetPaused(bool on)
         {
             Paused = on && !Session.Over;
-            Time.timeScale = Paused ? 0f : 1f;
+            Time.timeScale = Paused ? 0f : Speed;
             press = null;
             DragBox = null;
+        }
+
+        public void ToggleSpeed()
+        {
+            Speed = 3 - Speed;
+            if (!Paused) Time.timeScale = Speed;
         }
 
         void OnDestroy()
@@ -112,7 +120,7 @@ namespace DeepColony.Game
             // 밀린 시간을 한꺼번에 적용하지 않도록 프레임당 시간을 자른다
             if (!unfocused && !Paused)
             {
-                accumulator += Mathf.Min(Time.unscaledDeltaTime, MaxFrameDelta);
+                accumulator += Mathf.Min(Time.unscaledDeltaTime, MaxFrameDelta) * Speed;
                 float tick = Session.Config.tick;
                 while (accumulator >= tick)
                 {
@@ -142,6 +150,7 @@ namespace DeepColony.Game
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (kb != null && kb.pKey.wasPressedThisFrame) SetPaused(!Paused);
+            if (kb != null && kb.fKey.wasPressedThisFrame) ToggleSpeed();
             if (kb != null && kb.mKey.wasPressedThisFrame) SoundManager.ToggleMute();
             hover = null;
             aim = null;

@@ -33,4 +33,4 @@ MonoBehaviour:
     alarmBonus: 0
     repairHps: 0
     digSpeed: 0
-    crewCap: 4
+    crewCap: 10

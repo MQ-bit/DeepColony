@@ -14,7 +14,10 @@ namespace DeepColony.Core
             this.state = state;
         }
 
-        public int CrewCap => config.baseCrewCap + config.Of(BuildingType.LandingPad).crewCap * state.CountOf(BuildingType.LandingPad, true);
+        // 웹에서 그리는 유닛이 적과 함께 끝없이 늘지 않게 막는다
+        public const int MaxCrew = 200;
+
+        public int CrewCap => Math.Min(MaxCrew, config.baseCrewCap + config.Of(BuildingType.LandingPad).crewCap * state.CountOf(BuildingType.LandingPad, true));
 
         /// <summary>메카에 탔거나 메카 생산에 들어간 작업 로봇 수.</summary>
         public int CrewInMechs
@@ -40,7 +43,7 @@ namespace DeepColony.Core
             if (state.Over) return "게임이 끝났습니다";
             if (!state.HasHq) return "본부가 부서졌습니다";
             if (state.crewQueue.Count >= config.crewQueueMax) return $"대기열은 {config.crewQueueMax}기까지입니다";
-            if (!NoWorkers && CrewTotal + state.crewQueue.Count >= CrewCap) return $"인구 상한 {CrewCap}기 — 격납고를 지으면 {config.Of(BuildingType.LandingPad).crewCap}기 늘어납니다";
+            if (!NoWorkers && CrewTotal + state.crewQueue.Count >= CrewCap) return CrewCap >= MaxCrew ? $"인구가 최대 {MaxCrew}기입니다" : $"인구 상한 {CrewCap}기 — 격납고를 지으면 {config.Of(BuildingType.LandingPad).crewCap}기 늘어납니다";
             float cost = WorkerCost;
             if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
             state.ore -= cost;

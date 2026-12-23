@@ -10,7 +10,7 @@ namespace DeepColony.Game
         static readonly (string key, string what)[] Keys =
         {
             ("좌클릭", "선택, 건설"), ("드래그", "메카 여러 기 선택"), ("우클릭", "메카 이동·공격, 취소"),
-            ("WASD", "카메라 이동"), ("휠", "확대·축소"), ("Space", "본부로"), ("P", "일시정지"), ("M", "소리 끄기"),
+            ("WASD", "카메라 이동"), ("휠", "확대·축소"), ("Space", "본부로"), ("P", "일시정지"), ("F", "배속"), ("M", "소리 끄기"),
         };
 
         readonly VisualElement overlay;
