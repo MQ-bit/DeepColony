@@ -28,7 +28,7 @@
 }
 
 /* 작은 글씨로 읽는 설명 */
-.tooltip, .toast, .hint, .line, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-stats, .end-tip, .key-what, .field > .unity-label {
+.tooltip, .toast, .hint, .line, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-hero-name, .end-stat-name, .end-note, .key-what, .field > .unity-label {
     -unity-font: var(--body-font);
 }
 
@@ -44,7 +44,7 @@
     bottom: 0;
 }
 
-.metal, .screen, .slot {
+.metal, .screen, .slot, .threat {
     -unity-slice-left: 24;
     -unity-slice-right: 24;
     -unity-slice-top: 24;
@@ -241,10 +241,49 @@
     flex-shrink: 0;
 }
 
+/* 경보와 전투 때는 옆 칸들과 같은 어두운 화면이 되고, 양 끝에 경고 띠가 선다 */
+.threat.danger {
+    width: 340px;
+    padding: 4px 5px;
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-screen.png");
+}
+
 .threat-body {
     flex-grow: 1;
     padding: 0 6px;
     justify-content: center;
+}
+
+.threat-count {
+    display: none;
+    min-width: 62px;
+    margin: 2px 0 2px 4px;
+    padding: 0 6px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    border-right-width: 2px;
+    border-color: #333c4b;
+}
+
+.danger .threat-count {
+    display: flex;
+}
+
+.threat-count .icon {
+    margin-right: 4px;
+}
+
+.threat-number, .threat-unit {
+    color: #ff8a7a;
+}
+
+.threat-number {
+    font-size: 26px;
+}
+
+.threat-unit {
+    margin: 8px 0 0 1px;
 }
 
 .threat-text {
@@ -254,6 +293,7 @@
 .threat-row {
     margin-bottom: 2px;
     flex-direction: row;
+    align-items: center;
     justify-content: space-between;
 }
 
@@ -263,21 +303,37 @@
 
 .hazard {
     display: none;
-    width: 22px;
-    border-width: 2px;
-    border-color: var(--ink);
-    border-radius: 3px;
     background-image: url("project://database/Assets/03_Sprite/Hud/hazard.png");
     background-size: 16px 16px;
     background-repeat: repeat repeat;
+}
+
+.threat .hazard {
+    width: 10px;
+    border-radius: 3px;
 }
 
 .danger .hazard, .end-hazard {
     display: flex;
 }
 
+.end-hazard {
+    border-width: 2px;
+    border-color: var(--ink);
+    border-radius: 3px;
+}
+
 .danger .threat-text {
     color: #ff8a7a;
+    font-size: 14px;
+}
+
+.danger .threat-value {
+    color: var(--text);
+}
+
+.danger .gauge-thin {
+    height: 10px;
 }
 
 /* 미니맵과 알림 */
@@ -896,6 +952,10 @@
     justify-content: center;
 }
 
+.covered .toasts, .covered .rank-up {
+    display: none;
+}
+
 .overlay-title {
     margin-bottom: 14px;
     font-size: 52px;
@@ -912,17 +972,82 @@
     height: 16px;
 }
 
-.end-stats {
+.end-panel {
+    width: 620px;
     margin-top: 16px;
-    font-size: 17px;
-    -unity-text-align: upper-center;
+    padding: 16px 22px 18px 22px;
 }
 
-.end-tip {
-    margin-top: 8px;
+.end-hero {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.end-hero-name {
+    margin: 0 14px 0 6px;
     color: var(--dim);
-    font-size: 14px;
-    -unity-text-align: upper-center;
+    font-size: 17px;
+}
+
+.end-time {
+    color: var(--yellow);
+    font-size: 46px;
+    text-shadow: 0 3px 0 var(--ink);
+}
+
+.end-stats {
+    margin-top: 10px;
+    flex-direction: row;
+}
+
+#endScaling {
+    margin-top: 6px;
+}
+
+.end-stat {
+    margin: 0 3px;
+    padding: 8px 4px 7px 4px;
+    flex-grow: 1;
+    flex-basis: 0;
+    align-items: center;
+}
+
+.end-stat-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.end-stat-value {
+    margin-left: 5px;
+    font-size: 20px;
+}
+
+.end-stat-name {
+    margin-top: 2px;
+    color: var(--dim);
+    font-size: 13px;
+}
+
+.end-notes {
+    margin: 12px 6px 0 6px;
+}
+
+.end-note {
+    margin-top: 4px;
+    flex-direction: row;
+    font-size: 15px;
+}
+
+.end-note-name {
+    width: 96px;
+    color: var(--dim);
+}
+
+.end-note-text {
+    flex-grow: 1;
+    flex-basis: 0;
+    white-space: normal;
 }
 
 .overlay-actions {
@@ -937,6 +1062,15 @@
 
 .overlay-actions .act-text {
     font-size: 18px;
+}
+
+.end-actions {
+    flex-direction: row;
+}
+
+.end-actions .act {
+    width: 200px;
+    margin: 0 4px;
 }
 
 .main .icon {
