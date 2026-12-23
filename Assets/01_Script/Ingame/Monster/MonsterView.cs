@@ -34,6 +34,8 @@ namespace DeepColony.Game
         readonly List<Vector3> feet = new List<Vector3>();
         readonly Dictionary<Enemy, MonsterTarget?> targets = new Dictionary<Enemy, MonsterTarget?>();
         float targetsAt = -1f;
+        // 규칙 위치에 닿기까지 남은 초. 화면은 한 틱 늦게 두 틱 사이를 이어 그린다
+        float behind, seenTime;
         readonly Dictionary<Enemy, Vector3> lastHitFrom = new Dictionary<Enemy, Vector3>();
         readonly Dictionary<Enemy, float> enemyFlash = new Dictionary<Enemy, float>();
 
@@ -51,6 +53,8 @@ namespace DeepColony.Game
         public void Sync()
         {
             RetireDead();
+            behind = Mathf.Clamp(behind + s.State.time - seenTime - Time.deltaTime, 0f, s.Config.tick);
+            seenTime = s.State.time;
             SpreadOut();
             SyncSet(enemyObjs, s.State.enemies, Create, SyncOne);
         }
@@ -131,7 +135,8 @@ namespace DeepColony.Game
             var away = V(e.x, e.z) + drift - other;
             if (away.x > gap || away.x < -gap || away.z > gap || away.z < -gap) return Vector3.zero;
             float overlap = gap - away.magnitude;
-            return overlap > 0f ? away.normalized * Mathf.Min(overlap * 0.5f, step) : Vector3.zero;
+            // 겹친 만큼만 밀어야 다 벌어질 자리가 없는 무리도 서로 되밀지 않고 멎는다
+            return overlap > 0f ? away.normalized * (Mathf.Min(overlap, 1f) * step) : Vector3.zero;
         }
 
         GameObject Create(Enemy e)
@@ -154,14 +159,17 @@ namespace DeepColony.Game
         {
             float dt = Time.deltaTime;
             var t = go.transform;
-            // 시뮬레이션은 초당 10번만 움직여서 그대로 옮기면 뚝뚝 끊긴다
-            var at = Vector3.Lerp(t.position, FootOf(e), 1f - Mathf.Exp(-12f * dt));
+            var velocity = V(e.vx, e.vz);
+            var goal = V(e.x, e.z) + DriftOf(e) - velocity * behind;
+            goal.y = stage.TopAt(goal);
+            // 규칙이 표적이나 길을 바꿔 꺾이는 곳을 둥글린다
+            var at = Vector3.Lerp(t.position, goal, 1f - Mathf.Exp(-12f * dt));
             var step = at - t.position;
             step.y = 0f;
             t.position = at;
 
             var target = TargetOf(e);
-            var face = target.HasValue ? V(target.Value.x - e.x, target.Value.z - e.z) : step;
+            var face = target.HasValue ? V(target.Value.x - e.x, target.Value.z - e.z) : velocity;
             if (face.sqrMagnitude > 1e-5f)
                 t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 420f * dt);
 
