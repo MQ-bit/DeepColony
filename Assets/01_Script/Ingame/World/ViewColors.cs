@@ -14,6 +14,8 @@ namespace DeepColony.Game
         public static readonly Color FlashColor = new Color(1f, 0.97f, 0.75f);
         // 팔레트 텍스처에 곱해지므로 1보다 커야 번쩍인다
         public static readonly Color HitColor = new Color(2.6f, 2.6f, 2.6f);
+        // 우리 편이 피해를 입은 순간. 적을 맞힌 흰색과 헷갈리지 않게 붉다
+        public static readonly Color HurtColor = new Color(2.6f, 0.7f, 0.5f);
         public static readonly Color StoneChip = new Color(0.8f, 0.74f, 0.62f);
         public static readonly Color OreChip = new Color(1f, 0.74f, 0.2f);
         public static readonly Color GooColor = new Color(0.6f, 0.3f, 0.75f);

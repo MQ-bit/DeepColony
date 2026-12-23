@@ -12,6 +12,8 @@ namespace DeepColony.Game
         static readonly Color SmokeTint = new Color(0.3f, 0.28f, 0.3f, 0.8f);
         static readonly Color IonColor = new Color(0.35f, 0.85f, 1f);
         static readonly Color ScorchColor = new Color(0.2f, 0.12f, 0.1f);
+        static readonly Color BreachColor = new Color(1f, 0.16f, 0.1f);
+        static readonly Color PanelColor = new Color(0.9f, 0.92f, 0.95f);
         static readonly Color DustTint = new Color(0.82f, 0.52f, 0.36f, 0.7f);
 
         readonly GameSession s;
@@ -128,6 +130,23 @@ namespace DeepColony.Game
             fx.Sparks(at + Vector3.up, 18, 9f, ShellColor);
             fx.Sparks(at + Vector3.up, 10, 6f, DustColor);
             DustRing(at, 5f, 2f, 12);
+        }
+
+        /// <summary>몬스터가 본부 외벽에 부딪혀 터진다. outward는 벽에서 바깥으로 나가는 쪽.</summary>
+        public void Breach(Vector3 at, Vector3 outward)
+        {
+            // 벽에 붙은 불빛은 절반이 벽에 파묻히고 본부 뒤쪽이면 아예 가려져서 카메라 쪽으로 당긴다
+            var near = at - Camera.main.transform.forward * 6f;
+            air.Glow(near, Vector3.zero, 2.5f, 0.12f, FlashColor);
+            air.Glow(near, Vector3.zero, 5.5f, 0.3f, BreachColor);
+            fx.Sparks(at, 10, 6f, BreachColor, outward * 5f);
+            for (int i = 0; i < (fx.Live > FxPool.BusyFx ? 2 : 6); i++)
+            {
+                var panel = fx.Spawn(FxKind.Spark, at, Random.Range(0.6f, 0.9f), Random.Range(0.4f, 0.6f), PanelColor);
+                panel.velocity = Quaternion.Euler(0f, Random.Range(-50f, 50f), 0f) * outward * Random.Range(4f, 9f) + Vector3.up * Random.Range(3f, 7f);
+                panel.t.rotation = Random.rotation;
+            }
+            for (int i = 0; i < 2; i++) air.Smoke(at, outward * 2f + Random.insideUnitSphere + Vector3.up * 2f, 1.6f, 1f, SmokeTint);
         }
 
         // 동그라미 하나로 두면 선택 표시처럼 보여서 크기가 다른 얼룩을 겹친다

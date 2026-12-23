@@ -16,9 +16,10 @@ namespace DeepColony.Game
         public const float TracerSpeed = 70f;
         public const int BusyFx = 400;
 
-        /// <summary>맞은 유닛의 반응. 효과는 유닛을 모르므로 MonsterView와 MechView가 채운다.</summary>
+        /// <summary>맞은 쪽의 반응. 효과는 유닛과 본부를 모르므로 MonsterView, MechView, HqView가 채운다.</summary>
         public System.Action<Enemy, Vector3, float> HitMonster;
         public System.Action<Mech, Vector3, float> HitMech;
+        public System.Action<Vector3, float> HitHq;
 
         readonly List<Fx> fxLive = new List<Fx>();
         readonly List<Fx> fxFree = new List<Fx>();
@@ -84,6 +85,7 @@ namespace DeepColony.Game
             f.velocity = Vector3.zero;
             f.target = null;
             f.mech = null;
+            f.hq = false;
             f.age = 0f;
             f.life = life;
             f.size = size;
@@ -162,6 +164,7 @@ namespace DeepColony.Game
             float power = f.kind == FxKind.Shell ? 1f : 0.3f * f.size;
             if (f.target != null) HitMonster(f.target, f.from, power);
             if (f.mech != null) HitMech(f.mech, f.from, 0.6f);
+            if (f.hq) HitHq(f.from, 0.5f);
         }
     }
 }

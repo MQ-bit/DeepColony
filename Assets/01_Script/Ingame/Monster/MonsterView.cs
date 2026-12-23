@@ -39,6 +39,10 @@ namespace DeepColony.Game
         readonly Dictionary<Enemy, Vector3> lastHitFrom = new Dictionary<Enemy, Vector3>();
         readonly Dictionary<Enemy, float> enemyFlash = new Dictionary<Enemy, float>();
 
+        // 본부 벽으로 몸을 던지는 중인 몬스터. 규칙에서는 이미 사라졌다
+        const float RamTime = 0.22f;
+        readonly List<(GameObject go, Vector3 from, Vector3 wall, float born)> rams = new List<(GameObject, Vector3, Vector3, float)>();
+
         public MonsterView(ViewStage stage, FxPool fx, Bursts bursts, Wrecks wrecks)
         {
             this.stage = stage;
@@ -53,6 +57,7 @@ namespace DeepColony.Game
         public void Sync()
         {
             RetireDead();
+            FlyRams();
             behind = Mathf.Clamp(behind + s.State.time - seenTime - Time.deltaTime, 0f, s.Config.tick);
             seenTime = s.State.time;
             SpreadOut();
@@ -199,6 +204,7 @@ namespace DeepColony.Game
         {
             var mouth = rig.mouth.position;
             var prey = target?.mech;
+            bool hq = target is MonsterTarget aim && aim.mech == null && aim.building == null && aim.miner == null;
             if (e.type == MonsterType.Nibbler)
             {
                 fx.Sparks(mouth, 3, 4f, TracerColor);
@@ -215,15 +221,17 @@ namespace DeepColony.Game
                 rig.Hold(0.07f);
                 SoundManager.Play(Sfx.StomperAttack);
                 if (prey != null) fx.HitMech(prey, rig.transform.position, 1.3f);
+                if (hq) fx.HitHq(rig.transform.position, 1f);
             }
             else if (target.HasValue)
             {
                 var to = V(target.Value.x, target.Value.z);
-                bool hq = target.Value.mech == null && target.Value.building == null && target.Value.miner == null;
-                to.y = stage.TopAt(to) + (hq ? 2.2f : 0.9f);
+                to.y = stage.TopAt(to) + 0.9f;
+                if (hq) to = WallAt(mouth);
                 bool blade = e.type == MonsterType.Flapper;
                 var shot = fx.Shoot(FxKind.Shell, mouth, to, blade ? 18f : 13f, null, blade ? BladeColor : AcidColor, blade ? 0.26f : 0.34f);
                 shot.mech = prey;
+                shot.hq = hq;
                 fx.Sparks(mouth, 3, 3f, blade ? BladeColor : AcidColor);
                 SoundManager.Play(blade ? Sfx.FlapperAttack : Sfx.SpitterAttack);
             }
@@ -265,9 +273,46 @@ namespace DeepColony.Game
                 var rig = kv.Value.GetComponent<MonsterRig>();
                 if (!Application.isPlaying || rig == null) continue;
                 enemyObjs.Remove(kv.Key);
+                // 체력이 남은 채 사라진 적은 죽은 것이 아니라 본부에 부딪힌 것이다
+                if (kv.Key.hp > 0f)
+                {
+                    Ram(kv.Key, kv.Value);
+                    continue;
+                }
                 ClearTint(kv.Value);
                 wrecks.Add(kv.Value, MonsterRig.DeathTime);
                 Die(kv.Key, kv.Value, rig);
+            }
+        }
+
+        // 본부 모델은 팔각이라 어느 쪽이든 벽까지의 거리가 비슷하다
+        Vector3 WallAt(Vector3 from) => stage.Hq + Away(from, stage.Hq) * (s.Config.hqRadius * 0.9f) + Vector3.up * 2.4f;
+
+        void Ram(Enemy e, GameObject go)
+        {
+            lastHitFrom.Remove(e);
+            SoundManager.Play(Sfx.SmallDeath);
+            var from = go.transform.position;
+            go.transform.rotation = Quaternion.LookRotation(Away(stage.Hq, from) + Vector3.up);
+            Tint(go, HurtColor);
+            rams.Add((go, from, WallAt(from), Time.time));
+        }
+
+        void FlyRams()
+        {
+            for (int i = rams.Count - 1; i >= 0; i--)
+            {
+                var (go, from, wall, born) = rams[i];
+                float u = (Time.time - born) / RamTime;
+                if (u < 1f)
+                {
+                    go.transform.position = Vector3.Lerp(from, wall, u * u);
+                    continue;
+                }
+                rams.RemoveAt(i);
+                Kill(go);
+                bursts.Breach(wall, Away(wall, stage.Hq));
+                fx.HitHq(from, 1f);
             }
         }
 

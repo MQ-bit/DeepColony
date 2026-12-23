@@ -16,5 +16,7 @@ namespace DeepColony.Game
         public float age, life, size;
         public Enemy target;
         public Mech mech;
+        /// <summary>본부를 노린 탄.</summary>
+        public bool hq;
     }
 }

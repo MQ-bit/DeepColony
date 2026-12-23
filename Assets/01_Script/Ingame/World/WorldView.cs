@@ -97,6 +97,7 @@ namespace DeepColony.Game
             buildings.BurstLost();
             miners.BurstLost();
             hq.BurstIfLost();
+            hq.Settle();
             buildings.Sync(rearranged);
             hq.FireCannon();
             buildingFx.Sync();

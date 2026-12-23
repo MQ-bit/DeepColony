@@ -2,6 +2,7 @@ using DeepColony.Core;
 using UnityEngine;
 using static DeepColony.Game.ViewColors;
 using static DeepColony.Game.ViewKit;
+using static DeepColony.Game.ViewPaint;
 
 namespace DeepColony.Game
 {
@@ -18,10 +19,16 @@ namespace DeepColony.Game
         readonly MonsterView monsters;
 
         const float HqInterval = 0.75f, ShellSpeed = 26f;
+        // 몰려와 부딪히는 동안 계속 켜져 있거나 떨지 않도록, 한 번 반응하면 HitRest만큼은 더 맞아도 가만히 있는다
+        const float HitFlash = 0.08f, HitRest = 0.6f, HitReach = 0.4f;
 
         GameObject hqView;
         /// <summary>본부 모델. 부서지면 null.</summary>
         public GameObject Model => hqView;
+        // 클릭 판정 상자는 두고 모델만 밀기 위한 부모
+        Transform body;
+        Spring shove;
+        float sinceHit = HitRest;
         Vector3 top;
         float hqCooldown;
 
@@ -36,6 +43,7 @@ namespace DeepColony.Game
             this.fx = fx;
             this.bursts = bursts;
             this.monsters = monsters;
+            fx.HitHq = Hit;
             Build();
         }
 
@@ -46,14 +54,35 @@ namespace DeepColony.Game
             hqView.transform.SetParent(stage.Surface, false);
             var hq = Prim(PrimitiveType.Cube, hqView.transform, stage.Hq + Vector3.up, new Vector3(cfg.cellSize * ColonyMap.HqSize, 2f, cfg.cellSize * ColonyMap.HqSize), HqColor);
             AddClick(hq, ClickKind.Hq);
-            var hqModel = Model(art.hq, hqView.transform, stage.Hq, cfg.cellSize * ColonyMap.HqSize);
+            body = new GameObject("Body").transform;
+            body.SetParent(hqView.transform, false);
+            var hqModel = Model(art.hq, body, stage.Hq, cfg.cellSize * ColonyMap.HqSize);
             top = stage.Hq + Vector3.up * 2f;
             if (hqModel != null)
             {
                 hq.GetComponent<Renderer>().enabled = false;
-                var roof = Model(art.hqRoof, hqView.transform, new Vector3(stage.Hq.x, WorldBounds(hqModel).max.y - 0.05f, stage.Hq.z), cfg.cellSize * ColonyMap.HqSize * 0.85f, 225f);
+                var roof = Model(art.hqRoof, body, new Vector3(stage.Hq.x, WorldBounds(hqModel).max.y - 0.05f, stage.Hq.z), cfg.cellSize * ColonyMap.HqSize * 0.85f, 225f);
                 top.y = WorldBounds(roof != null ? roof : hqModel).max.y;
             }
+        }
+
+        void Hit(Vector3 from, float power)
+        {
+            if (hqView == null || sinceHit < HitRest) return;
+            sinceHit = 0f;
+            shove.Kick(Away(stage.Hq, from) * (HitReach * power));
+            Tint(body.gameObject, HurtColor);
+        }
+
+        /// <summary>맞아 밀리고 붉어진 본부를 되돌린다.</summary>
+        public void Settle()
+        {
+            if (hqView == null) return;
+            bool lit = sinceHit < HitFlash;
+            sinceHit += Time.deltaTime;
+            if (lit && sinceHit >= HitFlash) ClearTint(body.gameObject);
+            shove.Step(Time.deltaTime);
+            body.localPosition = shove.value;
         }
 
         public void FireCannon()
