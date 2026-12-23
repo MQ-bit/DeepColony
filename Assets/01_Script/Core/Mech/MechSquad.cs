@@ -203,7 +203,8 @@ namespace DeepColony.Core
                 }
                 if (!m.Active) continue;
                 float d = Dist(m.x, m.z, e.x, e.z);
-                if (d <= ChaseStop(m))
+                // 시설 안에서는 멈추지 않고 적 쪽으로 빠져나온 뒤에 선다
+                if (d <= ChaseStop(m) && !(m.moving && map.IsBlocked(map.CellOf(m.x, m.z))))
                 {
                     m.chaseCell = -1;
                     m.path.Clear();

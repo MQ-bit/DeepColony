@@ -195,6 +195,13 @@ namespace DeepColony.Core
             return IsReservedCell(gx, gy) || BuildingAt(gx, gy) != null || MinerAt(gx, gy) != null;
         }
 
+        // 메카는 다른 시설은 지나가고 본부만 돌아간다
+        internal bool IsWall(int cell)
+        {
+            int gx = cell % GridSide, gy = cell / GridSide;
+            return IsReservedCell(gx, gy) || BuildingAt(gx, gy)?.type == BuildingType.Hq;
+        }
+
         public float SpawnDistance => HalfWorld + config.spawnMargin;
 
         public (float x, float z) SpawnPoint(int dir, float offset) =>

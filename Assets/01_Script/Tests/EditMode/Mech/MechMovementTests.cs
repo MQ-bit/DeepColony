@@ -39,7 +39,7 @@ public class MechMovementTests : SessionTestBase
     }
 
     [Test]
-    public void Mech_OrderMove_TakesTheShortestWayAroundBuildings()
+    public void Mech_OrderMove_TakesTheShortestWay_ThroughFacilities_AroundTheHq()
     {
         for (uint seed = 1; seed <= 20; seed++)
         {
@@ -66,7 +66,7 @@ public class MechMovementTests : SessionTestBase
                     for (int d = 0; d < 4; d++)
                     {
                         int j = TerrainGen.Neighbor(i, d, n);
-                        if (j < 0 || steps[j] >= 0 || Solid(j)) continue;
+                        if (j < 0 || steps[j] >= 0 || game.Map.IsReservedCell(j % n, j / n)) continue;
                         if (Block(i) != Block(j) && !TerrainGen.CanStep(game.Map.Terrain, game.Map.RampDirs, blocks, Block(i), d)) continue;
                         steps[j] = steps[i] + 1;
                         queue.Enqueue(j);
@@ -79,7 +79,7 @@ public class MechMovementTests : SessionTestBase
                 var m = new Mech { id = 1, type = MechType.Kestrel, x = x, z = z, hp = 40f, maxHp = 40f };
                 game.Squad.OrderMove(m, tx, tz);
                 Assert.AreEqual(steps[goal], m.path.Count, $"시드 {seed}: 가장 짧은 길");
-                foreach (int cell in m.path) Assert.IsFalse(Solid(cell), $"시드 {seed}: 시설을 지나지 않는다");
+                foreach (int cell in m.path) Assert.IsFalse(game.Map.IsReservedCell(cell % n, cell / n), $"시드 {seed}: 본부는 지나지 않는다");
                 checks++;
             }
             Assert.Greater(checks, 0, $"시드 {seed}");
@@ -120,7 +120,7 @@ public class MechMovementTests : SessionTestBase
     }
 
     [Test]
-    public void Mech_BuildingPlacedOnThePath_OrOnTheMech_IsAvoided()
+    public void Mech_FacilityPlacedOnThePath_IsCrossed_OnTheStopOrOnTheMech_IsLeft()
     {
         s.State.ore = 5000f;
         var c = s.Map.CellCenter(Gx(1), Gy(1));
@@ -129,13 +129,70 @@ public class MechMovementTests : SessionTestBase
         s.Squad.OrderMove(m, end.x, end.z);
         Run(0.1f);
         Assert.IsNull(s.Construction.Build(Gx(1), Gy(2), BuildingType.Gun));
-        RunOutsideBuildings(m, 10f);
+        Run(10f);
         Assert.IsFalse(m.moving);
-        Assert.AreEqual(end.z, m.z, 0.01f, "걷는 사이 생긴 시설을 돌아간다");
+        Assert.AreEqual(end.z, m.z, 0.01f, "걷는 사이 생긴 시설은 지나간다");
 
         Assert.IsNull(s.Construction.Build(Gx(1), Gy(4), BuildingType.Gun));
         Run(3f);
+        Assert.IsFalse(m.moving, "서 있는 자리에 시설이 생기면 비켜 선다");
+        RunOutsideBuildings(m, 0.5f);
+
+        ClearRocks(1, 1, 1, 1);
+        s.Squad.OrderMove(m, c.x, c.z);
+        Run(0.1f);
+        Assert.IsNull(s.Construction.Build(Gx(1), Gy(1), BuildingType.Gun));
+        Run(10f);
+        Assert.IsFalse(m.moving, "멈출 자리에 시설이 생기면 그 옆에 선다");
+        RunOutsideBuildings(m, 0.5f);
+    }
+
+    [Test]
+    public void Mech_WalledInByFacilities_WalksStraightOut_AndNeverStopsInsideOne()
+    {
+        s.State.ore = 5000f;
+        ClearRocks(0, 0, 4, 4);
+        int cx = Gx(0) + 2, cy = Gy(0) + 2;
+        for (int y = cy - 1; y <= cy + 1; y++)
+            for (int x = cx - 1; x <= cx + 1; x++)
+                if (x != cx || y != cy) Assert.IsNull(s.Construction.Build(x, y, BuildingType.Gun));
+        var c = s.Map.CellCenter(cx, cy);
+        var end = s.Map.CellCenter(cx, cy - 2);
+        var m = Spawn(MechType.Kestrel, c.x, c.z);
+        s.Squad.OrderMove(m, end.x, end.z);
+        Assert.AreEqual(2, m.path.Count, "시설을 곧장 지나간다");
+        Run(10f);
         Assert.IsFalse(m.moving);
+        Assert.AreEqual(end.z, m.z, 0.01f, "사방이 막힌 자리에서도 빠져나온다");
+
+        var gun = s.Map.CellCenter(cx + 1, cy - 1);
+        s.Squad.OrderMove(m, gun.x, gun.z);
+        RunOutsideBuildings(m, 10f);
+        Assert.IsFalse(m.moving, "시설 안을 찍으면 그 옆 빈칸에 선다");
+    }
+
+    [Test]
+    public void Mech_BayWalledInByFacilitiesAndACliff_ComesOutThroughAFacility()
+    {
+        s.State.ore = 5000f;
+        BuildAndFinish(1, 2, BuildingType.RepairBay);
+        var bay = s.Map.BuildingAt(Gx(1), Gy(2));
+        // 남쪽 옆 줄은 절벽 위로 올리고 나머지 둘레는 시설로 채운다
+        for (int x = bay.gx - 1; x <= bay.gx + 3; x += 2) s.Map.Terrain[(bay.gy - 1) / 2 * s.Map.BlocksPerSide + x / 2] = 1;
+        for (int y = bay.gy - 1; y <= bay.gy + 2; y++)
+            for (int x = bay.gx - 1; x <= bay.gx + 3; x++)
+            {
+                if (s.Map.BuildingAt(x, y) != null || s.Map.LevelAt(x, y) != 0) continue;
+                s.State.rocks[y * s.Map.GridSide + x] = 0f;
+                Assert.IsNull(s.Construction.Build(x, y, BuildingType.Relay));
+            }
+        Assert.IsNull(s.Factory.QueueMech(bay, MechType.Kestrel));
+        Run(s.Config.mechs[0].buildTime + 0.1f);
+        var m = s.State.mechs[0];
+        Run(5f);
+        Assert.IsFalse(m.moving);
+        int gx = (int)((m.x + s.Map.HalfWorld) / s.Config.cellSize), gy = (int)((m.z + s.Map.HalfWorld) / s.Config.cellSize);
+        Assert.AreEqual(0, s.Map.LevelAt(gx, gy), "절벽 위가 아니라 메카 공장과 같은 높이로 나온다");
         RunOutsideBuildings(m, 0.5f);
     }
 

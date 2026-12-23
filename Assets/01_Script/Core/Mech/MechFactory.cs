@@ -28,21 +28,18 @@ namespace DeepColony.Core
 
         public static BuildingType ProducerOf(MechType t) => BuildingType.RepairBay;
 
-        // 남·북·서·동 순으로 비어 있고 같은 높이인 바로 옆 칸에서 나온다. 여러 기가 겹치지 않게 id로 벽을 따라 벌려 세운다
+        // 남·북·서·동 순으로 비어 있고 같은 높이인 바로 옆 칸에서 나온다. 빈 칸이 없으면 시설이 선 칸에서 나와 걸어 나간다.
+        // 여러 기가 겹치지 않게 id로 벽을 따라 벌려 세운다
         (float x, float z) RallyOf(Building b, int id)
         {
             var size = SizeOf(b.type);
             int n = map.BlocksPerSide, level = map.Terrain[b.gy / 2 * n + b.gx / 2];
             int mx = b.gx + size.w / 2, my = b.gy + size.h / 2;
             var sides = new[] { (mx, b.gy - 1), (mx, b.gy + size.h), (b.gx - 1, my), (b.gx + size.w, my) };
-            int side = 0;
-            for (int i = 0; i < sides.Length; i++)
-            {
-                var (gx, gy) = sides[i];
-                if (!map.InGrid(gx, gy) || map.IsReservedCell(gx, gy) || map.BuildingAt(gx, gy) != null || map.MinerAt(gx, gy) != null || map.Terrain[gy / 2 * n + gx / 2] != level) continue;
-                side = i;
-                break;
-            }
+            int Side(bool free) => Array.FindIndex(sides, c => map.InGrid(c.Item1, c.Item2) && map.Terrain[c.Item2 / 2 * n + c.Item1 / 2] == level
+                && !(free ? map.IsBlocked(c.Item2 * map.GridSide + c.Item1) : map.IsWall(c.Item2 * map.GridSide + c.Item1)));
+            int side = Side(true);
+            if (side < 0) side = Math.Max(0, Side(false));
             var c = map.CellCenter(sides[side].Item1, sides[side].Item2);
             float offset = (id % 3 - 1) * config.cellSize * 0.9f;
             return side < 2 ? (c.x + offset, c.z) : (c.x, c.z + offset);
