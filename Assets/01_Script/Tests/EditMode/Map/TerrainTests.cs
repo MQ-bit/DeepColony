@@ -196,6 +196,32 @@ public class TerrainTests : SessionTestBase
     }
 
     [Test]
+    public void CellLookup_FollowsBuildAndDemolish()
+    {
+        s.State.ore = 1000f;
+        ClearRocks(0, 0);
+        int gx = Gx(0), gy = Gy(0), layout = s.Map.LayoutVersion;
+        Assert.IsNull(s.Construction.Build(gx, gy, BuildingType.Solar));
+        Assert.Greater(s.Map.LayoutVersion, layout);
+        var b = s.State.buildings[0];
+        for (int y = -1; y <= 2; y++)
+            for (int x = -1; x <= 2; x++)
+                Assert.AreSame(x >= 0 && x < 2 && y >= 0 && y < 2 ? b : null, s.Map.BuildingAt(gx + x, gy + y));
+        Assert.IsNull(s.Map.MinerAt(gx, gy));
+        Assert.IsNull(s.Map.BuildingAt(-1, gy));
+        Assert.IsNull(s.Map.MinerAt(gx, s.Map.GridSide));
+
+        layout = s.Map.LayoutVersion;
+        s.Construction.DemolishBuilding(b);
+        Assert.Greater(s.Map.LayoutVersion, layout);
+        Assert.IsNull(s.Map.BuildingAt(gx + 1, gy + 1));
+
+        Assert.IsNull(s.Construction.PlaceMiner(gx, gy));
+        Assert.AreSame(s.State.miners[0], s.Map.MinerAt(gx + 1, gy + 1));
+        Assert.IsNull(s.Map.BuildingAt(gx + 1, gy + 1));
+    }
+
+    [Test]
     public void RaisedBlock_CannotBeBuiltOn()
     {
         for (uint seed = 1; seed < 100; seed++)

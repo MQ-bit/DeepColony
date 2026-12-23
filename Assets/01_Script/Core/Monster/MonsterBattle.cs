@@ -40,19 +40,19 @@ namespace DeepColony.Core
         {
             if (!b.Active || b.type != BuildingType.Gun) return null;
             var c = map.CellCenter(b.gx, b.gy);
-            return PickTarget(e => Dist(e.x, e.z, c.x, c.z) <= config.Of(BuildingType.Gun).range);
+            return PickTarget(c.x, c.z, config.Of(BuildingType.Gun).range);
         }
 
-        public Enemy HqTarget() => state.hqLost ? null : PickTarget(e => map.DistToHq(e) <= config.hq.range);
+        public Enemy HqTarget() => state.hqLost ? null : PickTarget(map.HqPos.x, map.HqPos.z, config.hq.range);
 
         // 본부에 가장 가까운 적, 같으면 먼저 등장한 적
-        Enemy PickTarget(Predicate<Enemy> inRange)
+        Enemy PickTarget(float x, float z, float range)
         {
             Enemy best = null;
             float bestD = 0f;
             foreach (var e in state.enemies)
             {
-                if (e.hp <= 0f || !inRange(e)) continue;
+                if (e.hp <= 0f || Dist(e.x, e.z, x, z) > range) continue;
                 float d = map.DistToHq(e);
                 if (best == null || d < bestD - 1e-4f || (Math.Abs(d - bestD) <= 1e-4f && e.id < best.id))
                 {
@@ -152,14 +152,19 @@ namespace DeepColony.Core
                         Consider(Dist(e.x, e.z, m.x, m.z), range, new MonsterTarget { mech = m, x = m.x, z = m.z });
                 if (found != null) return found;
             }
+            // 멀리 있는 시설은 칸 좌표만 보고 건너뛴다. 몬스터 수백 마리가 모든 시설까지 거리를 재면 그것만으로 프레임이 밀린다
+            float u = (e.x + map.HalfWorld) / config.cellSize, v = (e.z + map.HalfWorld) / config.cellSize, reach = range / config.cellSize + 0.01f;
+            bool Near(int gx, int gy, int w, int h) => gx - u <= reach && u - gx - w <= reach && gy - v <= reach && v - gy - h <= reach;
             foreach (var b in state.buildings)
             {
                 var size = SizeOf(b.type);
+                if (!Near(b.gx, b.gy, size.w, size.h)) continue;
                 var c = map.BuildingCenter(b);
                 Consider(map.DistToArea(e.x, e.z, b.gx, b.gy, size.w, size.h), range, new MonsterTarget { building = b, x = c.x, z = c.z });
             }
             foreach (var m in state.miners)
             {
+                if (!Near(m.gx, m.gy, MinerSize, MinerSize)) continue;
                 var c = map.CellCenter(m.gx, m.gy);
                 float shift = (MinerSize - 1) * config.cellSize * 0.5f;
                 Consider(map.DistToArea(e.x, e.z, m.gx, m.gy, MinerSize, MinerSize), range, new MonsterTarget { miner = m, x = c.x + shift, z = c.z + shift });

@@ -9,6 +9,9 @@ namespace DeepColony.Core
         readonly GameConfig config;
         readonly GameState state;
         int[] nextBlock;
+        // 화면이 매 프레임 칸 수천 개의 주인을 물어서, 목록을 훑지 않게 칸마다 적어 둔다
+        Building[] buildingGrid;
+        Miner[] minerGrid;
 
         internal ColonyMap(GameConfig config, GameState state)
         {
@@ -26,6 +29,8 @@ namespace DeepColony.Core
         public int[] RampDirs { get; }
         public bool Reachable(int block) => nextBlock[block] >= 0;
         public int NextBlock(int block) => nextBlock[block];
+        /// <summary>시설이나 채굴기가 서거나 사라질 때마다 오른다.</summary>
+        public int LayoutVersion { get; private set; }
 
         // 건설·철거 시 본부(본부를 잃으면 남은 시설 모두)에서 역탐색한다. 열린 통로를 모두 탐색한 뒤에만
         // 막힌 블록을 통과시켜, 본부를 완전히 둘러싸도 웨이브가 멈추지 않는다.
@@ -37,8 +42,14 @@ namespace DeepColony.Core
             var queue = new Queue<int>();
             var blocked = new Queue<int>();
             var occupied = new bool[n * n];
-            void Mark(int gx, int gy, int w, int h)
+            LayoutVersion++;
+            buildingGrid = new Building[GridSide * GridSide];
+            minerGrid = new Miner[GridSide * GridSide];
+            void Mark<T>(T[] grid, T owner, int gx, int gy, int w, int h)
             {
+                for (int y = gy; y < gy + h; y++)
+                    for (int x = gx; x < gx + w; x++)
+                        grid[y * GridSide + x] = owner;
                 for (int by = gy / 2; by <= (gy + h - 1) / 2; by++)
                     for (int bx = gx / 2; bx <= (gx + w - 1) / 2; bx++)
                         occupied[by * n + bx] = true;
@@ -46,9 +57,9 @@ namespace DeepColony.Core
             foreach (var b in state.buildings)
             {
                 var size = SizeOf(b.type);
-                Mark(b.gx, b.gy, size.w, size.h);
+                Mark(buildingGrid, b, b.gx, b.gy, size.w, size.h);
             }
-            foreach (var m in state.miners) Mark(m.gx, m.gy, MinerSize, MinerSize);
+            foreach (var m in state.miners) Mark(minerGrid, m, m.gx, m.gy, MinerSize, MinerSize);
             int x = (int)((HqPos.x + HalfWorld) / (2 * config.cellSize));
             int y = (int)((HqPos.z + HalfWorld) / (2 * config.cellSize));
             void Root(int i)
@@ -158,22 +169,9 @@ namespace DeepColony.Core
             return (float)Math.Sqrt(dx * dx + dz * dz);
         }
 
-        public Miner MinerAt(int gx, int gy)
-        {
-            foreach (var m in state.miners)
-                if (gx >= m.gx && gx < m.gx + MinerSize && gy >= m.gy && gy < m.gy + MinerSize) return m;
-            return null;
-        }
+        public Miner MinerAt(int gx, int gy) => InGrid(gx, gy) ? minerGrid[gy * GridSide + gx] : null;
 
-        public Building BuildingAt(int gx, int gy)
-        {
-            foreach (var b in state.buildings)
-            {
-                var size = SizeOf(b.type);
-                if (gx >= b.gx && gx < b.gx + size.w && gy >= b.gy && gy < b.gy + size.h) return b;
-            }
-            return null;
-        }
+        public Building BuildingAt(int gx, int gy) => InGrid(gx, gy) ? buildingGrid[gy * GridSide + gx] : null;
 
         public (float x, float z) BuildingCenter(Building b)
         {

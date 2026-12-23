@@ -77,7 +77,7 @@ namespace DeepColony.Game
                 f = new Fx { kind = kind, t = go.transform, r = r };
             }
             f.t.gameObject.SetActive(true);
-            SetColor(f.r, color);
+            f.r.sharedMaterial = Recolored(PlainMaterial(), color);
             f.color = color;
             f.t.position = f.from = f.to = at;
             f.t.localScale = Vector3.one * size;

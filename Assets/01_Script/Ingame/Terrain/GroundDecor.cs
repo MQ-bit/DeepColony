@@ -11,15 +11,15 @@ namespace DeepColony.Game
         readonly GameSession s;
         readonly ArtSet art;
         readonly ViewStage stage;
+        readonly RockBeds beds;
 
         readonly List<GameObject>[] regionDecor;
         readonly List<(int gx, int gy, GameObject go)> cellRocks = new List<(int, int, GameObject)>();
-        bool[] covered;
-        int standingKey;
 
-        public GroundDecor(ViewStage stage)
+        public GroundDecor(ViewStage stage, RockBeds beds)
         {
             this.stage = stage;
+            this.beds = beds;
             s = stage.Session;
             art = stage.Art;
             regionDecor = new List<GameObject>[s.State.regions.Count];
@@ -85,8 +85,8 @@ namespace DeepColony.Game
         public void PlateauRocks(Vector3 top, int level, int h)
         {
             var off = new Vector3((h % 5 - 2) * 0.5f, 0f, (h / 5 % 5 - 2) * 0.5f);
-            if (level == 2) stage.Rock(h % 2 == 0 ? art.rockSpires : art.rocksLarge, top + off, 2.2f + h % 3 * 0.6f, h);
-            else if (h % 3 == 1) stage.Rock(art.rocksLarge, top + off, 1.6f + h % 2 * 0.6f, h);
+            if (level == 2) beds.Add(stage.Rock(h % 2 == 0 ? art.rockSpires : art.rocksLarge, top + off, 2.2f + h % 3 * 0.6f, h));
+            else if (h % 3 == 1) beds.Add(stage.Rock(art.rocksLarge, top + off, 1.6f + h % 2 * 0.6f, h));
         }
 
         // 절벽 발치 평지에 조약돌을 칸 단위로 둔다. 그 칸에 건물이 서면 숨긴다
@@ -110,30 +110,22 @@ namespace DeepColony.Game
                     int hj = Hash(gx * 7 + j * 31 + 1, gy * 13 + j * 17 + 5);
                     var c = stage.Cell(gx, gy) + new Vector3((hj % 7 - 3) * 0.3f, 0f, (hj / 7 % 7 - 3) * 0.3f);
                     var go = stage.Rock(art.rocksSmall, c, (field ? 0.35f : 0.5f) + hj % 4 * 0.2f, hj);
-                    if (go != null) cellRocks.Add((gx, gy, go));
+                    if (go == null) continue;
+                    cellRocks.Add((gx, gy, go));
+                    beds.Add(go);
                 }
             }
         }
 
+        public void SyncRocks()
+        {
+            foreach (var (gx, gy, go) in cellRocks) go.SetActive(!stage.Occupied(gx, gy));
+        }
+
         public void Sync()
         {
-            var st = s.State;
-            // Occupied는 시설을 모두 훑으므로 시설이 늘거나 줄 때만 다시 본다
-            int key = 17;
-            foreach (var b in st.buildings) key = key * 31 + b.id;
-            foreach (var m in st.miners) key = key * 31 + m.id;
-            if (covered == null || key != standingKey)
-            {
-                standingKey = key;
-                covered ??= new bool[cellRocks.Count];
-                for (int i = 0; i < covered.Length; i++) covered[i] = stage.Occupied(cellRocks[i].gx, cellRocks[i].gy);
-            }
-            for (int i = 0; i < covered.Length; i++)
-            {
-                cellRocks[i].go.SetActive(!covered[i]);
-            }
             for (int i = 0; i < regionDecor.Length; i++)
-                foreach (var d in regionDecor[i]) d.SetActive(!st.regions[i].claimed);
+                foreach (var d in regionDecor[i]) d.SetActive(!s.State.regions[i].claimed);
         }
     }
 }

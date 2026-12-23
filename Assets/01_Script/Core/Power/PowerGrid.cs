@@ -13,6 +13,8 @@ namespace DeepColony.Core
         readonly Crew crew;
         readonly DayCycle day;
         readonly ResearchLab lab;
+        readonly Queue<Building> spreading = new Queue<Building>();
+        int linkedLayout;
 
         internal PowerGrid(GameConfig config, GameState state, ColonyMap map, Crew crew, DayCycle day, ResearchLab lab)
         {
@@ -115,38 +117,38 @@ namespace DeepColony.Core
             var joined = new List<Building>();
             if (!state.hqLost) joined.Add(null);
             var rest = state.buildings.FindAll(SendsPower);
-            while (rest.Count > 0)
+            // 남은 건물마다, 이어진 것 가운데 가장 가까운 것까지의 거리와 그것의 joined 순번
+            var near = new float[rest.Count];
+            var via = new int[rest.Count];
+            Array.Fill(near, float.MaxValue);
+            for (int k = 0; ; k++)
             {
-                Building from = null, to = null;
-                float best = float.MaxValue;
-                foreach (var a in joined)
+                if (k == joined.Count)
                 {
-                    var p = a == null ? map.HqPos : map.BuildingCenter(a);
-                    float range = a == null ? config.hq.powerRange : PowerRangeOf(a.type);
-                    foreach (var b in rest)
-                    {
-                        var c = map.BuildingCenter(b);
-                        var size = SizeOf(b.type);
-                        float d = Math.Abs(c.x - p.x) + Math.Abs(c.z - p.z);
-                        if (d >= best || !map.Covers(p.x, p.z, range, b.gx, b.gy, size.w, size.h)) continue;
-                        best = d;
-                        from = a;
-                        to = b;
-                    }
-                }
-                if (to == null)
-                {
-                    int root = rest.FindIndex(IsPowerRoot);
-                    if (root < 0) break;
+                    int root = rest.FindIndex(b => b != null && IsPowerRoot(b));
+                    if (root < 0) return links;
                     joined.Add(rest[root]);
-                    rest.RemoveAt(root);
-                    continue;
+                    rest[root] = null;
                 }
-                links.Add((from, to));
-                joined.Add(to);
-                rest.Remove(to);
+                var a = joined[k];
+                var p = a == null ? map.HqPos : map.BuildingCenter(a);
+                float range = a == null ? config.hq.powerRange : PowerRangeOf(a.type);
+                int next = -1;
+                for (int i = 0; i < rest.Count; i++)
+                {
+                    var b = rest[i];
+                    if (b == null) continue;
+                    var c = map.BuildingCenter(b);
+                    var size = SizeOf(b.type);
+                    float d = Math.Abs(c.x - p.x) + Math.Abs(c.z - p.z);
+                    if (d < near[i] && map.Covers(p.x, p.z, range, b.gx, b.gy, size.w, size.h)) (near[i], via[i]) = (d, k);
+                    if (near[i] < float.MaxValue && (next < 0 || near[i] < near[next] || near[i] == near[next] && via[i] < via[next])) next = i;
+                }
+                if (next < 0) continue;
+                links.Add((joined[via[next]], rest[next]));
+                joined.Add(rest[next]);
+                rest[next] = null;
             }
-            return links;
         }
 
         public bool HasPowerAt(int gx, int gy, int w, int h)
@@ -155,21 +157,42 @@ namespace DeepColony.Core
             return false;
         }
 
+        // 매 틱 부르지만 원과 시설을 모두 견주는 일이라, 배치나 전력을 퍼뜨리는 시설과 거리가 달라졌을 때만 다시 잇는다
         internal void LinkPower()
         {
-            foreach (var b in state.buildings) b.linked = IsPowerRoot(b);
-            for (bool grew = true; grew;)
+            int layout = (map.LayoutVersion * 31 + (state.hqLost ? 1 : 0)) * 31 + config.hq.powerRange.GetHashCode();
+            foreach (var b in state.buildings)
+                if (Spreads(b)) layout = (layout * 31 + b.id) * 31 + PowerRangeOf(b.type).GetHashCode();
+            if (layout == linkedLayout) return;
+            linkedLayout = layout;
+            foreach (var b in state.buildings)
             {
-                grew = false;
-                foreach (var b in state.buildings)
-                {
-                    var size = SizeOf(b.type);
-                    if (b.linked || !HasPowerAt(b.gx, b.gy, size.w, size.h)) continue;
-                    b.linked = true;
-                    grew |= Spreads(b);
-                }
+                b.linked = IsPowerRoot(b);
+                if (b.linked) spreading.Enqueue(b);
             }
-            foreach (var m in state.miners) m.linked = HasPowerAt(m.gx, m.gy, MinerSize, MinerSize);
+            foreach (var m in state.miners) m.linked = false;
+            var hq = map.HqPos;
+            if (!state.hqLost) LinkAround(hq.x, hq.z, config.hq.powerRange);
+            while (spreading.Count > 0)
+            {
+                var b = spreading.Dequeue();
+                var c = map.BuildingCenter(b);
+                LinkAround(c.x, c.z, PowerRangeOf(b.type));
+            }
+        }
+
+        void LinkAround(float x, float z, float range)
+        {
+            foreach (var b in state.buildings)
+            {
+                if (b.linked) continue;
+                var size = SizeOf(b.type);
+                if (!map.Covers(x, z, range, b.gx, b.gy, size.w, size.h)) continue;
+                b.linked = true;
+                if (Spreads(b)) spreading.Enqueue(b);
+            }
+            foreach (var m in state.miners)
+                if (!m.linked) m.linked = map.Covers(x, z, range, m.gx, m.gy, MinerSize, MinerSize);
         }
 
         // 남는 발전량은 저장소에 모으고 모자라는 만큼 꺼내 쓴다

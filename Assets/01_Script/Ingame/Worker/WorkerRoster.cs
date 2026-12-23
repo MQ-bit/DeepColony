@@ -20,7 +20,7 @@ namespace DeepColony.Game
         public readonly List<WorkerBot> Transit = new List<WorkerBot>();
         /// <summary>쉬는 로봇이 모이는 본부 앞 칸.</summary>
         public Vector2Int Home;
-        readonly GameObject botPrefab = Resources.Load<GameObject>("ColonyWorker");
+        readonly GameObject botPrefab = RigMerge.Of(Resources.Load<GameObject>("ColonyWorker"));
 
         public bool HasPrefab => botPrefab;
 
@@ -35,6 +35,7 @@ namespace DeepColony.Game
             var bot = new WorkerBot { cell = Home, site = Home };
             bot.t = Object.Instantiate(botPrefab, stage.Surface).transform;
             bot.t.name = "ColonyWorker";
+            RigMerge.Loosen(bot.t.gameObject);
             bot.animator = bot.t.GetComponent<Animator>();
             foreach (var part in bot.t.GetComponentsInChildren<Transform>())
                 if (part.name == "Auger") bot.auger = part;

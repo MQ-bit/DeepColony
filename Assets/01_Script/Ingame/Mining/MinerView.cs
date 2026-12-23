@@ -53,14 +53,16 @@ namespace DeepColony.Game
                 float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
                 go.transform.localScale = k + Vector3.up * bob;
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
-                Tint(go, Worn(m.Active || !m.Built ? tint : OffColor, m.harm, s.Lab.MaxHpOf(m)));
-                DrillOre(m, go);
+                var look = go.GetComponent<StructureLook>();
+                Repaint(look, Worn(m.Active || !m.Built ? tint : OffColor, m.harm, s.Lab.MaxHpOf(m)));
+                DrillOre(m, look);
             });
         }
 
         GameObject Create(Miner m)
         {
-            var holder = new GameObject("Miner").transform;
+            var look = new GameObject("Miner").AddComponent<StructureLook>();
+            var holder = look.transform;
             holder.SetParent(stage.Surface, false);
             var basePos = stage.AreaCenter(m.gx, m.gy, ColonyMap.MinerSize, ColonyMap.MinerSize) + Vector3.up * 0.05f;
             holder.position = basePos;
@@ -69,14 +71,16 @@ namespace DeepColony.Game
                 var go = Prim(PrimitiveType.Cylinder, holder, basePos + Vector3.up * 0.7f, new Vector3(3.6f, 0.7f, 3.6f), m.crystal ? CrystalColor : MinerColor);
                 Kill(go.GetComponent<Collider>());
             }
+            look.drill = holder.Find("drill_structure(Clone)/drill_module");
+            look.skin = holder.GetComponentInChildren<Renderer>();
             return holder.gameObject;
         }
 
         // 드릴 머리가 돌면서 내리찍는다. 강화하면 더 깊이 들어간다
-        void DrillOre(Miner m, GameObject go)
+        void DrillOre(Miner m, StructureLook look)
         {
             if (!m.Active || !Application.isPlaying) return;
-            var head = go.transform.Find("drill_structure(Clone)/drill_module");
+            var head = look.drill;
             if (head != null)
             {
                 head.Rotate(Vector3.up, 260f * Time.deltaTime, Space.World);
@@ -84,7 +88,7 @@ namespace DeepColony.Game
                 float depth = 0.25f + (m.level > 1 ? 0.25f : 0f);
                 head.localPosition = new Vector3(0f, 1f - depth + 0.08f * Mathf.Sin(Time.time * 6f + m.id), 0f);
             }
-            var foot = go.transform.position + Vector3.up * 0.3f;
+            var foot = look.transform.position + Vector3.up * 0.3f;
             var side = Quaternion.Euler(0f, Time.time * 200f, 0f) * Vector3.forward;
             bursts.Chip(foot + side * 1.7f, side, m.crystal ? CrystalColor : OreChip, m.id * 0.13f);
             if (m.level > 1 && Every(0.5f, m.id * 0.31f)) fx.Sparks(foot - side * 1.7f, 4, 5f, CrystalColor);

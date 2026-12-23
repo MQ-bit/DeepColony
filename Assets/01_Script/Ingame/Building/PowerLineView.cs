@@ -105,11 +105,12 @@ namespace DeepColony.Game
             }
             pulsePhase = Mathf.Repeat(pulsePhase + Time.deltaTime * PulseSpeed, PulseGap);
             int n = 0;
+            bool draining = s.Power.GeneratedPower < s.Power.PowerUsed;
             foreach (var cable in cables.Values)
             {
                 if (cable.path.Length < 2) continue;
                 if (!cable.grown) Grow(cable);
-                if (cable.grown && cable.to.Active) AddPulses(cable, ref n);
+                if (cable.grown && cable.to.Active) AddPulses(cable, draining, ref n);
             }
             current.SetParticles(pulses, n);
         }
@@ -124,10 +125,10 @@ namespace DeepColony.Game
             if (cable.grown && air.Ready) air.Glow(cable.path[cable.path.Length - 1] + Vector3.up * 0.5f, Vector3.zero, 2.6f, 0.45f, PowerColor);
         }
 
-        void AddPulses(Cable cable, ref int n)
+        void AddPulses(Cable cable, bool draining, ref int n)
         {
             // 태양광은 본부 쪽으로 보내고, 저장소는 모자랄 때만 내보낸다
-            bool back = cable.to.type == BuildingType.Solar || cable.to.type == BuildingType.Hq || (cable.to.type == BuildingType.Battery && s.Power.GeneratedPower < s.Power.PowerUsed);
+            bool back = cable.to.type == BuildingType.Solar || cable.to.type == BuildingType.Hq || (cable.to.type == BuildingType.Battery && draining);
             float bright = cable.to.type == BuildingType.Solar ? Mathf.Lerp(0.3f, 1f, Sky.Daylight) : 1f;
             int last = cable.path.Length - 1;
             float step = s.Config.cellSize * 0.25f, length = last * step;

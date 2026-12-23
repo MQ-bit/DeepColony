@@ -19,6 +19,7 @@ namespace DeepColony.Game
         readonly SoilView soil;
         readonly CliffView cliffs;
         readonly GroundView ground;
+        readonly RockBeds rockBeds;
         readonly GroundDecor decor;
         readonly OreView ore;
         readonly FxPool fx;
@@ -28,6 +29,7 @@ namespace DeepColony.Game
         readonly BuildingFx buildingFx;
         readonly PowerLineView powerLines;
         readonly ScaffoldView scaffold;
+        int layoutSeen = -1;
 
         // 만드는 순서가 곧 의존 방향이다. 앞 클래스는 뒤 클래스를 모른다
         public WorldView(GameSession session, Transform parent, ArtSet artSet)
@@ -36,8 +38,9 @@ namespace DeepColony.Game
             sky = new Sky(stage);
             soil = new SoilView(stage);
             cliffs = new CliffView(stage, soil);
-            var craters = new CraterField(stage);
-            decor = new GroundDecor(stage);
+            rockBeds = new RockBeds(stage);
+            var craters = new CraterField(stage, rockBeds);
+            decor = new GroundDecor(stage, rockBeds);
             ground = new GroundView(stage, soil, cliffs, craters, decor);
             // 언덕 절벽까지 모두 모인 뒤에야 메시 하나로 굳힐 수 있다
             cliffs.BuildRim();
@@ -72,10 +75,19 @@ namespace DeepColony.Game
         /// <summary>hover는 마우스 아래 격자 칸, aim은 긴급 사격을 조준하는 지점(없으면 null).</summary>
         public void Sync(Selection sel, Vector2Int? hover, Vector3? aim = null)
         {
+            bool rearranged = layoutSeen != Stage.Session.Map.LayoutVersion;
+            layoutSeen = Stage.Session.Map.LayoutVersion;
             Workers.Sync();
             ore.SyncRocks(Workers.DiggingRock);
             sky.Sync();
-            ore.SyncDeposits();
+            // 광맥, 구덩이, 잔돌은 그 위에 시설이 서거나 없어질 때만 달라진다
+            if (rearranged)
+            {
+                ore.SyncDeposits();
+                ground.SyncCraters();
+                decor.SyncRocks();
+                rockBeds.Sync();
+            }
             ground.Sync(sel, hover);
             decor.Sync();
             Markers.Sync(sel, hover, aim);
@@ -85,7 +97,7 @@ namespace DeepColony.Game
             buildings.BurstLost();
             miners.BurstLost();
             hq.BurstIfLost();
-            buildings.Sync();
+            buildings.Sync(rearranged);
             hq.FireCannon();
             buildingFx.Sync();
             miners.Sync();
@@ -148,6 +160,7 @@ namespace DeepColony.Game
             cliffs.Destroy();
             soil.Destroy();
             ground.Destroy();
+            rockBeds.Destroy();
         }
     }
 }
