@@ -10,7 +10,7 @@ public class SoundManagerTests
     [Test]
     public void EverySoundHasAClip()
     {
-        var names = Enum.GetNames(typeof(Sfx)).Append("Flame").Select(n => "Sfx/" + n)
+        var names = Enum.GetNames(typeof(Sfx)).Append("Flame").Append("Laser").Select(n => "Sfx/" + n)
             .Concat(SoundManager.Calm.Concat(SoundManager.Battle).Select(t => "Music/" + t.name));
         foreach (var n in names) Assert.IsNotNull(Resources.Load<AudioClip>(n), n);
     }

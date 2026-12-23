@@ -52,7 +52,11 @@ namespace DeepColony.Game
                 settings.Open();
             };
             submit.clicked += Submit;
-            change.clicked += () => SetMode(!signingUp);
+            change.clicked += () =>
+            {
+                SoundManager.Play(Sfx.Click);
+                SetMode(!signingUp);
+            };
             root.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             SetMode(false);
             ShowMenu(true);
@@ -135,6 +139,7 @@ namespace DeepColony.Game
         async void Submit()
         {
             if (busy) return;
+            SoundManager.Play(Sfx.Click);
             string mail = email.value.Trim().ToLowerInvariant(), pass = password.value, nick = nickname.value.Trim();
             string error = AccountRules.CheckEmail(mail) ?? AccountRules.CheckPassword(pass) ?? (signingUp ? AccountRules.CheckNickname(nick) : null);
             if (error != null)
@@ -192,6 +197,7 @@ namespace DeepColony.Game
             message.text = text;
             message.visible = text != "";
             message.EnableInClassList("bad", bad);
+            if (bad) SoundManager.Play(Sfx.Fail);
         }
     }
 }

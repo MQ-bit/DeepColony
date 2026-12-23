@@ -1,15 +1,15 @@
 # 사운드 목록
 
-작성 2026-12-22. 게임에 필요한 소리와 나는 순간을 정리한다. 1순위 소리는 2026-12-23에 골라 게임에 넣었고, 2·3순위는 아직 없다.
+작성 2026-12-22. 게임에 필요한 소리와 나는 순간을 정리한다. 효과음 36개와 음악 6곡이 게임에 들어 있다. 아직 없는 소리는 [아래](#아직-없는-소리)에 따로 적었다.
 
-장면마다 게임 영상과 소리가 나는 시점은 [사운드 장면표](https://claude.ai/artifact/CpDfCoJLxPhGsazRSfdwf5)에서 본다(비공개 페이지라 만든 사람만 열 수 있다). 영상은 `d7b65f5` 커밋으로 찍어서 그 뒤에 들어온 추가 본부와 90초 침공 규칙은 나오지 않는다.
+장면마다 게임 영상과 소리가 나는 시점은 [사운드 장면표](https://claude.ai/artifact/CpDfCoJLxPhGsazRSfdwf5)에서 보고, 나중에 넣은 소리는 [빠진 소리 고르기](https://claude.ai/artifact/7cS6i1BWB7xcqFKnPG2CFf)에서 본다(비공개 페이지라 만든 사람만 열 수 있다).
 
-- 효과음 35종, 음악은 평시와 전투 두 상황에 3곡씩
+- 음악은 평시와 전투 두 상황에 3곡씩
 - 순위: 1은 없으면 허전한 소리, 2는 있으면 좋은 소리, 3은 나중에 넣어도 되는 소리
 
 ## 게임에 넣은 방식
 
-- `Ingame/Sound/SoundManager.cs`가 모든 소리를 맡는 싱글톤이다. 소리를 낼 곳에서 `SoundManager.Play(Sfx.Gun)`처럼 부른다. 경보, 방어 성공, 완공처럼 게임 상태로 알 수 있는 소리는 매니저가 직접 알아챈다.
+- `Ingame/Sound/SoundManager.cs`가 모든 소리를 맡는 싱글톤이다. 소리를 낼 곳에서 `SoundManager.Play(Sfx.Gun)`처럼 부른다. 경보, 방어 성공, 완공, 채굴 등급, 적 집결처럼 게임 상태로 알 수 있는 소리는 매니저가 직접 알아챈다.
 - 효과음은 `Assets/05_Audio/Resources/Sfx/`에 있고 `Sfx` 이름과 파일 이름이 같다. 소리를 바꾸려면 같은 이름으로 파일을 덮어쓴다.
 - 음악은 `Ingame/Sound/Playlist.cs`가 목록 순서대로 이어서 튼다. 상황이 바뀌면 멈춘 곡의 멈춘 자리부터 잇는다. 곡과 음량은 `SoundManager`의 `Calm`, `Battle`에 있다.
 - M 키로 소리를 끄고 켠다. 설정은 저장된다.
@@ -18,7 +18,10 @@
 |---|---|---|---|
 | 기관포 | Gun | ShootShort | 150 Combat Sound Effects |
 | 본부 기본포 | HqGun | HeavyShot_01 | 150 Combat Sound Effects |
-| 궤도 폭격 | Emergency | explosionCrunch_004 | Kenney Sci-Fi Sounds |
+| 본부 포탄 명중 | ShellHit | explosionCrunch_002 | Kenney Sci-Fi Sounds |
+| 레이저포 광선 | Laser | Laser Beam 3 | 150 Combat Sound Effects |
+| 궤도 폭격 | Emergency | explosion1 | Explosions |
+| 총력전 시작 | AllOut | powerup | Electricity Game Sound Pack |
 | 레인저 사격 | Kestrel | laserRetro_004 | Kenney Sci-Fi Sounds |
 | 가디언 사격 | Bastion | HeavyShot_02 | 150 Combat Sound Effects |
 | 인페르노 화염 | Flame | thrusterFire_004 | Kenney Sci-Fi Sounds |
@@ -28,20 +31,38 @@
 | 브루트 공격 | StomperAttack | lowFrequency_explosion_001 | Kenney Sci-Fi Sounds |
 | 글라이더 공격 | FlapperAttack | sfx100v2_air_03 | 100 CC0 SFX #2 |
 | 소형 사망 | SmallDeath | bug_02 | 80 CC0 creature SFX |
-| 브루트 사망 | StomperDeath | monster_04 | 80 CC0 creature SFX |
+| 브루트 사망 | StomperDeath | monster_20 | 80 CC0 creture SFX #2 |
 | 건설 주문 | Place | metal_slam_01 | 100 CC0 metal and wood SFX |
 | 건설·강화 완료 | Built | confirmation_002 | Kenney Interface Sounds |
 | 건물 파괴 | Collapse | explosionCrunch_000 | Kenney Sci-Fi Sounds |
+| 업그레이드 구매 | Upgrade | powerUp2 | Kenney Digital SFX |
+| 메카 출격 | MechOut | aircraftfactory.select | Sci-Fi RTS War Unit Sounds |
+| 엔지니어 완성 | EngineerOut | sfx_08a | 60 CC0 Sci-Fi SFX |
+| 본부 수리·칸 개척 성공 | Success | confirmation_003 | Kenney Interface Sounds |
+| 철거 | Demolish | metal_sheet_03 | 100 CC0 metal and wood SFX |
 | 본부 파괴 | HqDown | Earth Spell Impact 5 | 150 Combat Sound Effects |
 | 침공 경보 | Alarm | alarm_0(세 번 이어 붙임) | Short alarm |
+| 적 집결 경고 | Muster | horde_war_drums_by_william_hector(앞 3초) | Horde War Drums loop |
+| 채굴 등급 상승 | RankUp | achievement | Achievement |
+| 메카 돌파·혼성 편대 | Breakthrough | Healing Spell Impact 1 | 150 Combat Sound Effects |
+| 지반 진동 | Quake | lowFrequency_explosion_000 | Kenney Sci-Fi Sounds |
 | 방어 성공 | Win | jingles_NES12 | Kenney Music Jingles |
 | 게임 오버 | GameOver | jingles_NES00 | Kenney Music Jingles |
 | 버튼 클릭 | Click | select_001 | Kenney Interface Sounds |
 | 명령 실패 | Fail | error_006 | Kenney Interface Sounds |
+| 메카 선택 | Select | select_005 | Kenney Interface Sounds |
+| 이동 명령 | Move | drop_002 | Kenney Interface Sounds |
 | 평시 음악 | EndlessVoid, OuterSpace, SolarSail | 같은 이름. EndlessVoid와 SolarSail은 앞 2분 30초 | Endless Void, Outer Space Loop, Solar Sail |
 | 전투 음악 | HunterClass, NeuralMalfunction, BruteForce | 같은 이름 | Hunter-class Lifeform, Neural Malfunction, Brute Force |
 
 모두 CC0라 출처를 적지 않아도 된다. 효과음은 앞뒤 빈 곳을 자르고 음량을 맞췄다.
+
+## 아직 없는 소리
+
+- 박격포 발사: 본부 기본포 소리를 빌려 쓴다.
+- 본부 피격, 전력 부족: 아직 고르지 않았다.
+- 공격 명령: 넣지 않기로 했다.
+- 채굴기 가동, 밤·낮 전환: 3순위라 나중에 정한다.
 
 ## 아군 전투
 
@@ -56,6 +77,8 @@
 | 가디언 사격 | 1 | 0.4초마다 | 둔탁한 총성 | 가디언 조종 |
 | 인페르노 화염 | 1 | 공격하는 동안 이어짐 | 화염 방사, 반복 | 인페르노 조종 |
 | 메카 파괴 | 1 | 메카 체력이 0이 될 때 | 금속 폭발 | 메카 파괴 |
+| 레이저포 광선 | 1 | 광선을 쏘는 동안 이어짐 | 끊기지 않는 광선, 반복 | 레이저포 |
+| 총력전 시작 | 1 | 총력전 버튼을 눌렀을 때 | 힘이 차오르는 신호 | 총력전 |
 
 ## 몬스터
 
@@ -78,7 +101,8 @@
 | 철거 | 2 | 철거 버튼을 누를 때 | 해체음 | 철거와 칸 개척 |
 | 엔지니어 완성 | 2 | 본부에서 엔지니어가 나올 때 | 가벼운 로봇 신호음 | 본부에서 할 일 |
 | 메카 출격 | 2 | 메카 공장에서 메카가 완성될 때 | 무거운 기동음 | 메카 생산과 출격 |
-| 수리·연구·개척 성공 | 2 | 세 버튼이 성공했을 때 | 짧은 성공음 | 본부에서 할 일, 철거와 칸 개척 |
+| 업그레이드 구매 | 1 | 연구나 유닛 단계를 올렸을 때 | 짧게 올라가는 음 | 본부에서 할 일 |
+| 본부 수리·칸 개척 성공 | 2 | 두 버튼이 성공했을 때 | 짧은 성공음 | 본부에서 할 일, 철거와 칸 개척 |
 | 건물 파괴 | 1 | 몬스터가 건물을 부쉈을 때 | 무너지는 폭발 | 건물 파괴, 본부 파괴와 게임 오버 |
 | 본부 파괴 | 1 | 처음 본부의 체력이 0이 될 때. 추가 본부는 건물 파괴 소리를 쓴다 | 건물보다 크고 긴 폭발 | 본부 파괴와 게임 오버 |
 
@@ -90,6 +114,9 @@
 | 본부 피격 | 2 | 본부 체력이 줄 때, 3초에 한 번까지 | 경고음 | 기관포 방어, 본부 포와 본부 피격, 가디언 조종, 본부 파괴와 게임 오버 |
 | 방어 성공 | 1 | 침공의 마지막 적이 사라질 때 | 짧은 승리음 | 방어 성공 |
 | 게임 오버 | 1 | 모든 건물이 부서질 때 | 가라앉는 음 | 본부 파괴와 게임 오버 |
+| 채굴 등급 상승 | 1 | 채굴 등급이 오를 때 | 밝은 축하음 | 업그레이드와 채굴 등급 |
+| 메카 돌파·혼성 편대 | 1 | 돌파나 혼성 편대를 이룰 때 | 업그레이드보다 크고 특별한 소리 | 메카 돌파와 혼성 편대 |
+| 적 집결 경고 | 2 | 적이 모이기 시작할 때, 침공마다 한 번 | 불길한 예고음 | 적 집결 |
 | 지반 진동 | 2 | 재난이 시작될 때 | 낮은 땅울림 | 지반 진동 |
 | 전력 부족 | 2 | 전력이 모자라 시설이 꺼질 때 | 전원이 꺼지는 소리 | 밤과 전력 부족 |
 | 밤·낮 전환 | 3 | 밤이나 낮으로 바뀔 때 | 은은한 음 | 밤과 전력 부족 |

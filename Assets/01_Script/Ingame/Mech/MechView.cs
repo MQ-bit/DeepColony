@@ -140,7 +140,11 @@ namespace DeepColony.Game
         {
             v.ring.position = v.last + Vector3.up * 0.06f;
             bool selected = Picked.Contains(m);
-            if (selected && !v.ring.gameObject.activeSelf) v.pop = 1f;
+            if (selected && !v.ring.gameObject.activeSelf)
+            {
+                v.pop = 1f;
+                SoundManager.Play(Sfx.Select);
+            }
             v.ring.gameObject.SetActive(selected);
             v.pop = Mathf.MoveTowards(v.pop, 0f, Time.deltaTime * 5f);
             float ring = MechFootprint[(int)m.type] * (1.1f + 0.45f * v.pop * v.pop);
@@ -257,6 +261,7 @@ namespace DeepColony.Game
             launching.Remove(m);
             v.last = stage.CenterOf(bay);
             v.emerging = true;
+            SoundManager.Play(Sfx.MechOut);
             WeldBurst(Vector3.Lerp(v.last, V(m.x, m.z), 0.6f) + Vector3.up * 1.2f);
         }
 
@@ -290,6 +295,7 @@ namespace DeepColony.Game
         {
             if (!Application.isPlaying) return;
             fx.Spawn(FxKind.Flash, point + Vector3.up * 0.15f, 0.3f, 1.3f, Selected);
+            SoundManager.Play(Sfx.Move);
             Acknowledge();
         }
 
