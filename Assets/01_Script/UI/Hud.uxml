@@ -49,6 +49,11 @@
       <ui:VisualElement name="resources" class="bar-side" />
       <ui:VisualElement name="threat" class="threat">
         <ui:VisualElement class="hazard" />
+        <ui:VisualElement class="threat-count">
+          <ui:VisualElement name="threatIcon" class="icon icon-skull" />
+          <ui:Label name="threatCount" class="threat-number" />
+          <ui:Label name="threatUnit" text="초" class="threat-unit" />
+        </ui:VisualElement>
         <ui:VisualElement class="threat-body">
           <ui:VisualElement class="threat-row">
             <ui:Label name="threatText" class="threat-text" />
@@ -67,9 +72,16 @@
       <ui:VisualElement class="hazard end-hazard" />
       <ui:Label text="모든 건물 파괴" class="overlay-title end-title" />
       <ui:VisualElement class="hazard end-hazard" />
-      <ui:Label name="endStats" class="end-stats" />
-      <ui:Label name="endTip" class="end-tip" />
-      <ui:VisualElement name="endActions" class="overlay-actions" />
+      <ui:VisualElement class="metal end-panel">
+        <ui:VisualElement name="endTime" class="end-hero">
+          <ui:VisualElement class="icon icon-clock" />
+          <ui:Label text="생존 시간" class="end-hero-name" />
+        </ui:VisualElement>
+        <ui:VisualElement name="endStats" class="end-stats" />
+        <ui:VisualElement name="endScaling" class="end-stats" />
+        <ui:VisualElement name="endNotes" class="end-notes" />
+      </ui:VisualElement>
+      <ui:VisualElement name="endActions" class="overlay-actions end-actions" />
     </ui:VisualElement>
 
     <ui:Label name="tooltip" class="tooltip hidden" picking-mode="Ignore" />

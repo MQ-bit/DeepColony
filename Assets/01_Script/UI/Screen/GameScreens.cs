@@ -10,7 +10,6 @@ namespace DeepColony.Game
     public class GameScreens : HudPanel
     {
         readonly VisualElement pauseScreen, endScreen;
-        readonly Label endStats, endTip;
         readonly SettingsScreen settings;
         readonly RankingScreen ranking;
         string tip;
@@ -21,8 +20,6 @@ namespace DeepColony.Game
         {
             pauseScreen = hud.Root.Q("pauseScreen");
             endScreen = hud.Root.Q("endScreen");
-            endStats = hud.Root.Q<Label>("endStats");
-            endTip = hud.Root.Q<Label>("endTip");
             settings = new SettingsScreen(hud.Root);
             ranking = new RankingScreen(hud.Root);
             var pause = hud.Root.Q("pauseActions");
@@ -30,10 +27,41 @@ namespace DeepColony.Game
             Act(pause, "gear", () => "설정", settings.Open);
             Leave(pause, "turret", () => "새 게임", () => "이 판을 버릴까요?", Game.NewGame);
             Leave(pause, "hq", () => CanSave ? "저장하고 나가기" : "시작 화면으로", () => RunSave.Exists ? "경보 때로 돌아갑니다.\n나갈까요?" : "이 판을 버릴까요?", ToTitle, () => CanSave);
+            Text(hud.Root.Q("endTime"), "end-time", () => TopBar.Clock(St.survived));
+            var stats = hud.Root.Q("endStats");
+            Stat(stats, "shield", "막아 낸 침공", () => $"{St.defenses}회");
+            Stat(stats, "ore", "채굴량", () => Num(St.totalOreMined));
+            Stat(stats, "upgrade", "최고 수입", () => $"+{Rate(St.bestIncome)}/초");
+            Stat(stats, "arrow", "채굴 등급", () => $"{St.mineRank}");
+            Stat(stats, "research", "업그레이드", () => $"{St.research.Sum()}단계");
+            // 적이 세지는 만큼 내 피해가 따라갔는지를 나란히 놓고 본다
+            var scaling = hud.Root.Q("endScaling");
+            Stat(scaling, "skull", "적 체력", () => $"×{TopBar.Times(Mathf.Max(1f, S.Invasion.HpScale))}");
+            Stat(scaling, "turret", "포탑 피해", () => $"×{TopBar.Times(S.Lab.BonusOf(Research.Turret))}");
+            Stat(scaling, "target", "메카 피해", () => $"×{TopBar.Times(MechDamage)}");
+            var notes = hud.Root.Q("endNotes");
+            Note(notes, "마지막 피해", () => St.lastDamageCause);
+            Note(notes, "다음 판에는", () => tip);
             var end = hud.Root.Q("endActions");
             Act(end, "play", () => "새 게임", Game.NewGame).AddToClassList("main");
             Act(end, "shield", () => "랭킹", ranking.Open);
             Act(end, "hq", () => "시작 화면으로", ToTitle);
+        }
+
+        void Stat(VisualElement parent, string icon, string name, System.Func<string> value)
+        {
+            var stat = Box(parent, "screen end-stat");
+            var row = Box(stat, "end-stat-row");
+            Icon(row, icon);
+            Text(row, "end-stat-value", value);
+            Text(stat, "end-stat-name", () => name);
+        }
+
+        void Note(VisualElement parent, string name, System.Func<string> text)
+        {
+            var note = Box(parent, "end-note");
+            Text(note, "end-note-name", () => name);
+            Text(note, "end-note-text", text);
         }
 
         bool CanSave => Account.AccessToken != null && St.Quiet && !S.Over;
@@ -68,6 +96,8 @@ namespace DeepColony.Game
         public override void Refresh()
         {
             base.Refresh();
+            // 덮개가 반투명이라 그 아래의 알림과 배너가 제목 자리에 비친다
+            hud.Root.EnableInClassList("covered", Game.Paused || S.Over);
             Show(pauseScreen, Game.Paused);
             if (!Game.Paused)
             {
@@ -75,10 +105,6 @@ namespace DeepColony.Game
                 asking = null;
             }
             Show(endScreen, S.Over);
-            if (!S.Over) return;
-            endStats.text = $"생존 {TopBar.Clock(St.survived)}   ·   채굴량 {Num(St.totalOreMined)}   ·   방어 {St.defenses}회\n최고 수입 {Rate(St.bestIncome)}/초   ·   채굴 등급 {St.mineRank}   ·   업그레이드 {St.research.Sum()}단계" +
-                $"\n적 체력 ×{TopBar.Times(Mathf.Max(1f, S.Invasion.HpScale))}   ·   포탑 피해 ×{TopBar.Times(S.Lab.BonusOf(Research.Turret))}   ·   메카 피해 ×{TopBar.Times(MechDamage)}";
-            endTip.text = $"마지막 피해: {St.lastDamageCause}\n다음 판에는: {tip}";
         }
 
         float MechDamage => Mathf.Max(S.Lab.DamageBonusOf(MechType.Kestrel), S.Lab.DamageBonusOf(MechType.Bastion), S.Lab.DamageBonusOf(MechType.Cinder));
