@@ -58,7 +58,7 @@ cd DeepColony
 | `Ingame/Effect/` | `FxPool` 탄·불꽃·파편, `AirFx` 연기와 불빛(파티클 두 개에 모아 그린다. 재질은 `Resources/BuildingFx.mat`), `Bursts` 폭발과 먼지 묶음 |
 | `Ingame/Sound/` | `SoundManager` 싱글톤이 효과음과 음악을 맡고, `Playlist`가 음악 3곡을 이어서 튼다. 음원은 `Assets/05_Audio/Resources/`에 있고 목록은 [Sounds.md](Sounds.md)에 있다 |
 | `Core/Account/`, `Outgame/Account/`, `UI/Login/` | 가입·로그인. `AccountRules` 입력 규칙, `Account` Supabase Auth 요청과 로그인한 계정, `SupabaseApi` 요청 보내기, `LoginScreen` 화면. 서버 SQL은 `supabase/migrations/`에 있다 |
-| `Core/GameData/GameTables.cs`, `Outgame/GameData/GameData.cs` | 서버 기획 표를 받는 DTO와 검사, 받아 오기. 열 이름이 C# 필드 이름과 같아서, 수치 필드를 추가하면 표에도 같은 이름의 열을 추가한다. 없으면 오류 없이 0이 된다. 맵 크기처럼 저장한 판을 깨뜨리는 값은 서버에서 바꿀 수 없다 |
+| `Core/GameData/GameTables.cs`, `Outgame/GameData/GameData.cs` | 서버 기획 표를 받는 DTO와 검사, 받아 오기. 열 이름이 C# 필드 이름과 같아서, 수치 필드를 넣거나 빼면 `supabase/migrations/`에 SQL 파일을 하나 더해 표도 같이 고치고, 병합한 뒤 SQL Editor에서 실행한다. 이름이 어긋나면 `GameTablesSqlTests`가 실패한다. 맵 크기처럼 저장한 판을 깨뜨리는 값은 서버에서 바꿀 수 없다 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
 | `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
 | `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`), 업그레이드(`UpgradePanel`)와 일시정지·끝 화면(`GameScreens`) |
