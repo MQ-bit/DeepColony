@@ -161,8 +161,6 @@ public class MechMovementTests : SessionTestBase
     [Test]
     public void Mechs_StoppedInOneLine_SpreadSideways()
     {
-        // 전력이 모자라 꺼진 메카는 밀리지 않으므로 넉넉히 준다
-        s = new GameSession(new GameConfig { hq = { powerRange = 1000f, power = 1000 } });
         // 공장 벽 앞에 나온 메카들은 정확히 한 줄에 선다
         for (int i = 0; i < 20; i++) Spawn(i % 2 == 0 ? MechType.Kestrel : MechType.Bastion, 8f + 0.3f * i, 10f);
         Run(6f);
@@ -175,7 +173,6 @@ public class MechMovementTests : SessionTestBase
     [Test]
     public void Mechs_StoppedOnOneSpot_BetweenBuildings_SpreadAlongTheGap()
     {
-        s = new GameSession(new GameConfig { hq = { powerRange = 1000f, power = 1000 } });
         s.State.ore = 5000f;
         ClearRocks(0, 0, 5, 2);
         // 같은 길을 따라와 한 점에 선 메카들. 동서가 막힌 한 칸 통로라 남북으로만 비킬 수 있다
