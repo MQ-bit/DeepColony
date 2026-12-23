@@ -20,9 +20,14 @@ namespace DeepColony.Core
         public int researchFreeLevels = 3;
         public int researchCrystalStep = 5;
 
+        /// <summary>결정 한 묶음을 제조하는 광물. 제조할 때마다 crystalCraftMul배가 된다.</summary>
+        public float crystalCraftOre = 200f;
+        public float crystalCraftMul = 1.1f;
+        public int crystalCraftCount = 5;
+
         /// <summary>누적 채굴량이 이만큼이면 채굴 등급 1. 다음 등급마다 rankOreMul배가 필요하다.</summary>
         public float rankOre = 500f;
-        public float rankOreMul = 3f;
+        public float rankOreMul = 4f;
         public float rankBonus = 1.25f;
 
         public float startOre = 75f;
@@ -40,13 +45,6 @@ namespace DeepColony.Core
         public int veinsPerRegion = 3;
         /// <summary>이 등급 이상인 칸에만 결정맥이 생긴다.</summary>
         public int crystalMinTier = 2;
-        /// <summary>강화하지 않은 채굴기가 한 자리를 다 캐는 시간(초). 매장량은 이 시간 × 그 자리의 생산 속도다.</summary>
-        public float groundTime = 120f;
-        public float veinGroundTime = 300f;
-        /// <summary>결정맥 한 자리에 묻힌 결정 수.</summary>
-        public float crystalGround = 40f;
-        /// <summary>자리마다 매장량이 이 비율까지 많거나 적다.</summary>
-        public float groundSpread = 0.3f;
         public float veinBonus = 1.5f;
         public float oreBeltBonus = 1.8f;
         public float ridgeNoiseScale = 0.75f;
@@ -55,7 +53,7 @@ namespace DeepColony.Core
         // 스타크래프트 2 테란 건물에서 가져왔다. 비용은 그대로, 체력과 건설 시간은 1/5. 짝은 Docs/EndlessDefense.md
         // 본부와 건물. 게임에서는 GameBootstrap이 07_Data/Building 에셋 값으로 바꾸고, 이 값은 테스트가 쓴다
         public HqStats hq = new HqStats { hp = 300f, power = 6, powerRange = 24f, dps = 3f, range = 8.5f };
-        public MinerStats miner = new MinerStats { ore = 75f, power = 2, hp = 100f, buildTime = 4.3f, crystalInterval = 30f, upgradeOre = 60f, upgradePower = 1, upgradeOutputMul = 2f, upgradeNoiseMul = 2f, upgradeYieldMul = 1.5f };
+        public MinerStats miner = new MinerStats { ore = 75f, power = 2, hp = 100f, buildTime = 4.3f, crystalInterval = 30f, upgradeOre = 60f, upgradePower = 1, upgradeOutputMul = 2f, upgradeNoiseMul = 2f };
         public MinerStats crystalMiner = new MinerStats { ore = 75f, power = 3, hp = 100f, buildTime = 4.3f, crystalInterval = 5f };
         // 인덱스 = BuildingType (Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay, Hq)
         public BuildingStats[] buildings =
@@ -152,7 +150,7 @@ namespace DeepColony.Core
         public float clockGrace = 60f;
         public float waveHp = 12f;
         /// <summary>1분마다 체력에 곱하는 값.</summary>
-        public float waveHpGrowth = 1.15f;
+        public float waveHpGrowth = 1.25f;
         /// <summary>전투가 이 시간(초)을 넘기면 적이 남아 있어도 다음 경보가 울린다. 없으면 한 마리를 살려 둬 침공을 멈출 수 있다.</summary>
         public float combatLimit = 90f;
         public int waveCount = 5;

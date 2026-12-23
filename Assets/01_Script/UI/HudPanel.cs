@@ -140,6 +140,15 @@ namespace DeepColony.Game
 
         protected static string Times(float v) => v < 100f ? $"×{v:0.##}" : $"×{Num(v)}";
 
-        protected static string GroundText(bool crystal, float amount) => crystal ? $"결정 {amount:0}" : $"{amount:0}";
+        /// <summary>이 칸을 포함해 채굴기가 들어갈 자리가 있는지.</summary>
+        protected bool CanMineAround(int gx, int gy)
+        {
+            var (x, y) = S.Construction.SpotFor(gx, gy, null);
+            return S.Construction.CanPlaceMinerAt(x, y);
+        }
+
+        /// <summary>이 칸에 채굴기를 놓으면 얻는 것.</summary>
+        protected string YieldText(int gx, int gy) =>
+            S.Ore.DepositAt(gx, gy) == Deposit.Crystal ? $"{C.crystalMiner.crystalInterval:0.#}초마다 결정 1개" : $"광물 +{Rate(S.Mining.OreRateAt(gx, gy))}/초";
     }
 }

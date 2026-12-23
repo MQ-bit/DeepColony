@@ -22,8 +22,12 @@ namespace DeepColony.Game
         readonly GameObject[] entryMarkers = new GameObject[Dirs.Count];
         readonly Renderer hoverMarker;
         readonly Renderer selectMarker;
-        readonly LineRenderer rangeRing;
-        readonly List<LineRenderer> powerRings = new List<LineRenderer>();
+        readonly LineRenderer rangeRing, aimRing;
+        readonly List<Renderer> rockMarkers = new List<Renderer>();
+        const float OutlineStep = 0.5f, OutlineWidth = 0.22f;
+        readonly Mesh outlineMesh = new Mesh { name = "PowerOutline", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        readonly MeshRenderer powerOutline;
+        int outlineKey;
         // IMGUI의 Repaint는 카메라 렌더 뒤라 다음 Sync에서 적용한다.
         (int x, int y, int w, int h, bool free)? previewArea;
 
@@ -35,18 +39,31 @@ namespace DeepColony.Game
             hoverMarker = Flat(stage.Surface, "Hover", 0.06f, HoverOk);
             selectMarker = Flat(stage.Surface, "Selected", 0.07f, Selected);
             rangeRing = CreateRing(stage.Surface);
+            var outline = new GameObject("PowerOutline");
+            outline.transform.SetParent(stage.Surface, false);
+            outline.AddComponent<MeshFilter>().sharedMesh = outlineMesh;
+            powerOutline = outline.AddComponent<MeshRenderer>();
+            powerOutline.sharedMaterial = GlowMaterial;
+            powerOutline.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            SetColor(powerOutline, PowerRingColor, true);
+            aimRing = CreateRing(stage.Surface);
+            aimRing.startWidth = aimRing.endWidth = 0.25f;
+            SetColor(aimRing, ThreatColor, true);
         }
 
-        /// <summary>hover는 마우스 아래 격자 칸(없으면 null).</summary>
-        public void Sync(Selection sel, Vector2Int? hover)
+        /// <summary>hover는 마우스 아래 격자 칸, aim은 긴급 사격을 조준하는 지점(없으면 null).</summary>
+        public void Sync(Selection sel, Vector2Int? hover, Vector3? aim)
         {
             var st = s.State;
             bool threat = st.phase == Phase.Alarm || st.phase == Phase.Combat;
             for (int d = 0; d < Dirs.Count; d++)
                 entryMarkers[d].SetActive(threat && System.Array.IndexOf(st.waveDirs, d) >= 0);
 
-            hoverMarker.enabled = hover.HasValue;
-            if (hover.HasValue)
+            aimRing.enabled = false;
+            if (aim is Vector3 at) DrawRing(aimRing, V(at.x, at.z), s.Config.emergencyRadius);
+
+            hoverMarker.enabled = hover.HasValue && aim == null;
+            if (hoverMarker.enabled)
             {
                 var h = hover.Value;
                 hoverMarker.transform.position = stage.Cell(h.x, h.y) + Vector3.up * 0.06f;
@@ -76,14 +93,24 @@ namespace DeepColony.Game
                 else if (b == null && s.Construction.CanBuildAt(sel.a, sel.b)) ShowRing(stage.Cell(sel.a, sel.b), s.Config.Of(BuildingType.Gun).range);
             }
             else if (sel.kind == SelKind.Hq && !s.State.hqLost) ShowRing(stage.Hq, s.Config.hq.range);
-            SyncPowerRings(ShowsPower(sel));
-            if (previewArea.HasValue && sel.kind == SelKind.Cell &&
-                previewArea.Value.x == sel.a && previewArea.Value.y == sel.b && !stage.Occupied(sel.a, sel.b))
+            SyncPowerOutline(ShowsPower(sel));
+            int rocks = 0;
+            // 고른 칸이 바뀐 직후에는 지난 자리의 요청이 남아 있을 수 있다
+            if (previewArea is { } p && sel.kind == SelKind.Cell && !stage.Occupied(sel.a, sel.b)
+                && sel.a >= p.x && sel.a < p.x + p.w && sel.b >= p.y && sel.b < p.y + p.h)
             {
-                var p = previewArea.Value;
                 ShowFootprint(p.x, p.y, p.w, p.h, !p.free ? HoverBad : s.Power.HasPowerAt(p.x, p.y, p.w, p.h) ? HoverOk : HoverNoPower);
                 if (p.w > 1) rangeRing.enabled = false;
+                for (int cy = p.y; cy < p.y + p.h; cy++)
+                    for (int cx = p.x; cx < p.x + p.w; cx++)
+                    {
+                        if (s.Ore.RockAt(cx, cy) <= 0f) continue;
+                        if (rocks == rockMarkers.Count) rockMarkers.Add(Flat(stage.Surface, "RockBlock", 0.1f, ThreatColor));
+                        rockMarkers[rocks].transform.position = stage.Cell(cx, cy) + Vector3.up * 0.1f;
+                        rockMarkers[rocks++].enabled = true;
+                    }
             }
+            for (; rocks < rockMarkers.Count; rocks++) rockMarkers[rocks].enabled = false;
             previewArea = null;
         }
 
@@ -107,23 +134,51 @@ namespace DeepColony.Game
             return m != null ? !m.linked : s.Construction.CanBuildAt(sel.a, sel.b) || s.Construction.CanPlaceMinerAt(sel.a, sel.b);
         }
 
-        void SyncPowerRings(bool show)
+        void SyncPowerOutline(bool show)
         {
-            int n = 0;
-            if (show)
-                foreach (var (x, z, range) in s.Power.PowerAreas())
+            powerOutline.enabled = show;
+            if (!show) return;
+            var areas = new List<(float x, float z, float range)>(s.Power.PowerAreas());
+            int key = areas.Count;
+            foreach (var a in areas) key = key * 31 + a.GetHashCode();
+            if (key == outlineKey) return;
+            outlineKey = key;
+
+            // 원을 모두 그리면 건물이 늘수록 선이 겹치므로, 다른 원 안에 든 부분은 빼고 바깥 테두리만 남긴다
+            var points = new List<Vector3>();
+            var faces = new List<int>();
+            for (int i = 0; i < areas.Count; i++)
+            {
+                var (x, z, range) = areas[i];
+                int n = Mathf.CeilToInt(Mathf.PI * 2f * range / OutlineStep);
+                for (int k = 0; k < n; k++)
                 {
-                    if (n == powerRings.Count)
-                    {
-                        var ring = CreateRing(stage.Surface);
-                        ring.startWidth = ring.endWidth = 0.22f;
-                        SetColor(ring, PowerRingColor, true);
-                        powerRings.Add(ring);
-                    }
-                    DrawRing(powerRings[n++], V(x, z), range);
+                    float a = k * Mathf.PI * 2f / n, b = (k + 1) * Mathf.PI * 2f / n, mid = (a + b) * 0.5f;
+                    if (InsideOther(areas, i, x + Mathf.Cos(mid) * range, z + Mathf.Sin(mid) * range)) continue;
+                    int v = points.Count;
+                    foreach (float t in new[] { a, b })
+                        foreach (float r in new[] { range - OutlineWidth * 0.5f, range + OutlineWidth * 0.5f })
+                            points.Add(new Vector3(x + Mathf.Cos(t) * r, 0.15f, z + Mathf.Sin(t) * r));
+                    faces.AddRange(new[] { v, v + 2, v + 1, v + 1, v + 2, v + 3 });
                 }
-            for (; n < powerRings.Count; n++) powerRings[n].enabled = false;
+            }
+            outlineMesh.Clear();
+            outlineMesh.SetVertices(points);
+            outlineMesh.SetTriangles(faces, 0);
         }
+
+        static bool InsideOther(List<(float x, float z, float range)> areas, int self, float x, float z)
+        {
+            for (int i = 0; i < areas.Count; i++)
+            {
+                if (i == self) continue;
+                float dx = x - areas[i].x, dz = z - areas[i].z;
+                if (dx * dx + dz * dz < areas[i].range * areas[i].range) return true;
+            }
+            return false;
+        }
+
+        public void Destroy() => Kill(outlineMesh);
 
         void ShowRing(Vector3 center, float radius) => DrawRing(rangeRing, center, radius);
 

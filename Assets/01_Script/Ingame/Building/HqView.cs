@@ -20,6 +20,8 @@ namespace DeepColony.Game
         const float HqInterval = 0.75f, ShellSpeed = 26f;
 
         GameObject hqView;
+        /// <summary>본부 모델. 부서지면 null.</summary>
+        public GameObject Model => hqView;
         Vector3 top;
         float hqCooldown;
 

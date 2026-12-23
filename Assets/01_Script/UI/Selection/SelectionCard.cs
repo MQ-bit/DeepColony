@@ -138,8 +138,8 @@ namespace DeepColony.Game
         {
             Card(p.thumb, () => p.name, () => $"<color=#a3adc8>{p.w}×{p.h}칸 · {p.time:0.#}초</color>");
             Line(() => p.effect);
-            Line(() => !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p.power));
-            Line(() => S.Power.HasPowerAt(Game.Sel.a, Game.Sel.b, p.w, p.h) ? "" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>");
+            Line(() => p.rocks() ? "<color=#ff5544>진하게 표시한 돌을 먼저 캐야 합니다</color>" : !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p.power));
+            Line(() => { var (x, y) = p.spot(); return S.Power.HasPowerAt(x, y, p.w, p.h) ? "" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>"; });
         }
 
         string PowerAfter(int extra)
@@ -163,11 +163,11 @@ namespace DeepColony.Game
             }
             int region = S.Map.RegionOfCell(gx, gy);
             var deposit = S.Ore.DepositAt(gx, gy);
-            Card(null, () => deposit == Deposit.Vein ? "황금 페라이트" : deposit == Deposit.Crystal ? "제노 결정맥" : S.Ore.GroundAt(gx, gy) < 1f ? "다 캔 자리" : "빈 자리",
+            Card(null, () => deposit == Deposit.Vein ? "황금 페라이트" : deposit == Deposit.Crystal ? "제노 결정맥" : "빈 자리",
                 () => $"<color=#a3adc8>칸 {RegionName(region)}</color>");
             if (deposit == Deposit.Vein) Line(() => $"채굴기 생산 ×{S.Map.VeinBonus(region)}. 다른 시설은 못 짓습니다");
             if (deposit == Deposit.Crystal) Line(() => "결정 채굴기만 지을 수 있습니다");
-            Line(() => S.Construction.CanPlaceMinerAt(gx, gy) ? $"채굴기 매장량 {GroundText(deposit == Deposit.Crystal, S.Ore.ReserveAt(gx, gy))}" : "채굴기를 놓으려면 2×2칸이 비어야 합니다");
+            Line(() => CanMineAround(gx, gy) ? $"채굴기를 놓으면 {YieldText(gx, gy)}" : "채굴기를 놓으려면 2×2칸이 비어야 합니다");
             Line(() => S.Power.HasPowerAt(gx, gy, 1, 1) ? $"남은 전력 {S.Power.PowerSupply - S.Power.PowerCommitted()}" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>");
         }
 
@@ -212,13 +212,13 @@ namespace DeepColony.Game
         {
             Card("Miner", () => m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}", () => m.Built ? RunState(m.linked, m.Active) : SiteState(m.builder, m.walk, m.build));
             Gauge(lines, "", () => 1f - m.harm / S.Lab.MaxHpOf(m), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(m) - m.harm)}/{S.Lab.MaxHpOf(m):0}");
-            if (m.crystal) Line(() => $"남은 결정 {S.Ore.ReserveOf(m):0} · {C.crystalMiner.crystalInterval / S.Mining.DigSpeedOf(m):0.#}초마다 1개");
-            else Line(() => $"{(m.onVein ? "황금 페라이트" : "남은 양")} {S.Ore.ReserveOf(m):0} · 광물 +{S.Mining.OreRateOf(m):0.#}/초");
+            if (m.crystal) Line(() => $"결정 {C.crystalMiner.crystalInterval / S.Mining.DigSpeedOf(m):0.#}초마다 1개");
+            else Line(() => $"{(m.onVein ? "황금 페라이트 · " : "")}광물 +{Rate(S.Mining.OreRateOf(m))}/초");
             if (m.level > 1) Line(() => $"결정 {C.miner.crystalInterval / S.Mining.DigSpeedOf(m):0}초마다 1개");
             Line(() => $"진동 {S.Invasion.NoiseOf(m):0.#}/초 · 전력 {S.Power.PowerOf(m)}");
             if (!m.crystal && m.level == 1)
             {
-                var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul} · 남은 양 ×{C.miner.upgradeYieldMul} · 진동 ×{C.miner.upgradeNoiseMul}</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
+                var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul} · 진동 ×{C.miner.upgradeNoiseMul}</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
                 Prices(dig, C.miner.upgradeOre, 0, C.miner.upgradePower);
             }
             BuildFirst(() => !m.Built && !m.builder, () => m.order, () => S.Construction.BuildFirst(m));

@@ -667,8 +667,15 @@
     background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot-on.png");
 }
 
-.ready .gauge-fill {
+.affordable .gauge-fill {
     background-color: var(--yellow);
+}
+
+.craft {
+    height: 32px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .upgrade-next {

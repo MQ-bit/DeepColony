@@ -80,9 +80,9 @@ public class InvasionTests : SessionTestBase
     }
 
     [TestCase(0f, 5, 12f)]
-    [TestCase(300f, 10, 24.14f)]
-    [TestCase(600f, 15, 48.55f)]
-    [TestCase(1800f, 20, 794.5f)]
+    [TestCase(300f, 10, 36.62f)]
+    [TestCase(600f, 15, 111.76f)]
+    [TestCase(1800f, 20, 9693.52f)]
     public void Waves_GrowWithSurvivedTime_CountIsCapped(float survived, int count, float hp)
     {
         s.State.survived = survived;

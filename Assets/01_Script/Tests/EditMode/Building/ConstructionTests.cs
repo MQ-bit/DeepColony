@@ -141,6 +141,43 @@ public class ConstructionTests : SessionTestBase
     }
 
     [Test]
+    public void SpotFor_ShiftsToFitTheClickedCell_ThenBlamesRocks()
+    {
+        s.State.ore = 5000f;
+        int gx = Gx(1), gy = Gy(1), side = s.Map.GridSide;
+        ClearRocks(0, 0, 6, 6);
+        Assert.AreEqual((gx, gy), s.Construction.SpotFor(gx, gy, BuildingType.Solar), "들어가면 누른 칸이 모서리다");
+        s.State.rocks[gy * side + gx + 1] = 30f;
+        foreach (var type in new BuildingType?[] { BuildingType.Solar, null })
+        {
+            Assert.AreEqual((gx - 1, gy), s.Construction.SpotFor(gx, gy, type), "오른쪽 돌을 피해 왼쪽으로 옮긴다");
+            Assert.IsFalse(s.Construction.BlockedByRocks(gx - 1, gy, type));
+        }
+
+        for (int y = gy - 1; y <= gy + 1; y++)
+            for (int x = gx - 1; x <= gx + 1; x++)
+                if (x != gx || y != gy) s.State.rocks[y * side + x] = 30f;
+        var (sx, sy) = s.Construction.SpotFor(gx, gy, BuildingType.Solar);
+        Assert.IsTrue(s.Construction.BlockedByRocks(sx, sy, BuildingType.Solar));
+        StringAssert.Contains("돌", s.Construction.Build(sx, sy, BuildingType.Solar));
+        Assert.AreEqual(5000f, s.State.ore, "돌이 남은 자리에는 여전히 짓지 못한다");
+    }
+
+    [Test]
+    public void SpotFor_MinerNeverJumpsToAVeinBesideTheClickedCell()
+    {
+        for (int gy = Gy(0); gy < Gy(0) + 16; gy++)
+            for (int gx = Gx(0); gx < Gx(0) + 16; gx++)
+            {
+                if (s.Ore.MinerOrigin(gx, gy) != (gx, gy)) continue;
+                var (x, y) = s.Construction.SpotFor(gx, gy, null);
+                if (!s.Construction.CanPlaceMinerAt(x, y)) continue;
+                Assert.AreEqual((x, y), s.Ore.MinerOrigin(x, y));
+                Assert.IsTrue(gx - x is 0 or 1 && gy - y is 0 or 1, $"{gx},{gy} → {x},{y}");
+            }
+    }
+
+    [Test]
     public void BuildFirst_NextFreeRobotGoesThere_WithoutPullingBuilders()
     {
         s.State.ore = 5000f;

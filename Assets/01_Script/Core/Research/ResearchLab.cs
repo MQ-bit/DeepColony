@@ -22,7 +22,7 @@ namespace DeepColony.Core
         public int CrystalsOf(Research r) => Math.Max(0, LevelOf(r) + 1 - config.researchFreeLevels) * config.researchCrystalStep;
 
         public float RankBonus => (float)Math.Pow(config.rankBonus, state.mineRank);
-        /// <summary>같은 매장량에서 얻는 광물 배수.</summary>
+        /// <summary>돌과 채굴기에서 얻는 광물 배수.</summary>
         public float MineGain => BonusOf(Research.Mining) * RankBonus;
         /// <summary>다음 채굴 등급에 필요한 누적 채굴량.</summary>
         public float NextRankOre => config.rankOre * (float)Math.Pow(config.rankOreMul, state.mineRank);
@@ -30,6 +30,20 @@ namespace DeepColony.Core
         internal void StepRank()
         {
             while (state.totalOreMined >= NextRankOre) state.mineRank++;
+        }
+
+        public float CrystalCraftCost => (float)Math.Round(config.crystalCraftOre * Math.Pow(config.crystalCraftMul, state.crystalCrafts));
+
+        public string CraftCrystals()
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (!state.HasHq) return "본부가 부서졌습니다";
+            float cost = CrystalCraftCost;
+            if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
+            state.ore -= cost;
+            state.crystals += config.crystalCraftCount;
+            state.crystalCrafts++;
+            return null;
         }
 
         public string BuyResearch(Research r)

@@ -35,7 +35,7 @@ namespace DeepColony.Core
         public float alarmBonus;
         /// <summary>가까운 메카를 1초에 고치는 체력.</summary>
         public float repairHps;
-        /// <summary>가까운 채굴기가 캐는 속도에 곱한다. 매장량은 그대로다.</summary>
+        /// <summary>가까운 채굴기가 캐는 속도에 곱한다.</summary>
         public float digSpeed;
         /// <summary>늘려 주는 인구(작업 로봇과 메카에 탄 로봇) 상한.</summary>
         public int crewCap;

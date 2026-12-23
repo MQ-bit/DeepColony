@@ -7,12 +7,9 @@ using static DeepColony.Game.ViewPaint;
 
 namespace DeepColony.Game
 {
-    // 광맥과 결정맥, 로봇이 캐는 돌, 다 캔 구덩이와 파낸 흙더미
+    // 광맥과 결정맥, 로봇이 캐는 돌, 파낸 흙더미
     public class OreView
     {
-        static readonly Color PitColor = new Color(0.36f, 0.17f, 0.11f);
-        static readonly Color PitDeepColor = new Color(0.15f, 0.07f, 0.05f);
-
         readonly GameSession s;
         readonly ArtSet art;
         readonly ViewStage stage;
@@ -22,7 +19,6 @@ namespace DeepColony.Game
         readonly List<(int gx, int gy, GameObject go)> depositObjs = new List<(int, int, GameObject)>();
         readonly Dictionary<int, (GameObject go, Vector3 scale)> harvestRocks = new Dictionary<int, (GameObject, Vector3)>();
         readonly Dictionary<Miner, GameObject> spoilObjs = new Dictionary<Miner, GameObject>();
-        readonly List<GameObject> pitObjs = new List<GameObject>();
 
         public OreView(ViewStage stage, FxPool fx, Bursts bursts)
         {
@@ -111,44 +107,13 @@ namespace DeepColony.Game
 
         public void SyncDeposits()
         {
-            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.Map.MinerAt(gx, gy) == null && s.Ore.DepositAt(gx, gy) != Deposit.None);
-            SyncPits();
+            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.Map.MinerAt(gx, gy) == null);
         }
 
         public void SyncSpoil() =>
-            SyncSet(spoilObjs, s.State.miners, CreateSpoil, (m, go) => go.transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.2f, s.Ore.DugOf(m)));
+            SyncSet(spoilObjs, s.State.miners, CreateSpoil, (m, go) => { });
 
-        void SyncPits()
-        {
-            var pits = s.State.pits;
-            for (int i = 0; i < pits.Count; i++)
-            {
-                int gx = pits[i] % s.Map.GridSide, gy = pits[i] / s.Map.GridSide;
-                if (i == pitObjs.Count) pitObjs.Add(CreatePit(gx, gy));
-                pitObjs[i].SetActive(!stage.Occupied(gx, gy) && !stage.Occupied(gx + 1, gy) && !stage.Occupied(gx, gy + 1) && !stage.Occupied(gx + 1, gy + 1));
-            }
-        }
-
-        GameObject CreatePit(int gx, int gy)
-        {
-            var holder = Rubble("Pit", stage.AreaCenter(gx, gy, ColonyMap.MinerSize, ColonyMap.MinerSize));
-            Kill(Prim(PrimitiveType.Cylinder, holder, holder.position + Vector3.up * 0.02f, new Vector3(3.6f, 0.01f, 3.6f), PitColor).GetComponent<Collider>());
-            Kill(Prim(PrimitiveType.Cylinder, holder, holder.position + Vector3.up * 0.035f, new Vector3(2.3f, 0.01f, 2.3f), PitDeepColor).GetComponent<Collider>());
-            for (int i = 0; i < 11; i++)
-            {
-                int h = Hash(gx * 13 + i, gy * 7 + i);
-                float a = (i + h % 10 * 0.05f) / 11f * Mathf.PI * 2f, r = 1.75f + h % 7 * 0.05f;
-                AddRock(holder, V(Mathf.Cos(a) * r, Mathf.Sin(a) * r), 0.5f + h % 5 * 0.1f, h);
-            }
-            if (Application.isPlaying)
-            {
-                for (int i = 0; i < 5; i++) bursts.Puff(holder.position + V(Random.Range(-1.4f, 1.4f), Random.Range(-1.4f, 1.4f)) + Vector3.up * 0.2f, 0.8f);
-                fx.Sparks(holder.position + Vector3.up * 0.4f, 14, 6f, DustColor);
-            }
-            return holder.gameObject;
-        }
-
-        // 파낸 흙은 채굴기 앞 모서리에 쌓여 캔 만큼 커진다
+        // 파낸 흙은 채굴기 앞 모서리에 쌓인다
         GameObject CreateSpoil(Miner m)
         {
             var holder = Rubble("Spoil", stage.AreaCenter(m.gx, m.gy, ColonyMap.MinerSize, ColonyMap.MinerSize) + V(-1.95f, -1.95f));
