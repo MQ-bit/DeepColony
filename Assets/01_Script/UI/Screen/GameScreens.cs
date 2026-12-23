@@ -1,3 +1,4 @@
+using System.Linq;
 using DeepColony.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -30,7 +31,7 @@ namespace DeepColony.Game
             Show(pauseScreen, Game.Paused);
             Show(endScreen, S.Over);
             if (!S.Over) return;
-            endStats.text = $"생존 {TopBar.Clock(St.survived)}   ·   채굴량 {Mathf.FloorToInt(St.totalOreMined)}   ·   방어 {St.defenses}회";
+            endStats.text = $"생존 {TopBar.Clock(St.survived)}   ·   채굴량 {Num(St.totalOreMined)}   ·   방어 {St.defenses}회\n최고 수입 {Rate(St.bestIncome)}/초   ·   채굴 등급 {St.mineRank}   ·   업그레이드 {St.research.Sum()}단계";
             endTip.text = $"마지막 피해: {St.lastDamageCause}\n다음 판에는: {tip}";
         }
 

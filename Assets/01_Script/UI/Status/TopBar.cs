@@ -24,7 +24,15 @@ namespace DeepColony.Game
         void Build()
         {
             var left = hud.Root.Q("resources");
-            Cell(left, "ore", () => $"{Mathf.FloorToInt(St.ore)} <color=#62e67c>+{S.Mining.OreIncome:0.#}</color>", () => $"광물 {Mathf.FloorToInt(St.ore)} · 초당 +{S.Mining.OreIncome:0.#}");
+            var ore = Cell(left, "ore", () => Num(St.ore), () => $"광물 {St.ore:N0} · 초당 +{S.Mining.OreIncome:N1}\n이번 판 최고 수입 초당 +{St.bestIncome:N1}");
+            var income = Text(ore, "income", () => $"+{Rate(S.Mining.OreIncome)}/초");
+            float shown = float.MaxValue;
+            Bind(() =>
+            {
+                float now = S.Mining.OreIncome;
+                if (now > shown + 0.05f) Pulse(income);
+                shown = now;
+            });
             Cell(left, "crystal", () => $"{St.crystals}", () => "결정. 스피터·브루트·글라이더를 잡거나 제노 결정맥에서 얻습니다");
             Cell(left, "power", () => $"{S.Power.PowerUsed}/{S.Power.PowerSupply}", () => $"전력 {S.Power.PowerSupply} 가운데 {S.Power.PowerUsed}을 쓰고 있습니다", () => S.Power.PowerUsed >= S.Power.PowerSupply);
             var battery = Cell(left, "battery", () => $"{Mathf.FloorToInt(St.stored)}", () => $"저장한 전력 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0}");

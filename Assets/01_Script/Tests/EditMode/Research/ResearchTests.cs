@@ -41,21 +41,17 @@ public class ResearchTests : SessionTestBase
         var mech = new Mech { id = 900, type = MechType.Bastion, hp = 100f, maxHp = 240f, enabled = true };
         s.State.mechs.Add(mech);
         s.State.hp = 50f;
-        foreach (Research r in System.Enum.GetValues(typeof(Research))) Assert.IsNull(s.Lab.BuyResearch(r));
+        foreach (var r in new[] { Research.Mining, Research.Turret, Research.Mech, Research.Armor }) Assert.IsNull(s.Lab.BuyResearch(r));
 
-        Assert.AreEqual(3.6f, s.Mining.OreRateOf(miner), 0.001f);
-        Assert.AreEqual(rocks * 1.2f, s.Mining.RockIncome, 0.001f);
-        Assert.AreEqual(reserve * 1.2f, s.Ore.ReserveOf(miner), 0.1f, "빨리 마르지 않고 얻는 양이 는다");
-        Assert.AreEqual(1.2f * s.Config.Of(BuildingType.Gun).dps, s.Lab.GunDps(1), 0.001f);
-        Assert.AreEqual(1.2f * s.Config.hq.hp, s.Lab.HqMaxHp);
-        Assert.AreEqual(50f + 0.2f * s.Config.hq.hp, s.State.hp, 0.01f);
-        Assert.AreEqual(gunHp * 1.2f, s.Lab.MaxHpOf(gun), 0.001f);
-        Assert.AreEqual(288f, mech.maxHp);
-        Assert.AreEqual(148f, mech.hp);
-
-        var target = Scout(0f, -10f, 100f);
-        s.Battle.EmergencyFire(target.x, target.z);
-        Assert.AreEqual(100f - 14.4f, target.hp, 0.001f);
+        Assert.AreEqual(3.75f, s.Mining.OreRateOf(miner), 0.001f);
+        Assert.AreEqual(rocks * 1.25f, s.Mining.RockIncome, 0.001f);
+        Assert.AreEqual(reserve * 1.25f, s.Ore.ReserveOf(miner), 0.1f, "빨리 마르지 않고 얻는 양이 는다");
+        Assert.AreEqual(1.25f * s.Config.Of(BuildingType.Gun).dps, s.Lab.GunDps(1), 0.001f);
+        Assert.AreEqual(1.25f * s.Config.hq.hp, s.Lab.HqMaxHp);
+        Assert.AreEqual(50f + 0.25f * s.Config.hq.hp, s.State.hp, 0.01f);
+        Assert.AreEqual(gunHp * 1.25f, s.Lab.MaxHpOf(gun), 0.001f);
+        Assert.AreEqual(300f, mech.maxHp);
+        Assert.AreEqual(160f, mech.hp);
     }
 
     [Test]
@@ -67,7 +63,64 @@ public class ResearchTests : SessionTestBase
         float seconds = s.Config.rockOre / (s.Crew.IdleCrew * s.Config.rockRate);
         Run(seconds + 0.2f);
         Assert.AreNotEqual(first, s.Ore.HarvestCell, "돌이 마르는 시간은 그대로");
-        Assert.AreEqual(s.Config.rockOre * 1.2f, s.State.ore, 1.5f);
+        Assert.AreEqual(s.Config.rockOre * 1.25f, s.State.ore, 1.5f);
+    }
+
+    [Test]
+    public void Research_Compounds_WithoutLimit()
+    {
+        s.State.ore = 1e9f;
+        s.State.crystals = 100000;
+        for (int i = 0; i < 30; i++) Assert.IsNull(s.Lab.BuyResearch(Research.Turret));
+        Assert.AreEqual(System.Math.Pow(1.25, 30), s.Lab.BonusOf(Research.Turret), 0.5);
+    }
+
+    [Test]
+    public void MineRank_RaisesIncome_AndOpensUpgrades()
+    {
+        s.State.ore = 5000f;
+        float income = s.Mining.RockIncome;
+        Assert.IsNotNull(s.Lab.BuyResearch(Research.Work), "채굴 등급 1에 열린다");
+        Assert.AreEqual(5000f, s.State.ore);
+
+        s.State.totalOreMined = 499.9f;
+        Run(0.2f);
+        Assert.AreEqual(1, s.State.mineRank);
+        Assert.AreEqual(income * 1.25f, s.Mining.RockIncome, 0.001f);
+        Assert.AreEqual(1500f, s.Lab.NextRankOre);
+        Assert.IsNull(s.Lab.BuyResearch(Research.Work));
+        Assert.AreEqual(income * 1.25f * 1.25f, s.Mining.RockIncome, 0.001f);
+        Assert.GreaterOrEqual(s.State.bestIncome, income);
+
+        s.State.totalOreMined = 14000f;
+        Run(0.1f);
+        Assert.AreEqual(4, s.State.mineRank, "한 번에 여러 등급을 오른다");
+        foreach (Research r in System.Enum.GetValues(typeof(Research))) Assert.IsTrue(s.Lab.IsOpen(r));
+    }
+
+    [Test]
+    public void RankUpgrades_ApplyToWorkSolarBarrageAndBounty()
+    {
+        s.State.ore = 5000f;
+        s.State.mineRank = 4;
+        int day = s.Power.SolarPower(1, false);
+        float reward = s.WaveReward;
+        foreach (var r in new[] { Research.Solar, Research.Barrage, Research.Bounty }) Assert.IsNull(s.Lab.BuyResearch(r));
+        Assert.AreEqual(4, day);
+        Assert.AreEqual(5, s.Power.SolarPower(1, false));
+        Assert.AreEqual(reward * 1.25f, s.WaveReward, 1f);
+        var target = Scout(0f, -10f, 100f);
+        s.Battle.EmergencyFire(target.x, target.z);
+        Assert.AreEqual(100f - 18f, target.hp, 0.001f);
+
+        ClearRocks(1, 1);
+        Assert.IsNull(s.Construction.PlaceMiner(Gx(1), Gy(1)));
+        var site = s.Map.MinerAt(Gx(1), Gy(1));
+        Assert.IsNull(s.Lab.BuyResearch(Research.Work));
+        for (int i = 0; i < 600 && !(site.builder && site.walk <= 0f); i++) s.Tick(0.1f);
+        float left = site.build;
+        s.Tick(0.1f);
+        Assert.AreEqual(0.125f, left - site.build, 0.001f, "건설도 빨라진다");
     }
 
     [Test]

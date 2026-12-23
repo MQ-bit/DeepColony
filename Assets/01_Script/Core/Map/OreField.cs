@@ -75,13 +75,13 @@ namespace DeepColony.Core
 
         /// <summary>강화하지 않은 채굴기를 놓았을 때 실제로 얻는 양.</summary>
         public float ReserveAt(int gx, int gy) =>
-            GroundAt(gx, gy) * (DepositAt(gx, gy) == Deposit.Crystal ? 1f : lab.BonusOf(Research.Mining));
+            GroundAt(gx, gy) * (DepositAt(gx, gy) == Deposit.Crystal ? 1f : lab.MineGain);
         public float ReserveOf(Miner m) => GroundAt(m.gx, m.gy) * YieldOf(m);
         /// <summary>처음 묻혀 있던 양 가운데 캐낸 비율.</summary>
         public float DugOf(Miner m) => 1f - GroundAt(m.gx, m.gy) / SumBlock(m.gx, m.gy, CapacityOf);
 
         // 채굴량 연구는 캐는 속도와 얻는 양을 함께 늘려, 자리가 마르는 시간은 그대로다
-        internal float YieldOf(Miner m) => m.crystal ? 1f : (m.level > 1 ? config.miner.upgradeYieldMul : 1f) * lab.BonusOf(Research.Mining);
+        internal float YieldOf(Miner m) => m.crystal ? 1f : (m.level > 1 ? config.miner.upgradeYieldMul : 1f) * lab.MineGain;
 
         // 네 칸이 같은 비율로 줄어 함께 바닥난다
         internal void DigGround(Miner m, float amount)

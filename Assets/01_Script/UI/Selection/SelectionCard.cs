@@ -77,7 +77,7 @@ namespace DeepColony.Game
             });
         }
 
-        string CommandShape() => $"{St.crewQueue.Count},{string.Join(",", St.research)}";
+        string CommandShape() => $"{St.crewQueue.Count}";
 
         // ───── 카드 조각 ─────
 
@@ -124,10 +124,10 @@ namespace DeepColony.Game
             Bind(() => Show(b, waiting()));
         }
 
-        static string SiteState(bool builder, float walk, float build) =>
+        string SiteState(bool builder, float walk, float build) =>
             !builder ? "<color=#ffae3b>로봇 대기</color>"
             : walk > 0f ? $"<color=#f5d327>로봇 이동 {Mathf.CeilToInt(walk)}초</color>"
-            : $"<color=#f5d327>건설 중 {build:0.0}초</color>";
+            : $"<color=#f5d327>건설 중 {build / S.Lab.BonusOf(Research.Work):0.0}초</color>";
 
         static string RunState(bool linked, bool running) =>
             !linked ? "<color=#ffae3b>전력 영역 밖</color>" : running ? "<color=#62e67c>가동</color>" : "<color=#a3adc8>정지</color>";
@@ -154,7 +154,7 @@ namespace DeepColony.Game
             {
                 bool rock = S.Ore.RockAt(gx, gy) > 0f;
                 Card(null, () => rock ? "페라이트" : "암반 대지");
-                if (rock) Line(() => $"남은 광물 {S.Ore.RockAt(gx, gy) * S.Lab.BonusOf(Research.Mining):0}");
+                if (rock) Line(() => $"남은 광물 {S.Ore.RockAt(gx, gy) * S.Lab.MineGain:0}");
                 Line(() => rock ? "노는 로봇이 다 캐면 이 자리에 지을 수 있습니다" : "위에는 지을 수 없습니다");
                 if (!rock) return;
                 bool Digging() => S.Ore.HarvestCell == gy * S.Map.GridSide + gx;
@@ -234,7 +234,7 @@ namespace DeepColony.Game
             Line(() => b.type switch
             {
                 BuildingType.Gun => $"초당 {S.Lab.GunDps(b.level):0.#} 피해 · 사거리 {stats.range}",
-                BuildingType.Solar => $"지금 전력 +{S.Power.SolarOf(b)} (낮 +{stats.solarDay * b.level} · 밤 +{stats.solarNight * b.level})",
+                BuildingType.Solar => $"지금 전력 +{S.Power.SolarOf(b)} (낮 +{S.Power.SolarPower(b.level, false)} · 밤 +{S.Power.SolarPower(b.level, true)})",
                 BuildingType.Battery => $"저장 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0} (저장소 전체) · 부족할 때 +{stats.batteryOutput}",
                 BuildingType.Cooler => $"{menu.EffectOf(b.type)} (모두 합쳐 -{100f * (1f - S.Invasion.NoiseLeft):0}%)",
                 BuildingType.Depot => $"가까운 채굴기 {St.miners.FindAll(m => m.Active && S.Mining.DepotFor(m) == b).Count}대가 {100f * (stats.digSpeed - 1f):0}% 빨리 캡니다",
@@ -290,7 +290,7 @@ namespace DeepColony.Game
             Command();
         }
 
-        // 본부와 추가 본부가 함께 쓰는 로봇 생산과 연구
+        // 본부와 추가 본부가 함께 쓰는 로봇 생산
         void Command(Func<bool> can = null)
         {
             float cost = S.Crew.WorkerCost;
@@ -298,17 +298,6 @@ namespace DeepColony.Game
             Prices(worker, cost);
             Tip(worker, () => $"한 기에 {C.crewTime:0.#}초. {C.freeCrew}기를 넘으면 한 기마다 전력 {C.crewPower}을 씁니다");
             Queue(St.crewQueue.Count, _ => null, () => St.crewProgress / C.crewTime, i => S.Crew.CancelWorker(i));
-
-            Text(actions, "section", () => "연구 · 사는 즉시 적용");
-            var grid = Box(actions, "grid");
-            foreach (Research r in Enum.GetValues(typeof(Research)))
-            {
-                float bonus = 100f * (S.Lab.BonusOf(r) - 1f);
-                var b = Slot(grid, "research", () => Do(S.Lab.BuyResearch(r)), can);
-                Text(b, "line", () => $"{Names.Of(r)} <color=#62e67c>+{bonus + 100f * C.researchStep:0}%</color>");
-                Prices(b, S.Lab.CostOf(r), S.Lab.CrystalsOf(r));
-                Tip(b, () => $"지금 +{bonus:0}%에서 +{bonus + 100f * C.researchStep:0}%로 오릅니다");
-            }
         }
 
         IEnumerable<int> MechIds()
