@@ -51,7 +51,7 @@ namespace DeepColony.Core
         /// <summary>이 칸에 강화하지 않은 채굴기를 놓았을 때의 초당 광물.</summary>
         public float OreRateAt(int gx, int gy) => BaseRate(map.RegionOfCell(gx, gy), ore.DepositAt(gx, gy) == Deposit.Vein);
 
-        float BaseRate(int region, bool vein) => config.tierRate[state.regions[region].tier] * (vein ? map.VeinBonus(region) : 1f) * lab.MineGain;
+        float BaseRate(int region, bool vein) => config.tierRate[state.regions[region].tier] * (vein ? map.VeinBonus(region) : 1f) * lab.DriverBonus * lab.MineGain;
 
         public float OreIncome
         {

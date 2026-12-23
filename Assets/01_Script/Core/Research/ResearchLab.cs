@@ -60,7 +60,7 @@ namespace DeepColony.Core
         public const int TraitEvery = 3;
         // 사거리나 범위가 끝없이 늘면 화면 밖까지 닿으므로 특성에만 상한을 둔다
         public const int MaxTrait = 5;
-        const float MechCostShare = 0.6f, RangeStep = 0.08f, SplashStep = 0.15f, GuardStep = 0.06f, WalkStep = 0.1f;
+        const float MechCostShare = 0.6f, RangeStep = 0.08f, SplashStep = 0.15f, GuardStep = 0.06f, WalkStep = 0.1f, DriverStep = 1.1f;
         /// <summary>가디언이 둘레의 메카를 지켜 주는 거리.</summary>
         public const float GuardRadius = 8f;
 
@@ -90,7 +90,18 @@ namespace DeepColony.Core
         }
 
         public float WorkerSpeed => config.workerSpeed * (1f + WalkStep * WorkerTrait);
-        public float DpsOf(MechType t) => config.mechs[(int)t].dps * BonusOf(t);
+        /// <summary>작업 로봇의 특성이 채굴기 수입에 곱하는 배수.</summary>
+        public float DriverBonus => (float)Math.Pow(DriverStep, WorkerTrait);
+
+        /// <summary>메카는 이 단계마다 돌파해 피해가 크게 뛴다. 체력까지 올리면 판이 끝나지 않는다.</summary>
+        public const int BreakEvery = 5;
+        /// <summary>세 메카 가운데 가장 낮은 단계가 이만큼 오를 때마다 모든 메카의 피해가 오른다.</summary>
+        public const int SquadEvery = 2;
+        public const float BreakStep = 1.5f, SquadStep = 1.15f;
+
+        public int LowestMech => Math.Min(state.mechLevel[0], Math.Min(state.mechLevel[1], state.mechLevel[2]));
+        public float SquadBonus => (float)Math.Pow(SquadStep, LowestMech / SquadEvery);
+        public float DpsOf(MechType t) => config.mechs[(int)t].dps * BonusOf(t) * (float)Math.Pow(BreakStep, LevelOf(t) / BreakEvery) * SquadBonus;
         public float RangeOf(MechType t) => config.mechs[(int)t].range * (t == MechType.Kestrel ? 1f + RangeStep * TraitOf(t) : 1f);
         public float SplashOf(MechType t) => config.mechs[(int)t].splash * (t == MechType.Cinder ? 1f + SplashStep * TraitOf(t) : 1f);
         public float GuardShare => GuardStep * TraitOf(MechType.Bastion);

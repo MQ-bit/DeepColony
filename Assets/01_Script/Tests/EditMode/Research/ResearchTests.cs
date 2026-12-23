@@ -75,6 +75,32 @@ public class ResearchTests : SessionTestBase
     }
 
     [Test]
+    public void MechBreakthrough_And_MixedSquad_MultiplyDamageOnly()
+    {
+        var level = s.State.mechLevel;
+        float dps = s.Lab.DpsOf(MechType.Kestrel), hp = s.Lab.MaxHpOf(MechType.Kestrel);
+        level[0] = 5;
+        Assert.AreEqual(dps * System.Math.Pow(1.25, 5) * 1.5, s.Lab.DpsOf(MechType.Kestrel), 0.01);
+        Assert.AreEqual(hp * System.Math.Pow(1.25, 5), s.Lab.MaxHpOf(MechType.Kestrel), 1.0, "체력은 돌파하지 않는다");
+        level[1] = 2;
+        Assert.AreEqual(1f, s.Lab.SquadBonus, "인페르노가 0단계다");
+        level[2] = 3;
+        Assert.AreEqual(1.15f, s.Lab.SquadBonus, 0.001f);
+    }
+
+    [Test]
+    public void WorkerTrait_RaisesMinerIncome()
+    {
+        s.State.ore = 1000f;
+        var (gx, gy) = s.Ore.DepositsIn(Start, Deposit.Vein)[0];
+        Assert.IsNull(s.Construction.PlaceMiner(gx, gy));
+        var miner = s.Map.MinerAt(gx, gy);
+        float before = s.Mining.OreRateOf(miner);
+        s.State.research[(int)Research.Work] = 3;
+        Assert.AreEqual(before * 1.1f, s.Mining.OreRateOf(miner), 0.001f);
+    }
+
+    [Test]
     public void GuardianTrait_ShieldsOnlyMechsNearby()
     {
         float Lost(float guardX, int level)

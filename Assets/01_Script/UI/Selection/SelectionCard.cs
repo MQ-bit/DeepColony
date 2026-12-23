@@ -276,6 +276,18 @@ namespace DeepColony.Game
 
         static readonly string[] MechInfo = { "먼 거리에서 한 마리씩 쏩니다", "적을 막고 공격을 끌어옵니다", "좁은 범위를 태웁니다" };
 
+        int NextBreak(MechType t) => (S.Lab.LevelOf(t) / ResearchLab.BreakEvery + 1) * ResearchLab.BreakEvery;
+
+        string BuyMech(MechType t)
+        {
+            float squad = S.Lab.SquadBonus;
+            string err = S.Lab.BuyMech(t);
+            if (err != null) return err;
+            if (S.Lab.LevelOf(t) % ResearchLab.BreakEvery == 0) S.Notices.Add($"{Names.Of(t)} 돌파! 피해 ×{ResearchLab.BreakStep}");
+            if (S.Lab.SquadBonus > squad) S.Notices.Add($"혼성 편대! 모든 메카 피해 ×{ResearchLab.SquadStep}");
+            return null;
+        }
+
         string MechTrait(MechType t) => t switch
         {
             MechType.Kestrel => $"사거리가 늘어납니다. 지금 {S.Lab.RangeOf(t):0.#}",
@@ -301,9 +313,12 @@ namespace DeepColony.Game
             var ups = Box(actions, "grid");
             foreach (MechType t in Enum.GetValues(typeof(MechType)))
             {
-                var up = UpgradeRow(ups, () => $"강화 <color=#a3adc8>{S.Lab.LevelOf(t)}</color>", () => S.Lab.CostOf(t), () => S.Lab.CrystalsOf(t), () => S.Lab.BuyMech(t));
+                var up = UpgradeRow(ups, () => $"강화 <color=#a3adc8>{S.Lab.LevelOf(t)}/{NextBreak(t)}</color>", () => S.Lab.CostOf(t), () => S.Lab.CrystalsOf(t), () => BuyMech(t));
                 up.AddToClassList("mech-upgrade");
-                Tip(up, () => $"{Names.Of(t)} 체력, 피해 <color=#9ade4f>{Times(S.Lab.BonusOf(t))} → {Times(S.Lab.BonusOf(t) * S.Lab.StepOf(Research.Mech))}</color>\n{TraitText(S.Lab.LevelOf(t), S.Lab.TraitOf(t), MechTrait(t))}");
+                Tip(up, () => $"{Names.Of(t)} 체력 {Num(S.Lab.MaxHpOf(t))}, 초당 피해 {Rate(S.Lab.DpsOf(t))}\n<color=#9ade4f>올리면 둘 다 ×{S.Lab.StepOf(Research.Mech):0.##}</color>\n"
+                    + $"<color=#ffc82e>{NextBreak(t)}단계 돌파: 피해 ×{ResearchLab.BreakStep} ({NextBreak(t) - S.Lab.LevelOf(t)}단계 남음)</color>\n"
+                    + $"셋 다 {(S.Lab.LowestMech / ResearchLab.SquadEvery + 1) * ResearchLab.SquadEvery}단계: 모든 메카 피해 ×{ResearchLab.SquadStep}\n"
+                    + $"{TraitText(S.Lab.LevelOf(t), S.Lab.TraitOf(t), MechTrait(t))}");
             }
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.Factory.CancelMech(b, i));
             var sortie = Box(actions, "sortie");
@@ -341,7 +356,7 @@ namespace DeepColony.Game
             Tip(worker, () => $"한 기에 {C.crewTime:0.#}초. {C.freeCrew}기를 넘으면 한 기마다 전력 {C.crewPower}을 씁니다");
             var work = UpgradeRow(actions, () => $"작업 로봇 강화 <color=#a3adc8>{S.Lab.LevelOf(Research.Work)}</color>", () => S.Lab.CostOf(Research.Work), () => S.Lab.CrystalsOf(Research.Work), () => S.Lab.BuyResearch(Research.Work),
                 () => S.Lab.IsOpen(Research.Work) ? null : $"작업 로봇 강화, 채굴 등급 {C.researchRank[(int)Research.Work]}에 열림");
-            Tip(work, () => $"캐기, 짓기, 고치기 속도 <color=#9ade4f>{Times(S.Lab.BonusOf(Research.Work))} → {Times(S.Lab.BonusOf(Research.Work) * S.Lab.StepOf(Research.Work))}</color>\n{TraitText(S.Lab.LevelOf(Research.Work), S.Lab.WorkerTrait, $"더 빨리 걷습니다. 지금 초속 {S.Lab.WorkerSpeed:0.#}")}");
+            Tip(work, () => $"캐기, 짓기, 고치기 속도 <color=#9ade4f>{Times(S.Lab.BonusOf(Research.Work))} → {Times(S.Lab.BonusOf(Research.Work) * S.Lab.StepOf(Research.Work))}</color>\n{TraitText(S.Lab.LevelOf(Research.Work), S.Lab.WorkerTrait, $"이동속도와 채굴기 수입이 오릅니다. 지금 초속 {S.Lab.WorkerSpeed:0.#}, 수입 {Times(S.Lab.DriverBonus)}")}");
             Queue(St.crewQueue.Count, _ => null, () => St.crewProgress / C.crewTime, i => S.Crew.CancelWorker(i));
         }
 
