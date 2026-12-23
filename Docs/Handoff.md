@@ -15,7 +15,7 @@
   - `feature/building-fx`: 시설 작동·화재 연출, 시야와 레이더에 잡힌 적만 나오는 미니맵
   - `feature/mech-assembly`: 작업 로봇이 메카 공장으로 들어가 메카로 나오는 연출
   - `feature/ui-hud`: UI Toolkit으로 새로 만든 HUD
-- EditMode 테스트는 113개다.
+- EditMode 테스트는 124개다. 그중 균형 확인용 1개는 직접 골라야 돌아간다.
 - 그 전까지의 내용은 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 로봇 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법
@@ -67,7 +67,17 @@ cd DeepColony
 ### 지켜 온 원칙
 
 - **시뮬레이션과 화면을 분리한다.** 게임 규칙은 `Core`에만 둔다. 화면은 읽기만 하고, 피해는 시뮬레이션의 연속 DPS로 계산한다. 예광탄 같은 효과는 보여 주기만 한다.
-- **Web 빌드를 고려한다.** 새 셰이더를 만들지 않는다. 기본 도형의 URP Lit 재질을 다시 쓰고, 색은 MaterialPropertyBlock으로 바꾼다. 효과 오브젝트는 풀링해서 다시 쓴다.
+- **Web 빌드를 고려한다.** 새 셰이더를 만들지 않는다. 효과 오브젝트는 풀링해서 다시 쓴다.
+  - 기본 도형은 `ViewKit.Prim`으로 만든다. `Resources/Plain.mat`(URP Lit)을 입혀 준다. `CreatePrimitive`가 주는 기본 재질은 에디터에만 있어서 빌드에서는 분홍색이 된다.
+  - 시설 색은 `ViewPaint`의 `Repaint`·`Paint`로 바꾼다. 색마다 재질을 하나씩 만들어 공유하므로 SRP Batcher로 묶인다. MaterialPropertyBlock(`SetColor`)은 커서와 몬스터 피격처럼 수가 적거나 잠깐 바뀌는 것에만 쓴다.
+  - 장식용 돌은 만든 뒤 `RockBeds.Add`에 넘긴다. 같은 구역, 같은 재질의 돌을 메시 하나로 합쳐 그린다.
+  - 작업 로봇은 부품이 42개라 `RigMerge`로 합쳐서 쓴다. 메카와 몬스터는 합치면 오히려 느려진다.
+  - 합치는 모델(돌, 로봇)은 가져오기 설정의 Read/Write를 켜 둬야 한다. 끄면 에디터에서는 보이고 빌드에서는 합쳐지지 않는다.
+- **건물 수에는 제한이 없으므로 건물마다 매 프레임 하는 일을 늘리지 않는다.** 칸의 주인은 `ColonyMap`의 `BuildingAt`·`MinerAt`이 바로 알려 준다. 배치에만 달린 화면은 `LayoutVersion`이 바뀔 때만 고친다. 시설에서 찾은 부품과 마지막 색은 `StructureLook`에 둔다. 화면 밖 시설은 연출을 건너뛴다.
+- **배포는 itch.io 웹 빌드 하나다.** 페이지 틀은 `Assets/WebGLTemplates/Itch`이고 창을 꽉 채우되 1920×1080까지만 그린다. 웹은 `Mobile_RPAsset`을 쓰고, PC용 화질 단계는 웹 빌드에 넣지 않는다. 필름 그레인은 용량 때문에 빼 두었으므로(`WebPostProcessData.asset`), 쓰려면 텍스처를 다시 넣어야 한다. itch.io에서는 1280×720에 전체 화면 버튼을 켠다.
+  - 배포용으로 빌드하기 전에 Build Profiles의 Web에서 Code Optimization을 **Runtime Speed**로 바꾼다. 이 값은 `Library`에 저장돼서 컴퓨터마다 따로 정해야 한다. LTO가 붙은 설정은 메모리 32GB에서도 모자라 실패했다.
+  - WebAssembly 2023을 켜 둬서 Chrome 91, Firefox 89, Safari 16.4 이상이 필요하다.
+  - 쓰지 않는 코드는 빌드에서 빠진다(Managed Stripping High). 빌드에서만 `class '...' doesn't exist` 오류가 나면 `Assets/link.xml`에 그 클래스를 적는다.
 - **메카 동작은 절차적 방식을 유지한다.** 사용자가 직접 정한 사항이다.
 - **주석은 코드로 알 수 없는 '왜'만 한 줄로 쓴다.** 고친 경위는 커밋 메시지에 쓴다. 한계를 알고 택한 지름길에는 `shortcut:` 주석을 단다.
 - **커밋 제목은 `feat: 설명`처럼 타입으로 시작하고 본문을 1줄 이상 쓴다.** 병합 커밋은 예외다. `Assets/01_Script`의 C# 공백 서식도 커밋할 때 검사한다.

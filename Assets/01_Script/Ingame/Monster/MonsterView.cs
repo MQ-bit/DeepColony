@@ -31,6 +31,9 @@ namespace DeepColony.Game
 
         readonly Dictionary<Enemy, GameObject> enemyObjs = new Dictionary<Enemy, GameObject>();
         readonly Dictionary<Enemy, Vector3> monsterDrift = new Dictionary<Enemy, Vector3>();
+        readonly List<Vector3> feet = new List<Vector3>();
+        readonly Dictionary<Enemy, MonsterTarget?> targets = new Dictionary<Enemy, MonsterTarget?>();
+        float targetsAt = -1f;
         readonly Dictionary<Enemy, Vector3> lastHitFrom = new Dictionary<Enemy, Vector3>();
         readonly Dictionary<Enemy, float> enemyFlash = new Dictionary<Enemy, float>();
 
@@ -89,20 +92,35 @@ namespace DeepColony.Game
         {
             var enemies = s.State.enemies;
             float step = 2.5f * Time.deltaTime;
+            feet.Clear();
+            foreach (var e in enemies) feet.Add(V(e.x, e.z) + DriftOf(e));
             for (int i = 0; i < enemies.Count; i++)
             {
                 var a = enemies[i];
                 float girth = Girth[(int)a.type];
                 Vector3 before = DriftOf(a), drift = before;
                 for (int j = 0; j < enemies.Count; j++)
-                    if (j != i && Flies(enemies[j]) == Flies(a)) drift += Apart(a, drift, V(enemies[j].x, enemies[j].z) + DriftOf(enemies[j]), girth + Girth[(int)enemies[j].type], step);
+                    if (j != i && Flies(enemies[j]) == Flies(a)) drift += Apart(a, drift, feet[j], girth + Girth[(int)enemies[j].type], step);
                 foreach (var m in s.State.mechs)
                     if (m.hp > 0f && !Flies(a)) drift += Apart(a, drift, V(m.x, m.z), girth + s.Config.mechs[(int)m.type].radius, step);
                 // 근접은 사방으로 벌어져 표적을 에워싸고, 원거리는 옆으로만 벌어져 한 줄로 선다
-                if (MonsterBattle.IsRanged(a.type) && s.Battle.TargetOf(a) is MonsterTarget t)
+                if (MonsterBattle.IsRanged(a.type) && TargetOf(a) is MonsterTarget t)
                     drift = before + Vector3.ProjectOnPlane(drift - before, V(t.x - a.x, t.z - a.z).normalized);
-                monsterDrift[a] = Vector3.ClampMagnitude(drift, MonsterBattle.IsRanged(a.type) ? RangedDriftMax : MonsterDriftMax);
+                monsterDrift[a] = drift = Vector3.ClampMagnitude(drift, MonsterBattle.IsRanged(a.type) ? RangedDriftMax : MonsterDriftMax);
+                feet[i] = V(a.x, a.z) + drift;
             }
+        }
+
+        // 표적을 찾으려면 모든 시설을 훑는데 답은 시뮬레이션이 움직일 때만 달라진다
+        MonsterTarget? TargetOf(Enemy e)
+        {
+            if (targetsAt != s.State.time)
+            {
+                targetsAt = s.State.time;
+                targets.Clear();
+            }
+            if (!targets.TryGetValue(e, out var target)) targets[e] = target = s.Battle.TargetOf(e);
+            return target;
         }
 
         // 나는 몬스터는 지상 유닛 위로 지나가므로 서로 비키지 않는다
@@ -111,6 +129,7 @@ namespace DeepColony.Game
         static Vector3 Apart(Enemy e, Vector3 drift, Vector3 other, float gap, float step)
         {
             var away = V(e.x, e.z) + drift - other;
+            if (away.x > gap || away.x < -gap || away.z > gap || away.z < -gap) return Vector3.zero;
             float overlap = gap - away.magnitude;
             return overlap > 0f ? away.normalized * Mathf.Min(overlap * 0.5f, step) : Vector3.zero;
         }
@@ -141,7 +160,7 @@ namespace DeepColony.Game
             step.y = 0f;
             t.position = at;
 
-            var target = s.Battle.TargetOf(e);
+            var target = TargetOf(e);
             var face = target.HasValue ? V(target.Value.x - e.x, target.Value.z - e.z) : step;
             if (face.sqrMagnitude > 1e-5f)
                 t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 420f * dt);

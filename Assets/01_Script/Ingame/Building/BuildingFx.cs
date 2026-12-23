@@ -30,6 +30,12 @@ namespace DeepColony.Game
 
         // 남은 체력 비율이 이 값 밑으로 내려가면 연기, 작은 불, 큰 불 순서로 번진다
         const float SmokeAt = 0.85f, FireAt = 0.6f, BlazeAt = 0.3f;
+        // 태양광 빛이 파티클 자리를 다 채우면 불과 번개가 나오지 못한다
+        const int SunLimit = 900;
+
+        // 발전량에서 사용량을 뺀 값과 저장소가 찬 비율. 저장소마다 모든 시설을 다시 더하지 않게 프레임마다 한 번만 구한다
+        int spare;
+        float stored;
 
         public BuildingFx(ViewStage stage, FxPool fx, AirFx air, HqView hq, BuildingView buildings, MinerView miners)
         {
@@ -45,36 +51,44 @@ namespace DeepColony.Game
         public void Sync()
         {
             if (!Application.isPlaying) return;
+            spare = s.Power.GeneratedPower - s.Power.PowerUsed;
+            stored = s.State.stored / Mathf.Max(0.01f, s.Power.BatteryCapacity);
             foreach (var kv in buildings.Objects)
             {
                 var b = kv.Key;
+                var look = kv.Value.GetComponent<StructureLook>();
+                if (!look.skin.isVisible) continue;
                 float seed = b.gx * 0.37f + b.gy * 0.61f;
-                if (b.Active) Operate(b, kv.Value, seed);
-                else if (kv.Value.transform.Find("Arc") is Transform arc) arc.GetComponent<LineRenderer>().enabled = false;
-                if (b.harm > 0f) Burn(BodyBounds(kv.Value), 1f - b.harm / s.Lab.MaxHpOf(b), seed);
+                if (b.Active) Operate(b, look, seed);
+                else if (look.arc != null) look.arc.enabled = false;
+                if (b.harm > 0f) Burn(BodyBounds(look), 1f - b.harm / s.Lab.MaxHpOf(b), seed);
             }
             foreach (var kv in miners.Objects)
-                if (kv.Key.harm > 0f) Burn(BodyBounds(kv.Value), 1f - kv.Key.harm / s.Lab.MaxHpOf(kv.Key), kv.Key.id * 0.37f);
+            {
+                if (kv.Key.harm <= 0f) continue;
+                var look = kv.Value.GetComponent<StructureLook>();
+                if (look.skin.isVisible) Burn(BodyBounds(look), 1f - kv.Key.harm / s.Lab.MaxHpOf(kv.Key), kv.Key.id * 0.37f);
+            }
             if (s.State.hqLost) return;
             float side = ColonyMap.HqSize * s.Config.cellSize;
             Burn(new Bounds(new Vector3(stage.Hq.x, hq.Top.y * 0.4f, stage.Hq.z), new Vector3(side, hq.Top.y * 0.8f, side)), s.State.hp / s.Lab.HqMaxHp, 0f);
         }
 
-        void Operate(Building b, GameObject go, float seed)
+        void Operate(Building b, StructureLook look, float seed)
         {
-            var at = go.transform.position;
+            var at = look.transform.position;
             var size = ColonyMap.SizeOf(b.type);
             float w = size.w * s.Config.cellSize, h = size.h * s.Config.cellSize;
             switch (b.type)
             {
                 case BuildingType.Gun:
-                    if (buildings.HeadOf(b) is Transform head && s.Battle.TargetOf(b) == null)
+                    if (buildings.HeadOf(b) is Transform head && buildings.TargetOf(b) == null)
                         head.rotation = Quaternion.RotateTowards(head.rotation, Quaternion.Euler(0f, 60f * Mathf.Sin(Time.time * 0.7f + seed), 0f), 60f * Time.deltaTime);
                     break;
                 case BuildingType.Solar:
                     // 햇빛이 패널로 모여든다. 밤에는 발전하지 않으므로 멈춘다
-                    if (Sky.Daylight < 0.3f) break;
-                    var panel = at + Vector3.up * (BodyBounds(go).size.y * 0.8f);
+                    if (Sky.Daylight < 0.3f || air.GlowCount > SunLimit) break;
+                    var panel = at + Vector3.up * (BodyBounds(look).size.y * 0.8f);
                     if (Every(0.06f, seed))
                     {
                         var from = new Vector3(Random.Range(-0.6f, 0.6f) * w, Random.Range(1.6f, 2.6f), Random.Range(-0.6f, 0.6f) * h);
@@ -86,38 +100,38 @@ namespace DeepColony.Game
                     if (Every(0.9f, seed)) air.Glow(at + Vector3.up * BuildingModels.MastHeight, Vector3.zero, 1.6f, 0.7f, PowerColor);
                     break;
                 case BuildingType.Battery:
-                    ShowCharge(go, w);
+                    ShowCharge(look, w);
                     break;
                 case BuildingType.Cooler:
                     if (!Every(0.22f, seed)) break;
                     int can = Mathf.FloorToInt((Time.time + seed) / 0.22f) % 4;
                     var vent = new Vector3(can % 2 == 0 ? -0.22f : 0.22f, 0f, can < 2 ? -0.22f : 0.22f) * w;
-                    air.Smoke(at + vent + Vector3.up * BodyBounds(go).size.y, Drift(1.9f), w * 0.3f, 1.5f, SteamColor);
+                    air.Smoke(at + vent + Vector3.up * BodyBounds(look).size.y, Drift(1.9f), w * 0.3f, 1.5f, SteamColor);
                     break;
                 case BuildingType.Radar:
                     bool alert = s.State.phase == Phase.Alarm || s.State.phase == Phase.Combat;
-                    go.transform.Rotate(0f, (alert ? 200f : 60f) * Time.deltaTime, 0f);
+                    look.transform.Rotate(0f, (alert ? 200f : 60f) * Time.deltaTime, 0f);
                     if (Every(alert ? 0.4f : 1.2f, seed))
-                        air.Glow(at + Vector3.up * BodyBounds(go).size.y, Vector3.zero, 1.4f, alert ? 0.35f : 0.7f, LampRed);
+                        air.Glow(at + Vector3.up * BodyBounds(look).size.y, Vector3.zero, 1.4f, alert ? 0.35f : 0.7f, LampRed);
                     break;
                 case BuildingType.RepairBay:
-                    Assemble(go, w, h, b.queue.Count > 0, seed);
+                    Assemble(look, w, h, b.queue.Count > 0, seed);
                     break;
                 case BuildingType.Depot:
-                    StorePower(go, w, seed);
+                    StorePower(look, w, seed);
                     break;
                 case BuildingType.LandingPad:
                     if (!Every(0.14f, seed)) break;
                     float turn = Mathf.Floor((Time.time + seed) / 0.14f) * Mathf.PI / 4f;
-                    air.Glow(at + new Vector3(Mathf.Cos(turn) * w * 0.42f, BodyBounds(go).size.y + 0.2f, Mathf.Sin(turn) * h * 0.42f), Vector3.zero, 1.3f, 0.7f, LampAmber);
+                    air.Glow(at + new Vector3(Mathf.Cos(turn) * w * 0.42f, BodyBounds(look).size.y + 0.2f, Mathf.Sin(turn) * h * 0.42f), Vector3.zero, 1.3f, 0.7f, LampAmber);
                     break;
             }
         }
 
         // 전기가 지붕을 감아 돌며 가운데로 모이고 번개가 튄다
-        void StorePower(GameObject go, float w, float seed)
+        void StorePower(StructureLook look, float w, float seed)
         {
-            var core = go.transform.position + Vector3.up * (BodyBounds(go).size.y + 0.3f);
+            var core = look.transform.position + Vector3.up * (BodyBounds(look).size.y + 0.3f);
             float spin = (Time.time + seed) * 4f, reach = 1f - Mathf.Repeat(Time.time + seed, 1.6f) / 1.6f;
             if (Every(0.03f, 0f))
                 for (int i = 0; i < 3; i++)
@@ -127,8 +141,8 @@ namespace DeepColony.Game
                 }
             if (Every(0.4f, seed)) air.Glow(core, Vector3.zero, w * (0.9f - 0.5f * reach), 0.6f, PowerColor);
 
-            var found = go.transform.Find("Arc");
-            var arc = found != null ? found.GetComponent<LineRenderer>() : CreateArc(go.transform);
+            if (look.arc == null) look.arc = CreateArc(look.transform);
+            var arc = look.arc;
             arc.enabled = Mathf.Repeat(Time.time + seed, 0.8f) < 0.4f;
             if (!arc.enabled || !Every(0.06f, 0f)) return;
             float side = Random.Range(0f, Mathf.PI * 2f);
@@ -153,14 +167,14 @@ namespace DeepColony.Game
         }
 
         // 로봇 팔 두 개가 부품을 한 단씩 쌓으며 용접한다. 만들거나 고칠 것이 없으면 멈춰 있다
-        void Assemble(GameObject go, float w, float h, bool working, float seed)
+        void Assemble(StructureLook look, float w, float h, bool working, float seed)
         {
-            var at = go.transform.position;
-            var arms = go.transform.Find("Arms");
+            var at = look.transform.position;
+            var arms = look.arms;
             if (arms == null)
             {
-                arms = new GameObject("Arms").transform;
-                arms.SetParent(go.transform, false);
+                look.arms = arms = new GameObject("Arms").transform;
+                arms.SetParent(look.transform, false);
                 for (int i = 0; i < 2; i++)
                 {
                     var joint = new GameObject("Arm").transform;
@@ -174,11 +188,11 @@ namespace DeepColony.Game
                 }
             }
             const int Layers = 4;
-            var stack = go.transform.Find("Stack");
+            var stack = look.stack;
             if (stack == null)
             {
-                stack = new GameObject("Stack").transform;
-                stack.SetParent(go.transform, false);
+                look.stack = stack = new GameObject("Stack").transform;
+                stack.SetParent(look.transform, false);
                 for (int i = 0; i < Layers; i++)
                     Kill(Prim(PrimitiveType.Cube, stack, at + new Vector3(0f, 0.2f + i * 0.36f, -h * 0.5f - 0.35f), Vector3.one, SteelColor).GetComponent<Collider>());
             }
@@ -189,13 +203,14 @@ namespace DeepColony.Game
                 float grow = Mathf.Clamp01((built - i) * 2f);
                 layer.gameObject.SetActive(grow > 0f);
                 layer.localScale = new Vector3(1.7f - i * 0.28f, 0.34f, 1f - i * 0.12f) * grow;
-                SetColor(layer.GetComponent<Renderer>(), i % 2 == 0 ? SteelColor : LampAmber);
+                if (look.repainted) Paint(layer.GetComponent<Renderer>(), i % 2 == 0 ? SteelColor : LampAmber);
             }
             if (working && built > Layers && Every(0.12f, 0f)) air.Glow(stack.GetChild(1).position, Vector3.zero, 2.6f, 0.4f, WeldColor);
             for (int i = 0; i < 2; i++)
             {
                 var boom = arms.GetChild(i).GetChild(1);
-                foreach (var r in arms.GetChild(i).GetComponentsInChildren<MeshRenderer>()) SetColor(r, LampAmber);
+                if (look.repainted)
+                    foreach (var r in arms.GetChild(i).GetComponentsInChildren<MeshRenderer>()) Paint(r, LampAmber);
                 if (!working) continue;
                 // 한 곳을 지지고 나서 다음 자리로 옮겨야 조립하는 것처럼 보인다
                 float beat = (Time.time + seed) / 1.3f + i * 0.5f, step = Mathf.Floor(beat), move = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((beat - step) / 0.35f));
@@ -207,31 +222,35 @@ namespace DeepColony.Game
                 if (Every(0.14f, i * 0.05f)) fx.Sparks(tip, 3, 4.5f, FlashColor);
                 if (Every(0.3f, i * 0.1f)) air.Smoke(tip, Drift(1.2f), 0.5f, 0.9f, SteamColor);
             }
+            look.repainted = false;
         }
 
         static Quaternion ArmPose(float step, int arm) =>
             Quaternion.Euler(22f + 14f * Mathf.Sin(step * 2.3f + arm), (arm == 0 ? 1f : -1f) * (102f + 12f * Mathf.Sin(step * 1.9f + arm * 2f)), 0f);
 
         // 앞쪽 등 네 개로 남은 전력을 보여 준다. 충전 중이면 다음 칸이 깜빡인다
-        void ShowCharge(GameObject go, float w)
+        void ShowCharge(StructureLook look, float w)
         {
             const int Lamps = 4;
-            var gauge = go.transform.Find("Gauge");
+            var gauge = look.gauge;
             if (gauge == null)
             {
-                gauge = new GameObject("Gauge").transform;
-                gauge.SetParent(go.transform, false);
-                float top = BodyBounds(go).size.y;
+                look.gauge = gauge = new GameObject("Gauge").transform;
+                gauge.SetParent(look.transform, false);
+                float top = BodyBounds(look).size.y;
                 for (int i = 0; i < Lamps; i++)
-                    Kill(Prim(PrimitiveType.Cube, gauge, go.transform.position + new Vector3((i - 1.5f) * w * 0.19f, top * 0.5f, -w * 0.45f),
+                    Kill(Prim(PrimitiveType.Cube, gauge, look.transform.position + new Vector3((i - 1.5f) * w * 0.19f, top * 0.5f, -w * 0.45f),
                         new Vector3(w * 0.14f, top * 0.55f, w * 0.05f), LampOff).GetComponent<Collider>());
             }
-            float full = s.State.stored / Mathf.Max(0.01f, s.Power.BatteryCapacity) * Lamps;
-            bool charging = s.Power.GeneratedPower > s.Power.PowerUsed && Mathf.Repeat(Time.time, 0.8f) < 0.4f;
-            // 등은 밤에도 읽혀야 하므로 어두워진 만큼 밝힌다
-            var lit = (full > 2f ? LampGreen : full > 1f ? LampAmber : LampRed) * Mathf.Lerp(3f, 1.3f, Sky.Daylight);
-            for (int i = 0; i < Lamps; i++)
-                SetColor(gauge.GetChild(i).GetComponent<Renderer>(), full > i + 0.05f && (full >= i + 0.95f || charging || s.Power.GeneratedPower <= s.Power.PowerUsed) ? lit : LampOff);
+            float full = stored * Lamps;
+            bool steady = spare <= 0 || Mathf.Repeat(Time.time, 0.8f) < 0.4f;
+            // 등은 밤에도 읽혀야 하므로 어두워진 만큼 밝힌다. 밝기마다 재질이 생기므로 단계를 끊는다
+            var lit = (full > 2f ? LampGreen : full > 1f ? LampAmber : LampRed) * Mathf.Lerp(3f, 1.3f, Mathf.Round(Sky.Daylight * 10f) / 10f);
+            int lamps = 0;
+            for (int i = 0; i < Lamps; i++) if (full > i + 0.05f && (full >= i + 0.95f || steady)) lamps |= 1 << i;
+            if (look.charge.lamps == lamps && look.charge.lit == lit) return;
+            look.charge = (lamps, lit);
+            for (int i = 0; i < Lamps; i++) Paint(gauge.GetChild(i).GetComponent<Renderer>(), (lamps & 1 << i) != 0 ? lit : LampOff);
         }
 
         void Burn(Bounds area, float left, float seed)

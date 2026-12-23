@@ -84,8 +84,8 @@ public class ResearchTests : SessionTestBase
         BuildAndFinish(3, 1, BuildingType.Gun);
         Assert.AreEqual(3, s.State.goal, "이미 지은 태양광은 건너뛴다");
 
-        s.State.buildings.Clear();
-        s.State.miners.Clear();
+        foreach (var b in s.State.buildings.ToArray()) s.Construction.DemolishBuilding(b);
+        foreach (var m in s.State.miners.ToArray()) s.Construction.DemolishMiner(m);
         Run(0.1f);
         Assert.AreEqual(3, s.State.goal);
 

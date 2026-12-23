@@ -1,0 +1,8 @@
+<linker>
+  <!-- 코드에 이름이 없어도 CreatePrimitive가 도형마다 붙이므로, 코드 제거에서 빠지지 않게 한다 -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  </assembly>
+</linker>

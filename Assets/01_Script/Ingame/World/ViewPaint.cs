@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using DeepColony.Core;
 using UnityEngine;
-using static DeepColony.Game.ViewKit;
 
 namespace DeepColony.Game
 {
@@ -18,6 +17,8 @@ namespace DeepColony.Game
 
         // MaterialPropertyBlock은 SRP Batcher 묶음에서 빠져 드로우콜이 늘어난다. 색만 다른 재질을 만들어 공유한다
         static readonly Dictionary<(Material, int), Material> recolored = new Dictionary<(Material, int), Material>();
+        // 덧칠한 재질에 또 칠하면 색이 곱해지므로 원래 재질을 기억해 둔다
+        static readonly Dictionary<Material, Material> unpainted = new Dictionary<Material, Material>();
 
         static Material plainMat;
 
@@ -75,14 +76,32 @@ namespace DeepColony.Game
             }
         }
 
-        // 흙 표면과 바퀴 자국의 기본 재질
-        public static Material PlainMaterial()
+        /// <summary>몇 번을 칠해도 원래 재질에 c를 곱한 색이 된다.</summary>
+        public static void Paint(Renderer r, Color c)
         {
-            if (plainMat != null) return plainMat;
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            plainMat = tmp.GetComponent<Renderer>().sharedMaterial;
-            Kill(tmp);
-            return plainMat;
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                var source = unpainted.TryGetValue(mats[i], out var m) && m != null ? m : mats[i];
+                mats[i] = Recolored(source, c);
+                unpainted[mats[i]] = source;
+            }
+            r.sharedMaterials = mats;
         }
+
+        /// <summary>색이 달라졌을 때만 시설 전체를 칠하고 true를 돌려준다.</summary>
+        public static bool Repaint(StructureLook look, Color c)
+        {
+            if (look.shown == c) return false;
+            look.shown = c;
+            foreach (var r in look.GetComponentsInChildren<MeshRenderer>()) Paint(r, c);
+            look.repainted = true;
+            look.charge = default;
+            return true;
+        }
+
+        // CreatePrimitive가 주는 URP 기본 재질은 에디터에만 있어서 빌드에서는 분홍색이 된다
+        public static Material PlainMaterial() => plainMat != null ? plainMat : plainMat = Resources.Load<Material>("Plain");
     }
 }

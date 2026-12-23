@@ -27,7 +27,9 @@ namespace DeepColony.Game
         public GameObject Create(Building b, out Transform head)
         {
             head = null;
-            var holder = new GameObject(NameOf(b));
+            var holder = new GameObject($"{b.type}{b.level}");
+            var look = holder.AddComponent<StructureLook>();
+            look.level = b.level;
             holder.transform.SetParent(stage.Surface, false);
             var size = ColonyMap.SizeOf(b.type);
             var basePos = stage.AreaCenter(b.gx, b.gy, size.w, size.h) + Vector3.up * 0.05f;
@@ -86,6 +88,7 @@ namespace DeepColony.Game
                 var barrel = Prim(PrimitiveType.Cube, head, head.position + new Vector3(0f, 0.3f, 0.6f), new Vector3(0.3f, 0.3f, 1.2f), GunColor);
                 Kill(barrel.GetComponent<Collider>());
             }
+            look.skin = holder.GetComponentInChildren<Renderer>();
             return holder;
         }
 
@@ -100,8 +103,5 @@ namespace DeepColony.Game
             mast.transform.position += basePos - new Vector3(b.center.x, b.min.y, b.center.z);
             return mast;
         }
-
-        /// <summary>강화하면 모델이 바뀌므로 단계까지 이름에 넣는다.</summary>
-        public static string NameOf(Building b) => $"{b.type}{b.level}";
     }
 }

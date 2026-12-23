@@ -97,6 +97,17 @@ public class PowerTests : SessionTestBase
     }
 
     [Test]
+    public void PowerLinks_ReachEverySource_FromSomethingAlreadyJoined()
+    {
+        s.State.ore = 10000f;
+        for (int i = 0; i < 4; i++) BuildAndFinish(i, 0, i % 2 == 0 ? BuildingType.Relay : BuildingType.Solar);
+        var links = s.Power.PowerLinks();
+        CollectionAssert.AreEquivalent(s.State.buildings.FindAll(s.Power.SendsPower), links.ConvertAll(l => l.to));
+        for (int i = 0; i < links.Count; i++)
+            Assert.IsTrue(links[i].from == null || links.FindIndex(l => l.to == links[i].from) is int k && k >= 0 && k < i);
+    }
+
+    [Test]
     public void Solar_DropsAtNight_WithWarningAndNotices()
     {
         s.State.ore = 1000f;

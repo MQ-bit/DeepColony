@@ -11,6 +11,7 @@ namespace DeepColony.Game
         readonly GameSession s;
         readonly ArtSet art;
         readonly ViewStage stage;
+        readonly RockBeds beds;
 
         sealed class Crater
         {
@@ -22,9 +23,10 @@ namespace DeepColony.Game
 
         readonly List<Crater> craters = new List<Crater>();
 
-        public CraterField(ViewStage stage)
+        public CraterField(ViewStage stage, RockBeds beds)
         {
             this.stage = stage;
+            this.beds = beds;
             s = stage.Session;
             art = stage.Art;
         }
@@ -92,6 +94,7 @@ namespace DeepColony.Game
                     float lift = Mathf.Lerp(rim * 0.6f, 0, Mathf.InverseLerp(1.11f, 1.32f, distance / r));
                     var stone = stage.Rock(art.rocksSmall, center + dir * distance + Vector3.up * lift, width, h + k * 37);
                     if (stone != null) mark.fragments.Add(stone);
+                    beds.Add(stone);
                 }
 
                 int i = start + 1 + k * rings, j = start + 1 + (k + 1) % segments * rings;

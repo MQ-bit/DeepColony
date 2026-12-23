@@ -32,7 +32,7 @@ namespace DeepColony.Game
             go.transform.SetParent(parent, false);
             go.transform.position = worldPos;
             go.transform.localScale = scale;
-            SetColor(go.GetComponent<Renderer>(), color);
+            go.GetComponent<Renderer>().sharedMaterial = Recolored(PlainMaterial(), color);
             return go;
         }
 
@@ -61,19 +61,27 @@ namespace DeepColony.Game
         }
 
         // 덧붙인 번개 선이나 로봇 팔까지 재면 효과 자리가 밀려나므로 첫 자식인 본체만 잰다
-        public static Bounds BodyBounds(GameObject go) => WorldBounds(go.transform.GetChild(0).gameObject);
+        public static Bounds BodyBounds(StructureLook look)
+        {
+            if (look.body.size != Vector3.zero) return look.body;
+            var body = WorldBounds(look.transform.GetChild(0).gameObject);
+            // 다 지은 직후에는 출렁이느라 크기가 달라서, 가라앉은 뒤의 값만 남긴다
+            if (look.transform.localScale == Vector3.one) look.body = body;
+            return body;
+        }
 
         public static void SyncSet<T>(Dictionary<T, GameObject> objs, List<T> items, System.Func<T, GameObject> create, System.Action<T, GameObject> update)
         {
-            var alive = new HashSet<T>(items);
-            var dead = new List<T>();
-            foreach (var kv in objs) if (!alive.Contains(kv.Key)) dead.Add(kv.Key);
-            foreach (var k in dead) { Kill(objs[k]); objs.Remove(k); }
             foreach (var item in items)
             {
                 if (!objs.TryGetValue(item, out var go)) objs[item] = go = create(item);
                 update(item, go);
             }
+            if (objs.Count == items.Count) return;
+            var alive = new HashSet<T>(items);
+            var dead = new List<T>();
+            foreach (var kv in objs) if (!alive.Contains(kv.Key)) dead.Add(kv.Key);
+            foreach (var k in dead) { Kill(objs[k]); objs.Remove(k); }
         }
 
         /// <summary>빛을 받지 않는 재질. 연기와 불빛, 바닥에 눕힌 선이 함께 쓴다.</summary>

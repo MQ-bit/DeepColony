@@ -137,10 +137,11 @@ namespace DeepColony.Game
             return mesh;
         }
 
+        public void SyncCraters() => craters.Sync(groundMeshes);
+
         public void Sync(Selection sel, Vector2Int? hover)
         {
             var st = s.State;
-            craters.Sync(groundMeshes);
             for (int i = 0; i < st.regions.Count; i++)
             {
                 var r = st.regions[i];

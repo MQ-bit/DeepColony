@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1c100c; }
+      #game { display: block; width: 100vw; height: 100vh; outline: none; }
+      #loading { position: fixed; left: 50%; top: 50%; width: min(320px, 70vw); height: 8px; transform: translate(-50%, -50%); background: #46281c; }
+      #bar { width: 0; height: 100%; background: #ff9a4a; }
+      #message { position: fixed; inset: auto 0 0; padding: 10px; color: #fff; background: #8a2418; font: 14px sans-serif; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" tabindex="0"></canvas>
+    <div id="loading"><div id="bar"></div></div>
+    <div id="message" role="alert" hidden></div>
+    <script>
+      const canvas = document.querySelector("#game");
+      const message = document.querySelector("#message");
+      const fail = text => { message.textContent = text; message.hidden = false; };
+
+      // 4K 모니터나 큰 창에서 그릴 픽셀이 몇 배로 늘지 않게 FHD까지만 그리고, 넘으면 늘려서 보여 준다
+      const pixelRatio = () => Math.min(devicePixelRatio, 1920 / innerWidth, 1080 / innerHeight);
+
+      const config = {
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+        workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        devicePixelRatio: pixelRatio(),
+        showBanner: (text, type) => { if (type === "error") fail(text); else console.warn(text); },
+      };
+
+      // 마우스가 게임 밖에 있으면 유니티는 마지막 위치(처음에는 왼쪽 아래 구석)를 계속 써서 화면 끝 스크롤이 멈추지 않는다
+      const centerMouse = () => {
+        const box = canvas.getBoundingClientRect();
+        canvas.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2, bubbles: true }));
+      };
+      canvas.addEventListener("mouseleave", event => { if (!event.buttons) centerMouse(); });
+
+      const script = document.createElement("script");
+      script.src = "Build/{{{ LOADER_FILENAME }}}";
+      script.onerror = () => fail("게임 파일을 불러오지 못했습니다. 새로고침해 주세요.");
+      script.onload = () => createUnityInstance(canvas, config, progress => {
+        document.querySelector("#bar").style.width = 100 * progress + "%";
+      }).then(game => {
+        document.querySelector("#loading").remove();
+        addEventListener("resize", () => { game.Module.devicePixelRatio = pixelRatio(); });
+        canvas.focus();
+        centerMouse();
+      }).catch(error => fail(String(error)));
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>

@@ -21,6 +21,7 @@ namespace DeepColony.Game
 
         /// <summary>편집 모드 미리보기에는 파티클이 없다.</summary>
         public bool Ready => smoke != null;
+        public int GlowCount => glow.particleCount;
 
         public void Smoke(Vector3 at, Vector3 velocity, float size, float life, Color color)
         {

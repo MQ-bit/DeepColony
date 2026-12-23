@@ -24,6 +24,8 @@ namespace DeepColony.Game
         public readonly Dictionary<Building, GameObject> Objects = new Dictionary<Building, GameObject>();
         readonly Dictionary<Building, Transform> gunHeads = new Dictionary<Building, Transform>();
         readonly Dictionary<Building, float> gunCooldown = new Dictionary<Building, float>();
+        readonly Dictionary<Building, Enemy> targets = new Dictionary<Building, Enemy>();
+        float targetsAt = -1f;
 
         public BuildingView(ViewStage stage, FxPool fx, Bursts bursts, MonsterView monsters, ScaffoldView scaffold, BuildingModels models)
         {
@@ -38,12 +40,12 @@ namespace DeepColony.Game
         public void RemoveUpgraded()
         {
             // 강화하면 모델이 바뀌므로 단계가 달라진 시설은 다시 만든다
-            foreach (var kv in new List<KeyValuePair<Building, GameObject>>(Objects))
-                if (kv.Value.name != BuildingModels.NameOf(kv.Key))
+            foreach (var b in s.State.buildings)
+                if (Objects.TryGetValue(b, out var old) && old.GetComponent<StructureLook>().level != b.level)
                 {
-                    Kill(kv.Value);
-                    Objects.Remove(kv.Key);
-                    gunHeads.Remove(kv.Key);
+                    Kill(old);
+                    Objects.Remove(b);
+                    gunHeads.Remove(b);
                 }
         }
 
@@ -55,26 +57,36 @@ namespace DeepColony.Game
                 if (kv.Key.harm >= s.Lab.MaxHpOf(kv.Key) && !s.State.buildings.Contains(kv.Key)) bursts.Collapse(kv.Value.transform.position);
         }
 
-        public void Sync()
+        /// <summary>rearranged는 시설이 늘거나 줄었는지.</summary>
+        public void Sync(bool rearranged)
         {
-            var st = s.State;
-            SyncSet(Objects, st.buildings, Create, (b, go) =>
+            SyncSet(Objects, s.State.buildings, Create, (b, go) =>
             {
                 var size = ColonyMap.SizeOf(b.type);
                 go.transform.localScale = scaffold.Raise(b, go, size.w, size.h, b.Built ? 0f : b.build / s.Config.Of(b.type).buildTime, b.builder && b.walk <= 0f, b.level > 1);
-                bool running = b.Active;
-                var look = Worn(running || !b.Built ? Color.white : OffColor, b.harm, s.Lab.MaxHpOf(b));
-                if (gunHeads.TryGetValue(b, out var head))
-                {
-                    Tint(go, look);
-                    Tint(head.gameObject, running || !b.Built ? (b.level > 1 ? GunUpColor : GunColor) : OffColor);
-                }
-                else
-                    Tint(go, look);
-                if (head != null) AimGun(b, head, s.Battle.TargetOf(b));
+                bool lit = b.Active || !b.Built;
+                bool repainted = Repaint(go.GetComponent<StructureLook>(), Worn(lit ? Color.white : OffColor, b.harm, s.Lab.MaxHpOf(b)));
+                if (!gunHeads.TryGetValue(b, out var head)) return;
+                if (repainted)
+                    foreach (var r in head.GetComponentsInChildren<MeshRenderer>())
+                        Paint(r, lit ? (b.level > 1 ? GunUpColor : GunColor) : OffColor);
+                AimGun(b, head, TargetOf(b));
             });
+            if (!rearranged) return;
             foreach (var b in new List<Building>(gunHeads.Keys))
                 if (!Objects.ContainsKey(b)) { gunHeads.Remove(b); gunCooldown.Remove(b); }
+        }
+
+        /// <summary>포탑이 겨누는 적. 찾으려면 모든 적을 훑는데 답은 시뮬레이션이 움직일 때만 달라져서, 그 사이에는 기억해 둔 것을 준다.</summary>
+        public Enemy TargetOf(Building b)
+        {
+            if (targetsAt != s.State.time)
+            {
+                targetsAt = s.State.time;
+                targets.Clear();
+            }
+            if (!targets.TryGetValue(b, out var target)) targets[b] = target = s.Battle.TargetOf(b);
+            return target;
         }
 
         GameObject Create(Building b)
