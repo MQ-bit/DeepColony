@@ -1236,3 +1236,36 @@
     font-size: 12px;
     -unity-font: var(--body-font);
 }
+
+/* 랭킹 */
+.ranks {
+    min-height: 320px;
+    padding: 12px 18px;
+}
+
+.rank-message {
+    flex-grow: 1;
+    color: var(--dim);
+    font-size: 16px;
+    -unity-text-align: middle-center;
+}
+
+.rank-row {
+    height: 29px;
+    flex-direction: row;
+    align-items: center;
+    font-size: 17px;
+}
+
+.rank-row.mine {
+    color: var(--yellow);
+}
+
+.rank-place {
+    width: 34px;
+    color: var(--dim);
+}
+
+.rank-name {
+    flex-grow: 1;
+}

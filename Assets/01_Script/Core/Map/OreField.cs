@@ -19,7 +19,8 @@ namespace DeepColony.Core
             this.map = map;
             deposits = new Deposit[map.GridSide * map.GridSide];
             PlaceDeposits();
-            PlaceRocks();
+            if (state.rocks.Length == 0) PlaceRocks();
+            SortCells();
         }
 
         public Deposit DepositAt(int gx, int gy) =>
@@ -95,14 +96,11 @@ namespace DeepColony.Core
             }
         }
 
-        // 매장물이 없는 평지 칸에 구역마다 같은 수를 시드로 뿌린다. 지형처럼 시드에서 다시 만든다
-        int[] rockOrder = new int[0], veinOrder = new int[0];
-
+        // 매장물이 없는 평지 칸에 구역마다 같은 수를 시드로 뿌린다
         void PlaceRocks()
         {
             state.rocks = new float[map.GridSide * map.GridSide];
             int c = config.cellsPerRegion;
-            var placed = new List<int>();
             for (int r = 0; r < state.regions.Count; r++)
             {
                 int ox = r % config.regionsPerSide * c, oy = r / config.regionsPerSide * c;
@@ -121,23 +119,32 @@ namespace DeepColony.Core
                     h ^= h << 13; h ^= h >> 17; h ^= h << 5;
                     int pick = (int)(h % (uint)free.Count);
                     state.rocks[free[pick]] = config.rockOre;
-                    placed.Add(free[pick]);
                     free.RemoveAt(pick);
                 }
             }
+        }
+
+        int[] rockOrder = new int[0], veinOrder = new int[0];
+
+        // 캐는 순서대로, 본부에서 가까운 칸부터
+        void SortCells()
+        {
             var hq = map.HqPos;
             float DistOf(int i)
             {
                 var p = map.CellCenter(i % map.GridSide, i / map.GridSide);
                 return Dist(p.x, p.z, hq.x, hq.z);
             }
-            placed.Sort((a, b) => DistOf(a) != DistOf(b) ? DistOf(a).CompareTo(DistOf(b)) : a.CompareTo(b));
-            rockOrder = placed.ToArray();
+            int Nearer(int a, int b) => DistOf(a) != DistOf(b) ? DistOf(a).CompareTo(DistOf(b)) : a.CompareTo(b);
+            var rocks = new List<int>();
+            for (int i = 0; i < state.rocks.Length; i++) if (state.rocks[i] > 0f) rocks.Add(i);
+            rocks.Sort(Nearer);
+            rockOrder = rocks.ToArray();
             var veins = new List<int>();
             for (int gy = 0; gy < map.GridSide; gy += MinerSize)
                 for (int gx = 0; gx < map.GridSide; gx += MinerSize)
                     if (DepositAt(gx, gy) == Deposit.Vein) veins.Add(gy * map.GridSide + gx);
-            veins.Sort((a, b) => DistOf(a) != DistOf(b) ? DistOf(a).CompareTo(DistOf(b)) : a.CompareTo(b));
+            veins.Sort(Nearer);
             veinOrder = veins.ToArray();
         }
 

@@ -9,8 +9,9 @@ namespace DeepColony.Game
         const string ServerFailed = "서버가 요청을 처리하지 못했습니다. 잠시 뒤 다시 해 주세요";
 
         public static string Nickname { get; private set; }
-        // shortcut: 토큰은 1시간 뒤 만료된다. 서버 저장을 붙일 때 refresh_token으로 갱신한다
+        /// <summary>로그인하지 않았으면 null이다.</summary>
         public static string AccessToken { get; private set; }
+        static string refreshToken;
 
         public static async Awaitable<string> SignUp(string email, string password, string nickname)
         {
@@ -29,6 +30,16 @@ namespace DeepColony.Game
             return Enter(await SupabaseApi.Post("/auth/v1/token?grant_type=password", JsonUtility.ToJson(form)));
         }
 
+        /// <summary>로그인한 사람으로 요청한다. 토큰은 1시간이면 만료되므로, 거절되면 한 번 갱신해 다시 보낸다.</summary>
+        public static async Awaitable<(long status, string body)> Post(string path, string json)
+        {
+            var response = await SupabaseApi.Post(path, json, AccessToken);
+            if (response.status != 401 || refreshToken == null) return response;
+            string form = JsonUtility.ToJson(new RefreshForm { refresh_token = refreshToken });
+            if (Enter(await SupabaseApi.Post("/auth/v1/token?grant_type=refresh_token", form)) != null) return response;
+            return await SupabaseApi.Post(path, json, AccessToken);
+        }
+
         static string Enter((long status, string body) response)
         {
             if (response.status != 200) return ReadError(response.status, response.body);
@@ -36,6 +47,7 @@ namespace DeepColony.Game
             // 확인 메일이 켜져 있으면 가입은 되지만 토큰이 오지 않는다
             if (string.IsNullOrEmpty(reply.access_token)) return "보내 드린 메일의 링크를 누른 뒤 로그인해 주세요";
             AccessToken = reply.access_token;
+            refreshToken = reply.refresh_token;
             Nickname = reply.user.user_metadata.nickname;
             return null;
         }
@@ -66,9 +78,10 @@ namespace DeepColony.Game
         // 필드 이름이 곧 JSON 키다
         [Serializable] class NicknameQuery { public string name; }
         [Serializable] class LogInForm { public string email, password; }
+        [Serializable] class RefreshForm { public string refresh_token; }
         [Serializable] class SignUpForm { public string email, password; public Profile data; }
         [Serializable] class Profile { public string nickname; }
         [Serializable] class User { public Profile user_metadata; }
-        [Serializable] class Reply { public string access_token, error_code; public User user; }
+        [Serializable] class Reply { public string access_token, refresh_token, error_code; public User user; }
     }
 }

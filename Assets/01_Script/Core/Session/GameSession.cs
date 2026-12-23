@@ -27,24 +27,21 @@ namespace DeepColony.Core
         readonly MechMovement movement;
         readonly Repairs repairs;
 
-        public GameSession(GameConfig config)
+        /// <summary>saved를 주면 그 판을 이어 간다. 이때 config의 맵 시드는 저장한 판의 것으로 바뀐다.</summary>
+        public GameSession(GameConfig config, GameState saved = null)
         {
             Config = config;
-            State = new GameState { hp = config.hq.hp, ore = config.startOre, startRegion = config.startRegion, mapSeed = config.mapSeed };
-            int n = config.regionsPerSide;
-            int sx = config.startRegion % n, sy = config.startRegion / n;
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    int tier = Math.Min(Math.Max(Math.Abs(x - sx), Math.Abs(y - sy)), config.tierRate.Length - 1);
-                    State.regions.Add(new Region { x = x, y = y, tier = tier });
-                }
+            State = saved ?? NewState(config);
+            if (saved != null)
+            {
+                config.mapSeed = saved.mapSeed;
+                // JSON을 거치면 둘 다 목록에 없는 건물 사본을 가리킨다. 수리는 다음 틱에 다시 맡는다
+                saved.repairs.Clear();
+                saved.shells.Clear();
+            }
             Map = new ColonyMap(config, State);
             Lab = new ResearchLab(config, State);
             Ore = new OreField(config, State, Map);
-            State.regions[config.startRegion].claimed = true;
-            State.crew = config.startCrew;
-            if (config.mapSeed != 0) State.rng = unchecked(config.mapSeed * 2654435761u);
             Crew = new Crew(config, State);
             Day = new DayCycle(config, State);
             Power = new PowerGrid(config, State, Map, Crew, Day, Lab);
@@ -58,7 +55,23 @@ namespace DeepColony.Core
             Squad = new MechSquad(config, State, Notices, Map, Lab, movement, Factory, swarm);
             Battle = new MonsterBattle(config, State, Notices, Map, Lab, Construction, swarm);
             Goals = new Goals(config, State, Notices, Crew);
-            State.nextDirs = Invasion.ShuffledDirs();
+            if (saved == null) State.nextDirs = Invasion.ShuffledDirs();
+        }
+
+        static GameState NewState(GameConfig config)
+        {
+            var s = new GameState { hp = config.hq.hp, ore = config.startOre, crew = config.startCrew, startRegion = config.startRegion, mapSeed = config.mapSeed };
+            int n = config.regionsPerSide;
+            int sx = config.startRegion % n, sy = config.startRegion / n;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    int tier = Math.Min(Math.Max(Math.Abs(x - sx), Math.Abs(y - sy)), config.tierRate.Length - 1);
+                    s.regions.Add(new Region { x = x, y = y, tier = tier });
+                }
+            s.regions[config.startRegion].claimed = true;
+            if (config.mapSeed != 0) s.rng = unchecked(config.mapSeed * 2654435761u);
+            return s;
         }
 
         public bool Over => State.Over;
