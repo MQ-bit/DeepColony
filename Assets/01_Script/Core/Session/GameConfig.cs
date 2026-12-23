@@ -136,6 +136,7 @@ namespace DeepColony.Core
         // Web 빌드에서 60fps를 지키는 동시 마릿수. 넘으면 대기열에 남았다가 자리가 나면 나온다
         public int maxMonsters = 300;
 
+        // 작업 로봇 한 기가 시설을 1초에 고치는 체력
         public float structureRepairHps = 2f;
 
         public float spawnMargin = 5f;

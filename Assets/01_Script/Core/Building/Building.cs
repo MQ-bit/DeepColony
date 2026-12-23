@@ -12,7 +12,7 @@ namespace DeepColony.Core
         public int gx, gy;
         public BuildingType type;
         public int level = 1;
-        /// <summary>몬스터에게 받은 피해. 전투가 아닐 때 회복한다.</summary>
+        /// <summary>몬스터에게 받은 피해. 작업 로봇이 고친다.</summary>
         public float harm;
         public bool enabled;
         /// <summary>전력 영역 안에 있다. 매 틱 PowerGrid.LinkPower가 정한다.</summary>

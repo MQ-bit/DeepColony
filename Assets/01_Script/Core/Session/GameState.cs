@@ -22,7 +22,10 @@ namespace DeepColony.Core
         public List<Building> buildings = new List<Building>();
         public List<Enemy> enemies = new List<Enemy>();
         public List<Shell> shells = new List<Shell>();
+        public List<RepairJob> repairs = new List<RepairJob>();
         public List<Mech> mechs = new List<Mech>();
+        /// <summary>명령 없이 기다리는 메카가 이만큼 모이면 함께 출격한다.</summary>
+        public int sortieSize = 4;
         public List<PendingSpawn> spawnQueue = new List<PendingSpawn>();
         public int nextId = 1;
         public int nextOrder = 1;

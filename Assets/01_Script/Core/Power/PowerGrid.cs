@@ -287,7 +287,7 @@ namespace DeepColony.Core
         // 움직이던 로봇은 저장소가 바닥날 때까지, 멈춘 로봇은 저장소가 4분의 1 찬 뒤에 움직인다
         internal void SettleWorkers()
         {
-            int busy = crew.CrewUsed, idle = Math.Max(0, state.crew - busy - crew.Builders), power = DevicePower;
+            int busy = crew.CrewUsed, idle = Math.Max(0, state.crew - busy - crew.Builders - state.repairs.Count), power = DevicePower;
             int Running(int supply)
             {
                 int n = Math.Min(idle, Math.Max(0, config.freeCrew - busy));

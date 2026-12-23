@@ -1192,3 +1192,16 @@
     color: var(--yellow);
     font-size: 28px;
 }
+
+/* 메카 공장의 자동 출격 */
+.sortie {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 4px;
+}
+
+.sortie-text {
+    flex-grow: 1;
+    font-size: 12px;
+    -unity-font: var(--body-font);
+}

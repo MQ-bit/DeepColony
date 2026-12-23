@@ -184,7 +184,6 @@ public class InvasionTests : SessionTestBase
     {
         var gun = BuiltAt(4, 7, BuildingType.Gun);
         gun.enabled = false;
-        gun.harm = 10f;
         s.State.phase = Phase.Combat;
         s.State.waveNumber = 1;
         var survivor = new Enemy { id = 999, x = 90f, z = 90f, hp = 1e6f, maxHp = 1e6f };
@@ -199,7 +198,6 @@ public class InvasionTests : SessionTestBase
         Assert.AreEqual(Phase.Combat, s.State.phase);
         Assert.Contains(survivor, s.State.enemies);
         Assert.Greater(s.State.enemies.Count + s.State.spawnQueue.Count, 1);
-        Assert.AreEqual(10f, gun.harm, 0.01f, "적이 남은 동안에는 경보 중에도 회복하지 않는다");
     }
 
     [Test]

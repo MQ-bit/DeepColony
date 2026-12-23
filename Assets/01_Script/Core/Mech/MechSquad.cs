@@ -30,6 +30,7 @@ namespace DeepColony.Core
         public void OrderMove(Mech m, float x, float z)
         {
             m.attackId = 0;
+            m.guard = 0f;
             m.dismantling = false;
             m.displaced = false;
             movement.PathTo(m, x, z);
@@ -94,6 +95,7 @@ namespace DeepColony.Core
         public void OrderAttack(Mech m, Enemy e)
         {
             m.attackId = e.id;
+            m.guard = 0f;
             m.dismantling = false;
             ChaseTo(m, e);
         }
@@ -142,6 +144,46 @@ namespace DeepColony.Core
         {
             var stats = config.mechs[(int)m.type];
             return 0.9f * (stats.block > 0f ? stats.block : stats.range);
+        }
+
+        // 다 모이기 전에는 코앞의 적만 막고, 모이면 기지 둘레까지 나간다
+        const float HoldRange = 12f, SortieRange = 24f;
+        public const int MaxSortie = 12;
+
+        /// <summary>출격을 기다리는 메카 수. 직접 명령을 받은 메카와 이미 나간 메카는 세지 않는다.</summary>
+        public int Waiting => state.mechs.FindAll(Waits).Count;
+
+        static bool Waits(Mech m) => m.Active && !m.dismantling && (m.guard > 0f ? m.guard < SortieRange : m.attackId == 0 && (!m.moving || m.displaced));
+
+        /// <summary>명령이 없는 메카는 자리 둘레에 들어온 적에게 스스로 나가 싸우고, 끝나면 자리로 돌아온다.</summary>
+        internal void StepMechGuard()
+        {
+            bool sortie = Waiting >= state.sortieSize;
+            foreach (var m in state.mechs)
+            {
+                bool waits = Waits(m);
+                if (!waits && (m.guard <= 0f || !m.Active)) continue;
+                if (m.guard <= 0f) (m.postX, m.postZ) = m.displaced ? (m.tx, m.tz) : (m.x, m.z);
+                float range = waits && !sortie ? HoldRange : SortieRange;
+                bool Near(Enemy e) => e.hp > 0f && Dist(e.x, e.z, m.postX, m.postZ) <= range;
+                if (m.guard > 0f && m.attackId != 0 && state.enemies.Exists(e => e.id == m.attackId && Near(e))) continue;
+                Enemy best = null;
+                foreach (var e in state.enemies)
+                    if (Near(e) && (best == null || Dist(e.x, e.z, m.x, m.z) < Dist(best.x, best.z, m.x, m.z))) best = e;
+                if (best != null)
+                {
+                    m.guard = range;
+                    m.attackId = best.id;
+                    ChaseTo(m, best);
+                }
+                else if (m.guard > 0f && (m.attackId != 0 || !m.moving))
+                {
+                    m.attackId = 0;
+                    m.displaced = false;
+                    if (Dist(m.x, m.z, m.postX, m.postZ) <= FormationGap) m.guard = 0f;
+                    else movement.PathTo(m, m.postX, m.postZ);
+                }
+            }
         }
 
         internal void StepMechChase()

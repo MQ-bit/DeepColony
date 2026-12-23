@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DeepColony.Core;
 using UnityEngine;
 using static DeepColony.Game.ViewColors;
@@ -68,9 +69,22 @@ namespace DeepColony.Game
                 var look = kv.Value.GetComponent<StructureLook>();
                 if (look.skin.isVisible) Burn(BodyBounds(look), 1f - kv.Key.harm / s.Lab.MaxHpOf(kv.Key), kv.Key.id * 0.37f);
             }
+            foreach (var r in s.State.repairs) Weld(r);
             if (s.State.hqLost) return;
             float side = ColonyMap.HqSize * s.Config.cellSize;
             Burn(new Bounds(new Vector3(stage.Hq.x, hq.Top.y * 0.4f, stage.Hq.z), new Vector3(side, hq.Top.y * 0.8f, side)), s.State.hp / s.Lab.HqMaxHp, 0f);
+        }
+
+        void Weld(RepairJob job)
+        {
+            if (job.walk > 0f || Random.value > 6f * Time.deltaTime) return;
+            var go = job.building != null ? buildings.Objects.GetValueOrDefault(job.building) : miners.Objects.GetValueOrDefault(job.miner);
+            if (go == null) return;
+            var body = BodyBounds(go.GetComponent<StructureLook>());
+            var at = body.center + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * body.extents.x;
+            at.y = Random.Range(0.4f, 0.8f) * body.size.y + body.min.y;
+            air.Glow(at, Vector3.zero, 1.6f, 0.2f, WeldColor);
+            fx.Sparks(at, 4, 4f, TracerColor);
         }
 
         void Operate(Building b, StructureLook look, float seed)

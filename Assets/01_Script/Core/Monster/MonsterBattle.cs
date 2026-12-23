@@ -362,29 +362,19 @@ namespace DeepColony.Core
         }
 
         // 파괴되면 환급은 없지만 안에 있던 작업 로봇과 생산 대기열 비용은 돌아온다
-        internal void StepStructures(float dt)
+        internal void StepStructures()
         {
-            bool fighting = state.phase == Phase.Combat || state.enemies.Count > 0;
-            float heal = fighting ? 0f : config.structureRepairHps * dt;
             for (int i = state.buildings.Count - 1; i >= 0; i--)
             {
                 var b = state.buildings[i];
-                if (b.harm < lab.MaxHpOf(b))
-                {
-                    b.harm = Math.Max(0f, b.harm - heal);
-                    continue;
-                }
+                if (b.harm < lab.MaxHpOf(b)) continue;
                 construction.RemoveBuilding(b);
                 notices.Add($"{Names.Of(b.type)} 파괴");
             }
             for (int i = state.miners.Count - 1; i >= 0; i--)
             {
                 var m = state.miners[i];
-                if (m.harm < lab.MaxHpOf(m))
-                {
-                    m.harm = Math.Max(0f, m.harm - heal);
-                    continue;
-                }
+                if (m.harm < lab.MaxHpOf(m)) continue;
                 construction.RemoveMiner(m);
                 notices.Add("채굴기 파괴");
             }

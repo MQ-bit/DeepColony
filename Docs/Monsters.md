@@ -50,14 +50,14 @@
 | 80 | 80 | 170 | 40 | 250 | 150 | 80 | 80 | 100 |
 
 - 내구도가 다 닳으면 파괴된다. 건설비는 돌려받지 못한다. 안에 있던 작업 로봇은 살아남고, 메카 공장의 생산 대기열 비용은 돌아온다.
-- 침공이 끝나면 초당 2씩 저절로 회복한다. 비용은 없다.
+- 저절로 낫지 않는다. 할 일 없는 작업 로봇이 걸어가 한 기마다 초당 2씩 고친다. 전투 중에도 고치고, 한 시설에 셋까지 붙는다. 건설할 곳이 있으면 건설을 먼저 한다. 본부가 무너지면 수리도 멈춘다.
 - 공격받은 시설은 붉게 물들고, 선택 패널에 남은 내구도가 나온다.
 
 ## 코드 위치
 
 | 위치 | 하는 일 |
 |---|---|
-| `Core/Monster/MonsterBattle.cs`, `Core/Invasion/InvasionClock.cs` | 표적 선택, 공격, 시설 파괴와 회복. 웨이브 구성은 `InvasionClock` |
+| `Core/Monster/MonsterBattle.cs`, `Core/Invasion/InvasionClock.cs` | 표적 선택, 공격, 시설 파괴. 수리는 `Core/Building/Repairs.cs`. 웨이브 구성은 `InvasionClock` |
 | `Ingame/Monster/MonsterRig.cs` | 절차적 동작 (걷기, 날갯짓, 공격, 움찔, 뒤집히거나 추락해 죽기) |
 | `Ingame/Monster/MonsterView.cs` | 프리팹 표시, 산성 침·뼈 침·내려치기 효과, 맞고 죽는 순간의 반응 (밀림, 번쩍임, 얼룩) |
 | `Ingame/Effect/Bursts.cs`, `Ingame/Mech/MechView.cs` | 먼지와 연쇄 폭발, 메카가 맞고 죽는 순간의 반응. RTS라서 카메라는 흔들지 않는다 |

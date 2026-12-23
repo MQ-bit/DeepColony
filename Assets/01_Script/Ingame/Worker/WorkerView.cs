@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DeepColony.Game
 {
-    // 작업 로봇은 인원 수만큼 보이며 GameSession이 정한 일(건설·채굴기·돌 캐기)을 맡아 움직인다.
+    // 작업 로봇은 인원 수만큼 보이며 GameSession이 정한 일(건설, 수리, 채굴기, 돌 캐기)을 맡아 움직인다.
     // 실제 건설·채굴 시간은 GameSession이 관리하고, 여기서는 걸어가서 드릴을 돌리는 모습만 맞춘다.
     public class WorkerView
     {
@@ -70,7 +70,7 @@ namespace DeepColony.Game
 
         public IEnumerable<Vector3> Positions => roster.Positions;
 
-        // 일의 키는 현장 객체(건설·채굴기) 또는 "rockN"이다. 키가 같으면 같은 로봇이 계속 맡는다.
+        // 일의 키는 현장 객체(건설, 채굴기)나 RepairJob, 또는 "rockN"이다. 키가 같으면 같은 로봇이 계속 맡는다.
         List<(object key, Vector2Int site, (int w, int h) size)> Jobs()
         {
             var jobs = new List<(object, Vector2Int, (int, int))>();
@@ -79,6 +79,8 @@ namespace DeepColony.Game
             var minerSize = (ColonyMap.MinerSize, ColonyMap.MinerSize);
             foreach (var m in s.State.miners)
                 if ((!m.Built && m.builder) || m.Active) jobs.Add((m, new Vector2Int(m.gx, m.gy), minerSize));
+            foreach (var r in s.State.repairs)
+                jobs.Add(r.building != null ? (r, new Vector2Int(r.building.gx, r.building.gy), ColonyMap.SizeOf(r.building.type)) : (r, new Vector2Int(r.miner.gx, r.miner.gy), minerSize));
             int rock = s.Ore.HarvestCell;
             if (rock >= 0)
                 for (int i = 0; i < Mathf.Min(s.Crew.IdleCrew, WorkerRoster.MaxBots); i++)

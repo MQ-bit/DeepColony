@@ -25,6 +25,7 @@ namespace DeepColony.Core
         public MonsterBattle Battle { get; }
         public Goals Goals { get; }
         readonly MechMovement movement;
+        readonly Repairs repairs;
 
         public GameSession(GameConfig config)
         {
@@ -49,6 +50,7 @@ namespace DeepColony.Core
             Power = new PowerGrid(config, State, Map, Crew, Day, Lab);
             Factory = new MechFactory(config, State, Notices, Map, Crew, Power, Lab);
             Construction = new Construction(config, State, Notices, Map, Ore, Crew, Power, Factory, Lab);
+            repairs = new Repairs(config, State, Crew, Power, Construction, Lab);
             Mining = new Mining(config, State, Map, Ore, Crew, Lab);
             Invasion = new InvasionClock(config, State, Notices, Map);
             movement = new MechMovement(config, State, Map);
@@ -94,19 +96,21 @@ namespace DeepColony.Core
             s.repairCooldown = Math.Max(0f, s.repairCooldown - dt);
             s.emergencyCooldown = Math.Max(0f, s.emergencyCooldown - dt);
 
+            repairs.Step(dt);
             Construction.StepConstruction(dt);
             Power.LinkPower();
             Power.EnforcePower();
             StepProduction(dt);
             Invasion.StepPhase(dt);
             StepAttack(dt);
+            Squad.StepMechGuard();
             Squad.StepMechChase();
             movement.StepMechMovement(dt);
             movement.StepMechSeparation(dt);
             Battle.StepMovement(dt);
             Squad.StepMechLosses();
             Squad.StepDismantle();
-            Battle.StepStructures(dt);
+            Battle.StepStructures();
             StepOutcome();
             Goals.StepGoals();
         }

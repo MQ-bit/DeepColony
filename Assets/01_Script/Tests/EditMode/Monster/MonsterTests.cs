@@ -68,6 +68,7 @@ public class MonsterTests : SessionTestBase
     public void Spitter_DestroysStructureFromRange_WithoutRefund_ThenMovesOn()
     {
         var solar = BuiltAt(4, 7, BuildingType.Solar);
+        s.State.crew = 0;
         var c = s.Map.BuildingCenter(solar);
         var e = Monster(MonsterType.Spitter, c.x, c.z + 9f);
         Run(1f);
@@ -158,18 +159,28 @@ public class MonsterTests : SessionTestBase
     }
 
     [Test]
-    public void Structures_RecoverOnlyOutsideCombat_AndMinersCanBeDestroyed()
+    public void Structures_AreRepairedByIdleRobots_EvenInCombat_AndMinersCanBeDestroyed()
     {
         Assert.IsNull(Mine(1, 3));
         var gun = BuiltAt(4, 7, BuildingType.Gun);
         gun.harm = 10f;
         s.State.phase = Phase.Combat;
         s.State.spawnQueue.Add(new PendingSpawn { hp = 1f, at = 999f });
-        Run(2f);
-        Assert.AreEqual(10f, gun.harm, 0.01f);
-        s.State.phase = Phase.Maintenance;
-        Run(2f);
-        Assert.AreEqual(10f - 2f * s.Config.structureRepairHps, gun.harm, 0.01f);
+        Run(0.2f);
+        Assert.AreEqual(2, s.State.repairs.Count, "쉬는 로봇이 모두 붙는다");
+        Assert.AreEqual(10f, gun.harm, 0.01f, "걸어가는 동안에는 낫지 않는다");
+        Run(12f);
+        Assert.AreEqual(0f, gun.harm, 0.01f);
+        Assert.IsEmpty(s.State.repairs, "다 고치면 풀려난다");
+        gun.harm = 60f;
+        Run(0.2f);
+        Assert.AreEqual(2, s.State.repairs.Count);
+        s.State.ore = 1000f;
+        ClearRocks(0, 0);
+        Assert.IsNull(s.Construction.Build(Gx(0), Gy(0), BuildingType.Gun));
+        Run(0.2f);
+        Assert.AreEqual(1, s.State.repairs.Count, "건설이 먼저다");
+        Assert.AreEqual(1, s.Crew.Builders);
         s.State.miners[0].harm = s.Config.miner.hp;
         Run(0.1f);
         Assert.IsEmpty(s.State.miners);

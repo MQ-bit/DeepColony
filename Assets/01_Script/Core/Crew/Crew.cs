@@ -83,8 +83,8 @@ namespace DeepColony.Core
             }
         }
 
-        /// <summary>채굴기에도 건설에도 묶이지 않아 돌을 캐는 작업 로봇 수.</summary>
-        public int IdleCrew => Math.Max(0, state.crew - state.crewOff - CrewUsed - Builders);
+        /// <summary>채굴기, 건설, 수리에 묶이지 않아 돌을 캐는 작업 로봇 수.</summary>
+        public int IdleCrew => Math.Max(0, state.crew - state.crewOff - CrewUsed - Builders - state.repairs.Count);
 
         // 한 기가 완성된 틱에만 true
         internal bool StepQueue(float dt)

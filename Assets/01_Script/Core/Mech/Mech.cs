@@ -23,6 +23,9 @@ namespace DeepColony.Core
         /// <summary>공격 명령을 받은 적의 id(없으면 0)와, 마지막으로 길을 찾은 적의 칸.</summary>
         public int attackId;
         public int chaseCell;
+        /// <summary>명령 없이 스스로 싸우는 중이면 자리에서 나가는 거리, 아니면 0. 끝나면 postX, postZ로 돌아간다.</summary>
+        public float guard;
+        public float postX, postZ;
         /// <summary>해체하러 메카 공장으로 가는 중.</summary>
         public bool dismantling;
 

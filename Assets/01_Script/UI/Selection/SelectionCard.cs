@@ -289,6 +289,10 @@ namespace DeepColony.Game
                 Tip(make, () => $"{MechInfo[(int)t]}\nHP {S.Lab.MaxHpOf(t):0} · 초당 피해 {m.dps * S.Lab.BonusOf(Research.Mech):0.#} · 사거리 {m.range} · 전력 {m.power} · {m.buildTime:0.#}초");
             }
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.Factory.CancelMech(b, i));
+            var sortie = Box(actions, "sortie");
+            Text(sortie, "sortie-text", () => $"메카 {St.sortieSize}기 모이면 자동 출격\n<color=#a3adc8>지금 {S.Squad.Waiting}기 대기</color>");
+            Text(Slot(sortie, "step", () => St.sortieSize--, () => St.sortieSize > 1), "step-text", () => "-");
+            Text(Slot(sortie, "step", () => St.sortieSize++, () => St.sortieSize < MechSquad.MaxSortie), "step-text", () => "+");
             var stopped = Text(actions, "section", () => "<color=#ffa838>공장이 멈춰 생산도 멈췄습니다</color>");
             Bind(() => Show(stopped, b.queue.Count > 0 && !b.Active));
         }

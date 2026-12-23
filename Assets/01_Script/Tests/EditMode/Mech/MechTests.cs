@@ -175,7 +175,7 @@ public class MechTests : SessionTestBase
         var a = Scout(-12f, 4f, 10f);
         var b = Scout(-11f, 5.5f, 10f);
         var c = Scout(-13f, 4.5f, 10f);
-        var outside = Scout(-12f, 9.5f, 10f);
+        var outside = Scout(1f, 10.5f, 10f);
         Assert.AreSame(far, s.Squad.TargetOf(kestrel));
         Run(2.1f);
         foreach (var e in new[] { far, a, b, c }) Assert.IsFalse(s.State.enemies.Contains(e));
@@ -280,5 +280,41 @@ public class MechTests : SessionTestBase
         Assert.Greater(D(inferno), D(guardian) + 1.5f);
         Assert.Greater(D(ranger), D(inferno) + 0.5f);
         foreach (var m in s.State.mechs) Assert.AreSame(e, s.Squad.TargetOf(m), $"{m.type}");
+    }
+
+    [Test]
+    public void Mechs_WithoutOrders_SortieTogether_OnceEnoughGather_ThenReturn()
+    {
+        s.State.sortieSize = 2;
+        var first = Spawn(MechType.Kestrel, 12f, 0f);
+        var far = Scout(12f, -20f, 999f);
+        s.Config.approachSpeed = 0f;
+        Run(3f);
+        Assert.AreEqual(1, s.Squad.Waiting);
+        Assert.AreEqual(0f, first.z, 0.1f, "모일 때까지 기다린다");
+
+        var second = Spawn(MechType.Kestrel, 14f, 0f);
+        Run(4f);
+        foreach (var m in new[] { first, second }) Assert.AreSame(far, s.Squad.TargetOf(m), "함께 나가 싸운다");
+
+        s.State.enemies.Clear();
+        Run(8f);
+        Assert.AreEqual(0f, first.z, 3f, "자리로 돌아온다");
+        Assert.AreEqual(2, s.Squad.Waiting);
+
+        Scout(12f, -20f, 999f);
+        Run(1f);
+        s.Squad.OrderMove(first, 12f, 8f);
+        Run(5f);
+        Assert.AreEqual(8f, first.z, 1.5f, "직접 내린 명령이 먼저다");
+    }
+
+    [Test]
+    public void Mech_WaitingForSquad_StillStopsEnemiesNearby()
+    {
+        var m = Spawn(MechType.Bastion, 12f, 0f);
+        var e = Scout(12f, -10f, 999f);
+        Run(5f);
+        Assert.AreSame(e, s.Squad.TargetOf(m));
     }
 }
