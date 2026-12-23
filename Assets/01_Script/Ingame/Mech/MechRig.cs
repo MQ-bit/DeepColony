@@ -22,6 +22,9 @@ namespace DeepColony.Game
         /// <summary>게임에서 실제로 걸은 거리. walking이면 데모 왕복 대신 이 값으로 다리와 궤도를 움직인다.</summary>
         public bool walking;
         public float odometer;
+        /// <summary>다리가 보는 쪽에서 상체가 돌아간 각도(도). 시연에서는 0이다.</summary>
+        public float aim;
+        Quaternion Yaw => Quaternion.Euler(0, aim, 0);
 
         void Awake()
         {
@@ -123,8 +126,9 @@ namespace DeepColony.Game
             float bob = role == Role.Shield ? 0.017f * Mathf.Sin(travel * 9) * Mathf.Abs(speed) : 0.07f * Mathf.Abs(sway);
             float sweep = role == Role.Flame ? 16 * Mathf.Sin(t * 4.7f) * active : 0;
             turret.SetLocalPositionAndRotation(bodyRest + new Vector3(0.045f * sway,
-                idle * 0.022f - active * 0.055f + bob - 0.09f * hit, -0.26f * hit) + jolt.value + Vector3.back * (role == Role.Shield ? 0.16f * recoil[0] * recoil[0] : 0f),
-                Quaternion.Euler(7 * speed - 21 * hit + 70f * jolt.value.z, sweep + 4 * sway, 12 * hit - 4 * sway - 70f * jolt.value.x));
+                idle * 0.022f - active * 0.055f + bob - 0.09f * hit, -0.26f * hit) + jolt.value + Yaw * Vector3.back * (role == Role.Shield ? 0.16f * recoil[0] * recoil[0] : 0f),
+                // 걷는 기울기와 밀림은 다리 기준이라 상체를 먼저 돌리고 그 위에 기울인다
+                Quaternion.Euler(7 * speed - 21 * hit + 70f * jolt.value.z, sweep + 4 * sway, 12 * hit - 4 * sway - 70f * jolt.value.x) * Yaw);
             cabin.SetLocalPositionAndRotation(headRest, Quaternion.Euler(2 * idle - 14 * hit,
                 Mathf.Sin(cycle * 1.15f) * 8 * (1 - active), 0));
             if (links != null && links.Length > 0 && moving) Roll(links, travel);
@@ -167,8 +171,8 @@ namespace DeepColony.Game
         void BreakApart(float t)
         {
             float drop = Mathf.Clamp01(t / 0.49f);
-            turret.SetLocalPositionAndRotation(bodyRest + new Vector3(0, -0.29f, -0.21f) * (drop * drop),
-                Quaternion.Euler(-19 * drop, 0, 15 * drop));
+            turret.SetLocalPositionAndRotation(bodyRest + Yaw * new Vector3(0, -0.29f, -0.21f) * (drop * drop),
+                Yaw * Quaternion.Euler(-19 * drop, 0, 15 * drop));
             Toss(cabin, headRest, new Vector3(-0.55f, 0.36f, -1.23f), 1.02f, 95, t);
             float reach = role == Role.Shield ? 1.24f : 1.42f;
             float floor = role == Role.Shield ? 0.66f : 0.43f;
@@ -182,8 +186,8 @@ namespace DeepColony.Game
             float bounce = Mathf.Clamp01((t - duration) / 0.29f);
             Vector3 p = Vector3.Lerp(bodyRest + rest, end, u);
             p.y += 3.1f * u * (1 - u) + 0.47f * bounce * (1 - bounce);
-            part.SetPositionAndRotation(transform.TransformPoint(p),
-                transform.rotation * Quaternion.Euler(0, -0.18f * roll * u, roll * u));
+            part.SetPositionAndRotation(transform.TransformPoint(Yaw * p),
+                transform.rotation * Yaw * Quaternion.Euler(0, -0.18f * roll * u, roll * u));
         }
     }
 }

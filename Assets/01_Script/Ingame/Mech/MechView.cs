@@ -35,6 +35,9 @@ namespace DeepColony.Game
             public bool emerging;
         }
 
+        // 반 바퀴를 돌아도 AimWait 안에 AimedWithin까지 들어온다
+        const float AimSpeed = 540f, AimEase = 12f, AimedWithin = 20f, AimWait = 0.35f;
+
         static readonly float[] MechFootprint = { 1.7f, 2.4f, 2.0f };
 
         /// <summary>고른 메카. GameBootstrap이 바꾸고 여기서는 표시만 한다.</summary>
@@ -69,11 +72,13 @@ namespace DeepColony.Game
                 }
                 var target = s.Squad.TargetOf(m);
                 var step = Walk(m, v, target);
+                bool aimed = Aim(v, target);
                 ShowRing(m, v);
                 FlashMech(v);
                 Animate(m, v, step, target);
-                v.fireCooldown -= Time.deltaTime;
-                if (target != null && v.fireCooldown <= 0f && Application.isPlaying) FireMech(m, v, target);
+                v.fireCooldown = Mathf.Max(v.fireCooldown - Time.deltaTime, target != null ? -AimWait : 0f);
+                // 가까운 표적이 계속 바뀌면 상체가 끝내 못 맞출 수 있어 AimWait까지만 기다린다
+                if (target != null && v.fireCooldown <= (aimed ? 0f : -AimWait) && Application.isPlaying) FireMech(m, v, target);
             }
         }
 
@@ -132,8 +137,28 @@ namespace DeepColony.Game
             t.position = pos;
             var face = ordered || v.emerging ? step : target != null ? V(target.x - m.x, target.z - m.z) : Vector3.zero;
             if (face.sqrMagnitude > 1e-8f)
+            {
+                float before = t.eulerAngles.y;
                 t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(face), 360f * dt);
+                // 다리가 돌아도 상체는 겨누던 쪽을 놓치지 않는다
+                if (target != null && v.rig != null) v.rig.aim -= Mathf.DeltaAngle(before, t.eulerAngles.y);
+            }
             return step;
+        }
+
+        // 상체를 표적 쪽으로, 표적이 없으면 정면으로 돌린다. 쏴도 될 만큼 맞았으면 true
+        bool Aim(Unit v, Enemy target)
+        {
+            if (v.rig == null) return true;
+            float want = 0f;
+            if (target != null)
+            {
+                var to = monsters.AimPoint(target) - v.last;
+                want = Mathf.DeltaAngle(v.go.transform.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+            }
+            float off = Mathf.Abs(Mathf.DeltaAngle(v.rig.aim, want));
+            v.rig.aim = Mathf.MoveTowardsAngle(v.rig.aim, want, Mathf.Min(off * AimEase, AimSpeed) * Time.deltaTime);
+            return off < AimedWithin;
         }
 
         void ShowRing(Mech m, Unit v)
@@ -191,6 +216,7 @@ namespace DeepColony.Game
         {
             var to = monsters.AimPoint(target);
             var t = v.go.transform;
+            var body = v.rig != null ? v.rig.turret : t;
             switch (m.type)
             {
                 case MechType.Kestrel:
@@ -199,20 +225,20 @@ namespace DeepColony.Game
                     int side = v.side++ % 2;
                     var arm = v.rig != null ? (side == 0 ? v.rig.port : v.rig.starboard) : t;
                     if (v.rig != null) v.rig.Recoil(side);
-                    var muzzle = arm.position + t.forward * 0.7f;
+                    var muzzle = arm.position + body.forward * 0.7f;
                     fx.Shoot(FxKind.Tracer, muzzle, to, FxPool.TracerSpeed, target, TracerColor, 1f);
                     fx.Spawn(FxKind.Flash, muzzle, 0.05f, 0.4f, FlashColor);
                     SoundManager.Play(Sfx.Kestrel);
                     if (fx.Live < FxPool.BusyFx)
-                        fx.Spawn(FxKind.Spark, arm.position, 0.45f, 0.13f, CasingColor).velocity = t.right * (side == 0 ? -2.5f : 2.5f) + Vector3.up * 4.5f - t.forward;
+                        fx.Spawn(FxKind.Spark, arm.position, 0.45f, 0.13f, CasingColor).velocity = body.right * (side == 0 ? -2.5f : 2.5f) + Vector3.up * 4.5f - body.forward;
                     break;
                 case MechType.Bastion:
                     v.fireCooldown = 0.4f;
-                    var gun = (v.rig != null ? v.rig.turret.position : t.position + Vector3.up) + t.forward * 0.9f;
+                    var gun = (v.rig != null ? body.position : t.position + Vector3.up) + body.forward * 0.9f;
                     // 느리게 쏘는 대신 한 발이 굵고 세다
                     fx.Shoot(FxKind.Tracer, gun, to, FxPool.TracerSpeed, target, ShellColor, 2.2f);
                     fx.Spawn(FxKind.Flash, gun, 0.08f, 0.9f, FlashColor);
-                    air.Smoke(gun, t.forward * 1.5f + Vector3.up, 0.6f, 0.5f, SteamColor);
+                    air.Smoke(gun, body.forward * 1.5f + Vector3.up, 0.6f, 0.5f, SteamColor);
                     if (v.rig != null) v.rig.Recoil(0);
                     SoundManager.Play(Sfx.Bastion);
                     break;
