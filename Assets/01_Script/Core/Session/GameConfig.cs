@@ -2,7 +2,7 @@ using System;
 
 namespace DeepColony.Core
 {
-    // 기획서 첫 플레이테스트 수치. 나중에 Supabase 기획 버전 JSON으로 교체한다.
+    // 수치의 기본값. 로그인하면 GameTables가 서버 기획 표의 값으로 바꾼다
     [Serializable]
     public class GameConfig
     {
