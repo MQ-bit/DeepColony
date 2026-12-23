@@ -161,8 +161,14 @@ namespace DeepColony.Game
             if (kb != null && kb.mKey.wasPressedThisFrame) SoundManager.ToggleMute();
             hover = null;
             aim = null;
-            if (Paused) return;
-            bool escape = kb != null && kb.escapeKey.wasPressedThisFrame, right = mouse != null && mouse.rightButton.wasPressedThisFrame;
+            // Esc는 한 번에 한 단계만 물러난다: 열린 창, 일시정지, 조준과 선택 순
+            bool escape = kb != null && kb.escapeKey.wasPressedThisFrame && !hud.Back();
+            if (Paused)
+            {
+                if (escape) SetPaused(false);
+                return;
+            }
+            bool right = mouse != null && mouse.rightButton.wasPressedThisFrame;
             // 메카를 골라 둔 채 우클릭하면 취소 대신 이동 명령이다
             bool order = right && !AimingFire && View.Mechs.Picked.Count > 0;
             // 조준을 취소할 때 골라 둔 메카까지 풀리지 않게 한다

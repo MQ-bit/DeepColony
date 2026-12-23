@@ -22,7 +22,7 @@ namespace DeepColony.Game
             dragBox = hud.Root.Q("dragBox");
             mapPanel = hud.Root.Q("mapPanel");
             upgrades = hud.Root.Q("upgrades");
-            panels = new[] { hud.Root.Q("card"), hud.Root.Q("menu"), hud.Root.Q("combat") };
+            panels = new[] { hud.Root.Q("card"), hud.Root.Q("units"), hud.Root.Q("menu"), hud.Root.Q("combat") };
             groundTip = hud.Root.Q<Label>("groundTip");
             Build(hud.Root.Q("markers"));
         }
@@ -67,11 +67,11 @@ namespace DeepColony.Game
                 var p = hud.ToPanel(sp);
                 if (sp.z < 0f) p = area.size - p;
                 var at = new Vector2(Mathf.Clamp(p.x, 40f, area.width - 40f), Mathf.Clamp(p.y, 130f, area.height - 80f));
-                at.y = ClearOfPanels(at);
+                at = ClearOfPanels(at);
                 // 오른쪽 업그레이드 판은 길어서 옆으로 비킨다
                 var side = upgrades.worldBound;
                 if (at.x > side.x - MarkerRoom && at.y < side.yMax + MarkerRoom) at.x = side.x - MarkerRoom;
-                at.y = ClearOfPanels(at);
+                at = ClearOfPanels(at);
                 Show(turn, sp.z < 0f || at != p);
                 box.style.translate = new Translate(at.x, at.y);
                 int count = 0;
@@ -81,15 +81,21 @@ namespace DeepColony.Game
         }
 
         // 패널에 가리는 표시는 그 패널의 위나 아래로 비켜 놓는다
-        float ClearOfPanels(Vector2 at)
+        Vector2 ClearOfPanels(Vector2 at)
         {
             var map = mapPanel.worldBound;
-            if (Near(map)) return map.yMax + MarkerRoom;
+            if (Near(map, at)) at.y = map.yMax + MarkerRoom;
             foreach (var panel in panels)
-                if (panel.resolvedStyle.display == DisplayStyle.Flex && Near(panel.worldBound)) return panel.worldBound.y - MarkerRoom;
-            return at.y;
+            {
+                var r = panel.worldBound;
+                if (panel.resolvedStyle.display != DisplayStyle.Flex || r.width <= 0f || !Near(r, at)) continue;
+                // 긴 카드는 위로 비키면 미니맵에 다시 걸리므로 옆으로 비킨다
+                if (Near(map, new Vector2(at.x, r.y - MarkerRoom))) at.x = r.xMax + MarkerRoom;
+                else at.y = r.y - MarkerRoom;
+            }
+            return at;
 
-            bool Near(Rect r) => at.x > r.x - 30f && at.x < r.xMax + 30f && at.y > r.y - MarkerRoom && at.y < r.yMax + 30f;
+            static bool Near(Rect r, Vector2 p) => p.x > r.x - 30f && p.x < r.xMax + 30f && p.y > r.y - MarkerRoom && p.y < r.yMax + 30f;
         }
 
         void DrawDragBox()

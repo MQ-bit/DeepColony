@@ -52,6 +52,16 @@ namespace DeepColony.Game
                 else asking = icon;
             });
 
+        /// <summary>Esc로 한 단계 물러난다. 열린 창이나 되묻던 버튼이 있었는지 돌려준다.</summary>
+        public bool Back()
+        {
+            bool open = settings.IsOpen || ranking.IsOpen || asking != null;
+            settings.Close();
+            ranking.Close();
+            asking = null;
+            return open;
+        }
+
         /// <summary>끝난 뒤에는 건물이 하나도 없어서, 본부가 맞을 때의 기지를 보고 조언을 정해 둔다.</summary>
         public void RememberTip() => tip = DefeatTip();
 
@@ -73,7 +83,7 @@ namespace DeepColony.Game
         string DefeatTip()
         {
             if (!St.buildings.Exists(b => b.type == BuildingType.Gun)) return "첫 경보가 울리면 그 방향 본부 앞에 기관포를 지으세요";
-            if (St.buildings.Exists(b => b.type == BuildingType.Gun && b.Built && !b.enabled)) return "전력이 모자라면 '방어 우선'으로 포탑을 켜세요";
+            if (St.buildings.Exists(b => b.type == BuildingType.Gun && b.Built && b.starved)) return "전력이 모자라 기관포가 꺼졌습니다. 태양광 패널을 더 지으세요";
             if (St.buildings.FindAll(b => b.type == BuildingType.Gun).Count < 3) return "적은 사방에서 옵니다. 본부 둘레에 기관포를 고르게 두세요";
             return "정비 시간에 본부를 수리하고 궤도 폭격을 아껴 두세요";
         }

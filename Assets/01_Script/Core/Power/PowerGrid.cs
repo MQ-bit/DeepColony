@@ -93,7 +93,9 @@ namespace DeepColony.Core
         bool Spreads(Building b) => PowerRangeOf(b.type) > 0f && (b.Built || b.level > 1);
 
         // 이어진 곳이 없어도 스스로 전력을 내는 것
-        bool IsPowerRoot(Building b) => Spreads(b) && (b.type == BuildingType.Hq || (state.hqLost && b.type == BuildingType.Solar));
+        bool IsPowerRoot(Building b) => Spreads(b) && IsPowerRoot(b.type);
+
+        public bool IsPowerRoot(BuildingType t) => t == BuildingType.Hq || (state.hqLost && t == BuildingType.Solar);
 
         public bool SendsPower(Building b) => b.linked && Spreads(b);
 

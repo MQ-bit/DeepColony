@@ -138,14 +138,19 @@ namespace DeepColony.Game
         {
             Card(p.thumb, () => p.name, () => $"<color=#a3adc8>{p.w}×{p.h}칸, {p.time:0.#}초</color>");
             Line(() => p.effect);
-            Line(() => p.rocks() ? "<color=#ff5544>진하게 표시한 돌을 먼저 캐야 합니다</color>" : !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p.power));
-            Line(() => { var (x, y) = p.spot(); return S.Power.HasPowerAt(x, y, p.w, p.h) ? "" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>"; });
+            Line(() => p.rocks() ? "<color=#ff5544>진하게 표시한 돌을 먼저 캐야 합니다</color>" : !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p));
+            Line(() => Powered(p) ? "" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
         }
 
-        string PowerAfter(int extra)
+        bool Powered(BuildMenu.Plan p) => p.type is BuildingType t && S.Power.IsPowerRoot(t) || S.Power.HasPowerAt(p.spot().x, p.spot().y, p.w, p.h);
+
+        // 완공될 때의 판정(Construction.StepConstruction)과 같은 값으로 센다
+        string PowerAfter(BuildMenu.Plan p)
         {
-            int left = S.Power.PowerSupply - S.Power.PowerCommitted() - extra;
-            return left >= 0 ? $"지은 뒤 남는 전력 {left}" : $"<color=#ffa838>전력 {-left} 부족. 정지 상태로 짓습니다</color>";
+            int gain = !Powered(p) ? 0 : p.type == BuildingType.Solar ? S.Power.SolarPower(1, S.Day.IsNight) : p.type == BuildingType.Hq ? C.hq.power : 0;
+            int left = S.Power.PowerSupply + gain - S.Power.PowerCommitted(p.crew) - p.power;
+            if (left >= 0) return $"지은 뒤 남는 전력 {left}";
+            return p.type is BuildingType t && S.Power.IsPassive(t) ? $"<color=#ffa838>지어도 전력 {-left} 부족</color>" : $"<color=#ffa838>전력 {-left} 부족. 정지 상태로 짓습니다</color>";
         }
 
         void GroundCard(int gx, int gy, bool ground)
@@ -292,7 +297,7 @@ namespace DeepColony.Game
             }
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.Factory.CancelMech(b, i));
             var sortie = Box(actions, "sortie");
-            Text(sortie, "sortie-text", () => $"메카 {St.sortieSize}기 모이면 자동 출격\n<color=#a3adc8>지금 {S.Squad.Waiting}기 대기</color>");
+            Text(sortie, "sortie-text", () => $"메카 {St.sortieSize}기 모이면 더 멀리 출격\n<color=#a3adc8>지금 {S.Squad.Waiting}기 대기 · 적이 오면 출격</color>");
             Text(Slot(sortie, "step", () => St.sortieSize--, () => St.sortieSize > 1), "step-text", () => "-");
             Text(Slot(sortie, "step", () => St.sortieSize++, () => St.sortieSize < MechSquad.MaxSortie), "step-text", () => "+");
             var stopped = Text(actions, "section", () => "<color=#ffa838>공장이 멈춰 생산도 멈췄습니다</color>");
