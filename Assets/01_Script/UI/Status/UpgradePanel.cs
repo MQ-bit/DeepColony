@@ -8,7 +8,7 @@ namespace DeepColony.Game
     // 오른쪽 위에 늘 떠 있는 채굴 등급과 업그레이드
     public class UpgradePanel : HudPanel
     {
-        // 유닛 업그레이드는 그 유닛을 만드는 건물 카드에 있다
+        // 유닛 업그레이드는 UnitPanel에 있다
         static readonly Research[] All = Array.FindAll((Research[])Enum.GetValues(typeof(Research)), r => r != Research.Mech && r != Research.Work);
 
         Research? cheapest;
@@ -56,7 +56,7 @@ namespace DeepColony.Game
         string NextText()
         {
             if (!St.HasHq) return "<color=#ff5544>본부가 없어 살 수 없습니다</color>";
-            foreach (var r in All)
+            foreach (Research r in Enum.GetValues(typeof(Research)))
                 if (!S.Lab.IsOpen(r)) return $"채굴 등급 {C.researchRank[(int)r]}에 열림: {Names.Of(r)}";
             return "";
         }

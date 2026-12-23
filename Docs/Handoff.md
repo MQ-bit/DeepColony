@@ -63,7 +63,7 @@ cd DeepColony
 | `UI/Status/CombatOverlay` | 전장 위 표시. 우리 편은 체력바(메카는 늘, 시설은 다쳤을 때만), 적은 체력바 없이 받은 피해 숫자 |
 | `UI/Screen/SettingsScreen`, `Ingame/GameOptions` | 시작 화면과 일시정지 화면이 함께 쓰는 설정 창과, 기기에 저장하는 설정값. 제목 글꼴 도현체에는 가운뎃점(·)이 없어 웹에서 깨지므로, 제목·버튼 글자에는 쉼표를 쓴다 |
 | `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
-| `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`), 업그레이드(`UpgradePanel`)와 일시정지·끝 화면(`GameScreens`) |
+| `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`), 업그레이드(`UpgradePanel`), 유닛 업그레이드(`UnitPanel`)와 일시정지·끝 화면(`GameScreens`) |
 | `UI/Selection/`, `UI/Building/BuildMenu.cs` | 선택 정보 카드(`SelectionCard`, 메카 부대는 `SquadCard`)와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
 | `UI/Map/` | `WorldMarkers`는 침공 방향 표시와 선택 상자, `MiniMap`은 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
 | `Ingame/Mech/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |

@@ -25,6 +25,7 @@ namespace DeepColony.Game
         AlertPanel alerts;
         CombatPanel combat;
         UpgradePanel upgrades;
+        UnitPanel units;
         MiningPopups popups;
         CombatOverlay overlay;
         WorldMarkers markers;
@@ -67,6 +68,7 @@ namespace DeepColony.Game
             alerts = new AlertPanel(this);
             combat = new CombatPanel(this);
             upgrades = new UpgradePanel(this);
+            units = new UnitPanel(this);
             popups = new MiningPopups(this);
             overlay = new CombatOverlay(this);
             markers = new WorldMarkers(this);
@@ -145,6 +147,7 @@ namespace DeepColony.Game
             combat.Refresh();
             upgrades.Refresh();
             card.Refresh();
+            units.Refresh();
             Tooltip.Refresh();
             map.style.backgroundImage = miniMap.Paint(Game);
             goal.EnableInClassList("hidden", S.Goals.GoalText == null || S.Over);

@@ -28,6 +28,7 @@
     <ui:VisualElement name="upgrades" class="metal upgrades" />
     <ui:VisualElement name="card" class="metal card hidden" />
     <ui:VisualElement class="menu-dock" picking-mode="Ignore">
+      <ui:VisualElement name="units" class="units" picking-mode="Ignore" />
       <ui:VisualElement name="menu" class="menu hidden" picking-mode="Ignore">
         <ui:VisualElement name="tabs" class="tabs" picking-mode="Ignore" />
         <ui:VisualElement name="items" class="metal items" />

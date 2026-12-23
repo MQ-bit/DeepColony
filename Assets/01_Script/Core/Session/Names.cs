@@ -40,7 +40,7 @@ namespace DeepColony.Core
             Research.Turret => "포탑 피해",
             Research.Mech => "메카 체력, 피해",
             Research.Armor => "본부, 시설 내구도",
-            Research.Work => "로봇 작업 속도",
+            Research.Work => "작업 로봇 강화",
             Research.Solar => "태양광 발전량",
             Research.Barrage => "긴급 사격 피해",
             _ => "방어 보상"
