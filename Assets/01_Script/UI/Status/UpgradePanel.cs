@@ -10,6 +10,8 @@ namespace DeepColony.Game
     {
         static readonly Research[] All = (Research[])Enum.GetValues(typeof(Research));
 
+        const long HoldDelayMs = 400, HoldRepeatMs = 120;
+
         Research? cheapest;
 
         public UpgradePanel(GameHud hud) : base(hud) => Build(hud.Root.Q("upgrades"));
@@ -32,13 +34,9 @@ namespace DeepColony.Game
             Gauge(rank, "", () => St.totalOreMined / S.Lab.NextRankOre, () => $"{Num(St.totalOreMined)} / {Num(S.Lab.NextRankOre)}");
             Tip(rank, () => $"지금까지 캔 광물이 {S.Lab.NextRankOre:N0}이 되면 등급이 올라 얻는 광물이 ×{C.rankBonus} 늘어납니다");
 
+            // 등급이 올라 줄이 늘어도 제조 버튼이 밀리지 않게 목록보다 위에 둔다
+            CraftRow(panel);
             foreach (var r in All) Row(panel, r);
-
-            Button craft = null;
-            craft = Slot(panel, "upgrade craft", () => Craft(craft), () => St.HasHq && !S.Over);
-            Text(craft, "upgrade-name", () => $"결정 {C.crystalCraftCount}개 제조");
-            Price(craft, "ore", () => S.Lab.CrystalCraftCost, () => St.ore < S.Lab.CrystalCraftCost);
-            Tip(craft, () => $"광물을 결정으로 바꿉니다. 할 때마다 가격이 {100f * (C.crystalCraftMul - 1f):0}% 오릅니다");
 
             var next = Text(panel, "upgrade-next", NextText);
             Bind(() => Show(next, next.text != ""));
@@ -66,6 +64,40 @@ namespace DeepColony.Game
             string err = S.Lab.BuyResearch(r);
             Do(err);
             if (err == null) Pulse(row);
+        }
+
+        void CraftRow(VisualElement panel)
+        {
+            Button b = null;
+            bool held = false;
+            b = Slot(panel, "upgrade craft", () =>
+            {
+                // 누르고 있다가 뗀 클릭으로 한 번 더 사지 않는다
+                if (!held) Craft(b);
+            }, () => St.HasHq && !S.Over);
+            Text(b, "upgrade-name", () => $"결정 {C.crystalCraftCount}개 제조");
+            Price(b, "ore", () => S.Lab.CrystalCraftCost, () => St.ore < S.Lab.CrystalCraftCost);
+            Tip(b, () => $"광물을 결정으로 바꿉니다. 할 때마다 가격이 {100f * (C.crystalCraftMul - 1f):0}% 오릅니다\n누르고 있으면 계속 제조합니다");
+
+            IVisualElementScheduledItem repeat = null;
+            repeat = b.schedule.Execute(() =>
+            {
+                if (Game.Paused || St.ore < S.Lab.CrystalCraftCost) { repeat.Pause(); return; }
+                held = true;
+                Craft(b);
+                SoundManager.Play(Sfx.Click);
+                hud.Refresh();
+            }).Every(HoldRepeatMs);
+            repeat.Pause();
+            // Button이 누름 이벤트를 먼저 가로채므로 내려가는 단계에서 받는다
+            b.RegisterCallback<PointerDownEvent>(e =>
+            {
+                held = false;
+                if (e.button == 0) repeat.ExecuteLater(HoldDelayMs);
+            }, TrickleDown.TrickleDown);
+            b.RegisterCallback<PointerUpEvent>(_ => repeat.Pause(), TrickleDown.TrickleDown);
+            b.RegisterCallback<PointerLeaveEvent>(_ => repeat.Pause());
+            b.RegisterCallback<PointerCaptureOutEvent>(_ => repeat.Pause());
         }
 
         void Craft(VisualElement row)

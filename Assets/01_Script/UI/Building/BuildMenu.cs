@@ -22,7 +22,9 @@ namespace DeepColony.Game
             public string thumb, name, effect;
             public float ore, time;
             public int power, crew, w, h;
-            public Func<bool> fits;
+            /// <summary>누른 칸을 포함해 실제로 들어설 자리의 남서쪽 칸.</summary>
+            public Func<(int x, int y)> spot;
+            public Func<bool> fits, rocks;
             public Func<string> order;
         }
 
@@ -82,7 +84,7 @@ namespace DeepColony.Game
             // 매장물 위에는 채굴기만 설 수 있다
             bool deposit = S.Ore.DepositAt(gx, gy) != Deposit.None;
             Show(tabRow, !deposit);
-            if (deposit || tab == 0) Item(gx, gy, MinerPlan(gx, gy));
+            if (deposit || tab == 0) Item(gx, gy, MinerPlan(gx, gy), null);
             if (deposit) return;
             foreach (var t in Tabs[tab].types)
             {
@@ -96,15 +98,18 @@ namespace DeepColony.Game
                     power = S.Power.PowerOf(t),
                     time = C.Of(t).buildTime / S.Lab.BonusOf(Research.Work),
                     w = size.w,
-                    h = size.h,
-                    fits = () => S.Construction.CanBuildAt(gx, gy, t),
-                    order = () => S.Construction.Build(gx, gy, t)
-                });
+                    h = size.h
+                }, t);
             }
         }
 
-        void Item(int gx, int gy, Plan plan)
+        // type이 null이면 채굴기다
+        void Item(int gx, int gy, Plan plan, BuildingType? type)
         {
+            plan.spot = () => S.Construction.SpotFor(gx, gy, type);
+            plan.rocks = () => { var (x, y) = plan.spot(); return S.Construction.BlockedByRocks(x, y, type); };
+            plan.fits = () => { var (x, y) = plan.spot(); return type is BuildingType t ? S.Construction.CanBuildAt(x, y, t) : S.Construction.CanPlaceMinerAt(x, y); };
+            plan.order = () => { var (x, y) = plan.spot(); return type is BuildingType t ? S.Construction.Build(x, y, t) : S.Construction.PlaceMiner(x, y); };
             var b = Slot(items, "item", () => Do(plan.order()));
             Thumb(b, plan.thumb);
             Text(b, "item-name", () => plan.name);
@@ -130,16 +135,16 @@ namespace DeepColony.Game
                 time = stats.buildTime / S.Lab.BonusOf(Research.Work),
                 effect = YieldText(gx, gy) + (crystal ? "" : $", 진동 +{S.Map.BaseNoise(region):0.##}/초"),
                 w = ColonyMap.MinerSize,
-                h = ColonyMap.MinerSize,
-                fits = () => S.Construction.CanPlaceMinerAt(gx, gy),
-                order = () => S.Construction.PlaceMiner(gx, gy)
+                h = ColonyMap.MinerSize
             };
         }
 
         // WorldView는 한 프레임짜리 요청으로 받으므로 올려 둔 동안 계속 부른다
         public void Preview()
         {
-            if (Hovered != null) Game.View.Markers.PreviewArea(Game.Sel.a, Game.Sel.b, Hovered.w, Hovered.h, Hovered.fits());
+            if (Hovered == null) return;
+            var (x, y) = Hovered.spot();
+            Game.View.Markers.PreviewArea(x, y, Hovered.w, Hovered.h, Hovered.fits());
         }
 
         public string EffectOf(BuildingType t)

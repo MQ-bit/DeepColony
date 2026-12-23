@@ -107,9 +107,7 @@ namespace DeepColony.Game
         {
             string text = null;
             if (Game.Hover is Vector2Int h && !Game.AimingFire && Game.View.Mechs.Picked.Count == 0)
-            {
-                if (S.Construction.CanPlaceMinerAt(h.x, h.y)) text = YieldText(h.x, h.y);
-            }
+                text = CanMineAround(h.x, h.y) ? YieldText(h.x, h.y) : null;
             Show(groundTip, text != null);
             if (text == null) return;
             groundTip.text = text;

@@ -138,8 +138,8 @@ namespace DeepColony.Game
         {
             Card(p.thumb, () => p.name, () => $"<color=#a3adc8>{p.w}×{p.h}칸 · {p.time:0.#}초</color>");
             Line(() => p.effect);
-            Line(() => !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p.power));
-            Line(() => S.Power.HasPowerAt(Game.Sel.a, Game.Sel.b, p.w, p.h) ? "" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>");
+            Line(() => p.rocks() ? "<color=#ff5544>진하게 표시한 돌을 먼저 캐야 합니다</color>" : !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p.power));
+            Line(() => { var (x, y) = p.spot(); return S.Power.HasPowerAt(x, y, p.w, p.h) ? "" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>"; });
         }
 
         string PowerAfter(int extra)
@@ -167,7 +167,7 @@ namespace DeepColony.Game
                 () => $"<color=#a3adc8>칸 {RegionName(region)}</color>");
             if (deposit == Deposit.Vein) Line(() => $"채굴기 생산 ×{S.Map.VeinBonus(region)}. 다른 시설은 못 짓습니다");
             if (deposit == Deposit.Crystal) Line(() => "결정 채굴기만 지을 수 있습니다");
-            Line(() => S.Construction.CanPlaceMinerAt(gx, gy) ? $"채굴기를 놓으면 {YieldText(gx, gy)}" : "채굴기를 놓으려면 2×2칸이 비어야 합니다");
+            Line(() => CanMineAround(gx, gy) ? $"채굴기를 놓으면 {YieldText(gx, gy)}" : "채굴기를 놓으려면 2×2칸이 비어야 합니다");
             Line(() => S.Power.HasPowerAt(gx, gy, 1, 1) ? $"남은 전력 {S.Power.PowerSupply - S.Power.PowerCommitted()}" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>");
         }
 
