@@ -54,8 +54,9 @@ namespace DeepColony.Core
             Mining = new Mining(config, State, Map, Ore, Crew, Lab);
             Invasion = new InvasionClock(config, State, Notices, Map);
             movement = new MechMovement(config, State, Map);
-            Squad = new MechSquad(config, State, Notices, Map, Lab, movement, Factory);
-            Battle = new MonsterBattle(config, State, Notices, Map, Lab, Construction);
+            var swarm = new Swarm(config, State, Notices, Map, Lab);
+            Squad = new MechSquad(config, State, Notices, Map, Lab, movement, Factory, swarm);
+            Battle = new MonsterBattle(config, State, Notices, Map, Lab, Construction, swarm);
             Goals = new Goals(config, State, Notices, Crew);
             State.nextDirs = Invasion.ShuffledDirs();
         }

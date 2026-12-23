@@ -21,8 +21,9 @@ namespace DeepColony.Core
         readonly ColonyMap map;
         readonly ResearchLab lab;
         readonly Construction construction;
+        readonly Swarm swarm;
 
-        internal MonsterBattle(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab, Construction construction)
+        internal MonsterBattle(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab, Construction construction, Swarm swarm)
         {
             this.config = config;
             this.state = state;
@@ -30,6 +31,7 @@ namespace DeepColony.Core
             this.map = map;
             this.lab = lab;
             this.construction = construction;
+            this.swarm = swarm;
         }
 
         internal void StepGuns(float dt)
@@ -89,7 +91,11 @@ namespace DeepColony.Core
                 shell.left -= dt;
                 if (shell.left > 1e-3f) continue;
                 foreach (var e in state.enemies)
-                    if (e.type != MonsterType.Flapper && Dist(e.x, e.z, shell.x, shell.z) <= config.Of(BuildingType.Mortar).splash) e.hp -= lab.ShellDamage(shell.from.level);
+                {
+                    if (e.type == MonsterType.Flapper || Dist(e.x, e.z, shell.x, shell.z) > config.Of(BuildingType.Mortar).splash) continue;
+                    e.hp -= lab.ShellDamage(shell.from.level);
+                    swarm.HitByBlast(e);
+                }
             }
             state.shells.RemoveAll(shell => shell.left <= 1e-3f);
         }
@@ -164,6 +170,7 @@ namespace DeepColony.Core
         internal void StepMovement(float dt)
         {
             var s = state;
+            swarm.Step(dt);
             foreach (var e in s.enemies) (e.vx, e.vz) = (e.x, e.z);
             MoveOrAttack(dt);
             foreach (var e in s.enemies) (e.vx, e.vz) = ((e.x - e.vx) / dt, (e.z - e.vz) / dt);
@@ -175,21 +182,22 @@ namespace DeepColony.Core
             for (int i = s.enemies.Count - 1; i >= 0; i--)
             {
                 var e = s.enemies[i];
-                if (StepMonsterAttack(e, dt)) continue;
+                if (StepMonsterAttack(e, dt) || swarm.Holds(e)) continue;
                 var goal = GoalOf(e);
-                float d = Dist(e.x, e.z, goal.x, goal.z), stop = s.hqLost ? 0f : config.hqRadius;
+                float d = Dist(e.x, e.z, goal.x, goal.z), stop = s.hqLost || e.prey != null ? 0f : config.hqRadius;
+                var lane = swarm.LaneOf(e);
                 if (d > stop)
                 {
                     // 블록 중심에 도착하고 남은 거리는 같은 틱의 다음 구간으로 넘긴다.
-                    float step = (d > RunRadius ? config.approachSpeed * config.monsterSpeed[(int)e.type] / config.monsterSpeed[0] : e.speed) * PaceOf(e) * dt;
+                    float step = (d > RunRadius ? config.approachSpeed * config.monsterSpeed[(int)e.type] / config.monsterSpeed[0] * e.pace : e.speed) * PaceOf(e) * dt;
                     while (step > 0 && Dist(e.x, e.z, goal.x, goal.z) > stop)
                     {
                         float tx = goal.x, tz = goal.z;
                         int target = e.targetBlock;
-                        if (target >= 0 && map.NextBlock(target) != target)
+                        if (target >= 0 && swarm.NextBlock(e, target) != target)
                         {
-                            tx = (target % map.BlocksPerSide * 2 + 1) * config.cellSize - map.HalfWorld;
-                            tz = (target / map.BlocksPerSide * 2 + 1) * config.cellSize - map.HalfWorld;
+                            tx = (target % map.BlocksPerSide * 2 + 1) * config.cellSize - map.HalfWorld + lane.x;
+                            tz = (target / map.BlocksPerSide * 2 + 1) * config.cellSize - map.HalfWorld + lane.z;
                         }
                         float remaining = Dist(e.x, e.z, tx, tz);
                         if (remaining <= step)
@@ -197,7 +205,7 @@ namespace DeepColony.Core
                             e.x = tx;
                             e.z = tz;
                             step -= remaining;
-                            if (target >= 0) e.targetBlock = map.NextBlock(target);
+                            if (target >= 0) e.targetBlock = swarm.NextBlock(e, target);
                         }
                         else
                         {
@@ -208,7 +216,7 @@ namespace DeepColony.Core
                     }
                     if (Dist(e.x, e.z, goal.x, goal.z) > stop) continue;
                 }
-                if (s.hqLost) continue;
+                if (s.hqLost || e.prey != null) continue;
                 s.hp -= e.damage * DamageGrowth;
                 s.lastDamageCause = CauseOf(e);
                 s.enemies.RemoveAt(i);
@@ -217,15 +225,16 @@ namespace DeepColony.Core
 
         static string CauseOf(Enemy e) => $"{Dirs.Names[e.dir]}쪽에서 들어온 {Names.Of(e.type)}";
 
-        /// <summary>사거리 안에서 가장 가까운 표적. 붙잡는 메카(Bastion)가 있으면 먼저 노린다. Nibbler는 길을 막은 시설만 노린다.</summary>
+        /// <summary>사거리 안에서 가장 가까운 표적. 붙잡는 메카(Bastion)가 있으면 먼저 노린다. Nibbler는 길을 막은 시설만 노린다.
+        /// 전력을 끊으러 가는 글라이더와 포탑을 찾아가는 몬스터는 다른 시설을 지나친다.</summary>
         public MonsterTarget? TargetOf(Enemy e)
         {
             float range = config.monsterRange[(int)e.type], best = float.PositiveInfinity;
             MonsterTarget? found = null;
-            void Consider(float d, float limit, MonsterTarget t)
+            void Consider(float d, float limit, MonsterTarget t, float lure = 0f)
             {
-                if (d > limit || d >= best) return;
-                best = d;
+                if (d > limit || d - lure >= best) return;
+                best = d - lure;
                 found = t;
             }
             if (e.type != MonsterType.Nibbler)
@@ -235,6 +244,7 @@ namespace DeepColony.Core
                         Consider(Dist(e.x, e.z, m.x, m.z), range, new MonsterTarget { mech = m, x = m.x, z = m.z });
                 if (found != null) return found;
             }
+            bool sieges = swarm.Sieges(e);
             // 멀리 있는 시설은 칸 좌표만 보고 건너뛴다. 몬스터 수백 마리가 모든 시설까지 거리를 재면 그것만으로 프레임이 밀린다
             float u = (e.x + map.HalfWorld) / config.cellSize, v = (e.z + map.HalfWorld) / config.cellSize, reach = range / config.cellSize + 0.01f;
             bool Near(int gx, int gy, int w, int h) => gx - u <= reach && u - gx - w <= reach && gy - v <= reach && v - gy - h <= reach;
@@ -242,12 +252,15 @@ namespace DeepColony.Core
             {
                 var size = SizeOf(b.type);
                 if (!Near(b.gx, b.gy, size.w, size.h)) continue;
+                float lure = swarm.LureOf(e, b);
+                if (e.prey != null ? b != e.prey : sieges && lure <= 0f) continue;
                 var c = map.BuildingCenter(b);
-                Consider(map.DistToArea(e.x, e.z, b.gx, b.gy, size.w, size.h), range, new MonsterTarget { building = b, x = c.x, z = c.z });
+                Consider(map.DistToArea(e.x, e.z, b.gx, b.gy, size.w, size.h), range, new MonsterTarget { building = b, x = c.x, z = c.z }, lure);
             }
+            if (e.prey != null) return found;
             foreach (var m in state.miners)
             {
-                if (!Near(m.gx, m.gy, MinerSize, MinerSize)) continue;
+                if (sieges || !Near(m.gx, m.gy, MinerSize, MinerSize)) continue;
                 var c = map.CellCenter(m.gx, m.gy);
                 float shift = (MinerSize - 1) * config.cellSize * 0.5f;
                 Consider(map.DistToArea(e.x, e.z, m.gx, m.gy, MinerSize, MinerSize), range, new MonsterTarget { miner = m, x = c.x + shift, z = c.z + shift });
@@ -264,6 +277,7 @@ namespace DeepColony.Core
         /// <summary>적이 향하는 곳. 본부를 잃으면 가장 가까운 시설이다.</summary>
         (float x, float z) GoalOf(Enemy e)
         {
+            if (e.prey != null) return map.BuildingCenter(e.prey);
             var goal = map.HqPos;
             if (!state.hqLost) return goal;
             float best = float.PositiveInfinity;

@@ -14,8 +14,9 @@ namespace DeepColony.Core
         readonly ResearchLab lab;
         readonly MechMovement movement;
         readonly MechFactory factory;
+        readonly Swarm swarm;
 
-        internal MechSquad(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab, MechMovement movement, MechFactory factory)
+        internal MechSquad(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab, MechMovement movement, MechFactory factory, Swarm swarm)
         {
             this.config = config;
             this.state = state;
@@ -24,6 +25,7 @@ namespace DeepColony.Core
             this.lab = lab;
             this.movement = movement;
             this.factory = factory;
+            this.swarm = swarm;
         }
 
         /// <summary>그 지점으로 보낸다. 시설은 돌아가고 언덕은 경사로로만 오르며, 닿을 수 없거나 크게 돌아가야 하면 가장 가까이 닿는 칸까지만 간다.</summary>
@@ -254,7 +256,11 @@ namespace DeepColony.Core
                     continue;
                 }
                 foreach (var e in state.enemies)
-                    if (Dist(e.x, e.z, target.x, target.z) <= stats.splash) e.hp -= damage;
+                {
+                    if (Dist(e.x, e.z, target.x, target.z) > stats.splash) continue;
+                    e.hp -= damage;
+                    swarm.HitByBlast(e);
+                }
             }
         }
 

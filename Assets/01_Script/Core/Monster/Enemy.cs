@@ -18,5 +18,14 @@ namespace DeepColony.Core
         public float vx, vz;
         public int targetBlock = -1;
         public int damage;
+        /// <summary>집결을 마치고 달려드는 중. waited는 집결지에서 기다린 초.</summary>
+        public bool charging;
+        public float waited;
+        /// <summary>함께 돌격하려고 무리의 가장 느린 몬스터에 맞춘 속도 비율.</summary>
+        public float pace = 1f;
+        /// <summary>범위 피해를 맞아 길 폭만큼 벌어져 걷는다.</summary>
+        public bool scattered;
+        /// <summary>글라이더가 끊으러 가는 전력 시설.</summary>
+        public Building prey;
     }
 }
