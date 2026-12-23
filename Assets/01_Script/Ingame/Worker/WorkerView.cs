@@ -16,7 +16,9 @@ namespace DeepColony.Game
         readonly WorkerCargo cargo;
         readonly WorkerTransit transit;
 
-        static readonly string[] RockJobs = BuildRockJobs();
+        // 돌 옆에는 네 칸뿐이라 셋씩만 보내고, 남는 로봇은 다음 돌로 보낸다
+        const int DiggersPerRock = 3;
+        readonly Dictionary<int, string> rockJobs = new Dictionary<int, string>();
 
         bool active;
 
@@ -70,7 +72,7 @@ namespace DeepColony.Game
 
         public IEnumerable<Vector3> Positions => roster.Positions;
 
-        // 일의 키는 현장 객체(건설, 채굴기)나 RepairJob, 또는 "rockN"이다. 키가 같으면 같은 로봇이 계속 맡는다.
+        // 일의 키는 현장 객체(건설, 채굴기)나 RepairJob, 또는 돌의 칸과 순번이다. 키가 같으면 같은 로봇이 계속 맡는다.
         List<(object key, Vector2Int site, (int w, int h) size)> Jobs()
         {
             var jobs = new List<(object, Vector2Int, (int, int))>();
@@ -81,10 +83,14 @@ namespace DeepColony.Game
                 if ((!m.Built && m.builder) || m.Active) jobs.Add((m, new Vector2Int(m.gx, m.gy), minerSize));
             foreach (var r in s.State.repairs)
                 jobs.Add(r.building != null ? (r, new Vector2Int(r.building.gx, r.building.gy), ColonyMap.SizeOf(r.building.type)) : (r, new Vector2Int(r.miner.gx, r.miner.gy), minerSize));
-            int rock = s.Ore.HarvestCell;
-            if (rock >= 0)
-                for (int i = 0; i < Mathf.Min(s.Crew.IdleCrew, WorkerRoster.MaxBots); i++)
-                    jobs.Add((RockJobs[i], new Vector2Int(rock % s.Map.GridSide, rock / s.Map.GridSide), (1, 1)));
+            int idle = Mathf.Min(s.Crew.IdleCrew, WorkerRoster.MaxBots);
+            if (idle == 0) return jobs;
+            foreach (int rock in s.Ore.HarvestCells())
+                for (int i = 0; i < DiggersPerRock; i++)
+                {
+                    jobs.Add((RockJob(rock, i), new Vector2Int(rock % s.Map.GridSide, rock / s.Map.GridSide), (1, 1)));
+                    if (--idle == 0) return jobs;
+                }
             return jobs;
         }
 
@@ -134,11 +140,11 @@ namespace DeepColony.Game
             }
         }
 
-        static string[] BuildRockJobs()
+        string RockJob(int rock, int slot)
         {
-            var jobs = new string[WorkerRoster.MaxBots];
-            for (int i = 0; i < WorkerRoster.MaxBots; i++) jobs[i] = "rock" + i;
-            return jobs;
+            int key = rock * DiggersPerRock + slot;
+            if (!rockJobs.TryGetValue(key, out var job)) rockJobs[key] = job = "rock" + key;
+            return job;
         }
     }
 }

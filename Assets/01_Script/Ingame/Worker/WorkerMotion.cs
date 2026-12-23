@@ -77,22 +77,24 @@ namespace DeepColony.Game
         Vector3 StepAside(WorkerBot bot, float dt)
         {
             var push = Vector3.zero;
-            void Avoid(Vector3 other, float girth)
+            void Avoid(Vector3 other, float girth, bool aside = true)
             {
                 var away = bot.pos + bot.drift - other;
                 away.y = 0f;
                 float overlap = BotGirth + girth - away.magnitude;
                 if (overlap <= 0f) return;
-                // 곧장 뒤로만 밀리면 걷는 메카 앞에서 계속 떠밀려 가므로 옆으로 흘린다
-                push += (away + new Vector3(away.z, 0f, -away.x)).normalized * overlap;
+                // 똑같은 자리에 겹치면 밀 방향이 없으므로 로봇마다 다른 쪽을 고른다
+                if (away.sqrMagnitude < 1e-4f) away = Quaternion.Euler(0f, bot.t.GetInstanceID() * 37f, 0f) * Vector3.forward;
+                // 곧장 뒤로만 밀리면 걷는 메카 앞에서 계속 떠밀려 가므로 옆으로 흘린다. 로봇끼리 이러면 서로를 빙빙 돈다
+                push += (aside ? away + new Vector3(away.z, 0f, -away.x) : away).normalized * overlap;
             }
             foreach (var m in s.State.mechs) Avoid(V(m.x, m.z), s.Config.mechs[(int)m.type].radius);
             foreach (var e in s.State.enemies)
                 if (!MonsterView.Flies(e)) Avoid(monsters.FootOf(e), MonsterView.Girth[(int)e.type]);
             foreach (var o in roster.Bots)
-                if (o != bot) Avoid(o.pos + o.drift, BotGirth);
+                if (o != bot) Avoid(o.pos + o.drift, BotGirth, false);
             foreach (var o in roster.Transit)
-                if (o != bot && !o.inside && !o.leaving) Avoid(o.pos + o.drift, BotGirth);
+                if (o != bot && !o.inside && !o.leaving) Avoid(o.pos + o.drift, BotGirth, false);
             dt = Mathf.Min(dt, 0.05f);
             var back = bot.drift * (1f - 1.5f * dt);
             var next = Vector3.ClampMagnitude(back + push * (20f * dt), BotDriftMax);

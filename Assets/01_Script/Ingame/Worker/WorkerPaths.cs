@@ -53,7 +53,7 @@ namespace DeepColony.Game
             }
         }
 
-        bool Parked(WorkerBot bot, Vector2Int p) => roster.Bots.Exists(o => o != bot && o.job == null && o.planned && o.end == p);
+        bool Parked(WorkerBot bot, Vector2Int p) => roster.Bots.Exists(o => o != bot && !o.servicing && o.planned && o.end == p);
 
         // 쉬는 로봇은 0.5초마다 자리를 다시 고르므로, 로봇 쪽이 아니라 본부 앞에서부터 훑어 몇 칸 만에 끝낸다
         Vector2Int RestSpot(WorkerBot bot)
@@ -69,7 +69,7 @@ namespace DeepColony.Game
             bot.servicing = false;
             bot.planned = true;
             bool job = bot.job != null;
-            var rest = job ? roster.Home : RestSpot(bot);
+            var rest = RestSpot(bot);
             var previous = new Dictionary<Vector2Int, Vector2Int>();
             var end = bot.cell;
             int best = int.MaxValue;
@@ -83,7 +83,7 @@ namespace DeepColony.Game
                     break;
                 }
                 int distance = (p - rest).sqrMagnitude;
-                if (distance >= best || (!job && Parked(bot, p))) continue;
+                if (distance >= best || Parked(bot, p)) continue;
                 best = distance;
                 end = p;
                 if (!job && distance == 0) break;

@@ -142,10 +142,16 @@ namespace DeepColony.Core
         {
             get
             {
-                if (CanHarvest(state.firstRock)) return state.firstRock;
-                foreach (int i in rockOrder) if (CanHarvest(i)) return i;
+                foreach (int i in HarvestCells()) return i;
                 return -1;
             }
+        }
+
+        /// <summary>캘 수 있는 돌을 캐는 순서대로.</summary>
+        public IEnumerable<int> HarvestCells()
+        {
+            if (CanHarvest(state.firstRock)) yield return state.firstRock;
+            foreach (int i in rockOrder) if (i != state.firstRock && CanHarvest(i)) yield return i;
         }
 
         internal bool CanHarvest(int i) => i >= 0 && state.rocks[i] > 0f && state.regions[map.RegionOfCell(i % map.GridSide, i / map.GridSide)].claimed;
