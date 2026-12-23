@@ -93,7 +93,7 @@ namespace DeepColony.Core
                 foreach (var e in state.enemies)
                 {
                     if (e.type == MonsterType.Flapper || Dist(e.x, e.z, shell.x, shell.z) > config.Of(BuildingType.Mortar).splash) continue;
-                    e.hp -= lab.ShellDamage(shell.from.level);
+                    e.hp -= lab.ShellDamage(shell.from.level) * (e.elite && e.type == MonsterType.Stomper ? Evolution.EliteShell : 1f);
                     swarm.HitByBlast(e);
                 }
             }
@@ -246,7 +246,7 @@ namespace DeepColony.Core
                     if (Dist(e.x, e.z, goal.x, goal.z) > stop) continue;
                 }
                 if (s.hqLost || e.prey != null) continue;
-                s.hp -= e.damage * DamageGrowth;
+                s.hp -= e.damage * DamageOf(e);
                 s.lastDamageCause = CauseOf(e);
                 s.enemies.RemoveAt(i);
             }
@@ -258,7 +258,7 @@ namespace DeepColony.Core
         /// 전력을 끊으러 가는 글라이더와 포탑을 찾아가는 몬스터는 다른 시설을 지나친다.</summary>
         public MonsterTarget? TargetOf(Enemy e)
         {
-            float range = config.monsterRange[(int)e.type], best = float.PositiveInfinity;
+            float range = config.monsterRange[(int)e.type] * (e.elite && e.type == MonsterType.Spitter ? Evolution.EliteReach : 1f), best = float.PositiveInfinity;
             MonsterTarget? found = null;
             void Consider(float d, float limit, MonsterTarget t, float lure = 0f)
             {
@@ -345,10 +345,12 @@ namespace DeepColony.Core
         /// <summary>오래 버틸수록 커지는 몬스터 피해 배수.</summary>
         public float DamageGrowth => (float)Math.Pow(config.monsterDamageGrowth, state.survived / 60f);
 
+        float DamageOf(Enemy e) => DamageGrowth * (e.elite ? Evolution.EliteDamage : 1f);
+
         // 멈춰 서서 공격 중이면 true
         bool StepMonsterAttack(Enemy e, float dt)
         {
-            float damage = config.monsterDps[(int)e.type] * DamageGrowth * dt;
+            float damage = config.monsterDps[(int)e.type] * DamageOf(e) * dt;
             if (e.type == MonsterType.Nibbler)
             {
                 var contact = ContactOf(e, out bool blocked);

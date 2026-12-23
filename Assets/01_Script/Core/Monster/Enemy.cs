@@ -27,5 +27,8 @@ namespace DeepColony.Core
         public bool scattered;
         /// <summary>글라이더가 끊으러 가는 전력 시설.</summary>
         public Building prey;
+        /// <summary>나올 때의 무리 단계. 전투가 길어지면 앞 침공의 적과 섞이므로 적마다 갖는다.</summary>
+        public int stage;
+        public bool elite;
     }
 }

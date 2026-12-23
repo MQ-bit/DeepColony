@@ -90,7 +90,7 @@ namespace DeepColony.Game
             }
             foreach (var m in s.State.mechs) Avoid(V(m.x, m.z), s.Config.mechs[(int)m.type].radius);
             foreach (var e in s.State.enemies)
-                if (!MonsterView.Flies(e)) Avoid(monsters.FootOf(e), MonsterView.Girth[(int)e.type]);
+                if (!MonsterView.Flies(e)) Avoid(monsters.FootOf(e), MonsterView.GirthOf(e));
             foreach (var o in roster.Bots)
                 if (o != bot) Avoid(o.pos + o.drift, BotGirth, false);
             foreach (var o in roster.Transit)

@@ -84,12 +84,14 @@ namespace DeepColony.Game
             threatText.text = St.phase switch
             {
                 Phase.Mining => (float.IsInfinity(S.Invasion.SecondsToAlarm) ? "경보 대기" : $"경보까지 {Mathf.CeilToInt(S.Invasion.SecondsToAlarm)}초") + radar,
-                Phase.Alarm => $"경보 {Mathf.CeilToInt(S.Invasion.PhaseRemaining)}초, {Dirs.Text(St.waveDirs)}쪽 {St.waveSize}마리",
-                Phase.Combat => $"침공 중, 남은 적 {St.enemies.Count + St.spawnQueue.Count}",
+                Phase.Alarm => $"경보 {Mathf.CeilToInt(S.Invasion.PhaseRemaining)}초, {Stage} 무리 {Dirs.Text(St.waveDirs)}쪽 {St.waveSize}마리",
+                Phase.Combat => $"{Stage} 무리 침공 중, 남은 적 {St.enemies.Count + St.spawnQueue.Count}",
                 Phase.Maintenance => $"<color=#9ade4f>정비 {Mathf.CeilToInt(S.Invasion.PhaseRemaining)}초</color>" + radar,
                 _ => ""
             };
         }
+
+        string Stage => Evolution.NameOf(Evolution.StageOf(St.waveNumber));
 
         public static string Clock(float seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
     }

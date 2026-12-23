@@ -149,7 +149,9 @@ namespace DeepColony.Core
                     targetBlock = FirstBlock(p.type, at.x, at.z),
                     hp = p.hp,
                     maxHp = p.hp,
-                    speed = config.monsterSpeed[(int)p.type],
+                    speed = config.monsterSpeed[(int)p.type] * (p.elite && p.type == MonsterType.Nibbler ? Evolution.EliteRunner : 1f),
+                    stage = p.stage,
+                    elite = p.elite,
                     damage = config.scoutDamage,
                 });
             }
@@ -207,9 +209,10 @@ namespace DeepColony.Core
             extra = Math.Min(extra, config.maxExtraScouts);
             int total = s.waveSize + extra;
             s.spawnQueue.Clear();
+            int elites = Evolution.ElitesIn(total, Evolution.StageOf(s.waveNumber));
             for (int i = 0; i < total; i++)
                 QueueSpawn(TypeAt(i, total, CountInWave(MonsterType.Spitter), CountInWave(MonsterType.Stomper), CountInWave(MonsterType.Flapper)),
-                    s.waveDirs[i % s.waveDirs.Length], s.waveHp, i * config.spawnInterval);
+                    s.waveDirs[i % s.waveDirs.Length], s.waveHp, i * config.spawnInterval, Evolution.IsElite(i, total, elites));
             s.phase = Phase.Combat;
             s.phaseTimer = 0f;
             if (extra > 0) notices.Add($"채굴 소음으로 {Names.Of(MonsterType.Nibbler)} {extra}마리 추가");
@@ -224,8 +227,8 @@ namespace DeepColony.Core
         // 나는 놈은 길 블록을 따르지 않고 본부로 곧장 온다
         int FirstBlock(MonsterType type, float x, float z) => type == MonsterType.Flapper ? -1 : map.EntryBlock(x, z);
 
-        void QueueSpawn(MonsterType type, int dir, float hp, float at) => state.spawnQueue.Add(new PendingSpawn
-        { type = type, dir = dir, offset = RandomOffset(), hp = hp * config.monsterHpMul[(int)type], at = at });
+        void QueueSpawn(MonsterType type, int dir, float hp, float at, bool elite) => state.spawnQueue.Add(new PendingSpawn
+        { type = type, dir = dir, offset = RandomOffset(), hp = hp * config.monsterHpMul[(int)type] * (elite ? Evolution.EliteHp(type) : 1f), at = at, elite = elite, stage = Evolution.StageOf(state.waveNumber) });
 
         int CountInWave(MonsterType type) => state.waveNumber < config.waveShareFrom[(int)type] ? 0
             : (int)(state.waveSize * config.waveShare[(int)type] + 0.5f);
@@ -233,9 +236,11 @@ namespace DeepColony.Core
         string WaveMix()
         {
             int spitters = CountInWave(MonsterType.Spitter), stompers = CountInWave(MonsterType.Stomper), flappers = CountInWave(MonsterType.Flapper);
+            int elites = Evolution.ElitesIn(state.waveSize, Evolution.StageOf(state.waveNumber));
             return (flappers > 0 ? $" · {Names.Of(MonsterType.Flapper)} {flappers}" : "") +
                 (spitters > 0 ? $" · {Names.Of(MonsterType.Spitter)} {spitters}" : "") +
-                (stompers > 0 ? $" · {Names.Of(MonsterType.Stomper)} {stompers}" : "");
+                (stompers > 0 ? $" · {Names.Of(MonsterType.Stomper)} {stompers}" : "") +
+                (elites > 0 ? $" · 정예 {elites}" : "");
         }
     }
 }

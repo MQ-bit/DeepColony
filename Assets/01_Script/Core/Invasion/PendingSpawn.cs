@@ -10,5 +10,7 @@ namespace DeepColony.Core
         public float offset;
         public float hp;
         public float at;
+        public int stage;
+        public bool elite;
     }
 }

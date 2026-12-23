@@ -20,6 +20,8 @@ namespace DeepColony.Game
         // 덧칠한 재질에 또 칠하면 색이 곱해지므로 원래 재질을 기억해 둔다
         static readonly Dictionary<Material, Material> unpainted = new Dictionary<Material, Material>();
 
+        static readonly Dictionary<(Color, float), Material> outlines = new Dictionary<(Color, float), Material>();
+
         static Material plainMat;
 
         public static void SetColor(Renderer r, Color c, bool flat = false)
@@ -74,6 +76,19 @@ namespace DeepColony.Game
                     if (mats[i] != null) mats[i] = Recolored(mats[i], c);
                 r.sharedMaterials = mats;
             }
+        }
+
+        /// <summary>몸의 색은 그대로 두고 바깥 윤곽에만 선을 두른다. width는 1080p 화면의 픽셀이다.</summary>
+        public static void Outline(GameObject go, Color c, float width)
+        {
+            if (!outlines.TryGetValue((c, width), out var line) || line == null)
+            {
+                line = new Material(Resources.Load<Material>("Outline")) { hideFlags = HideFlags.DontSave };
+                line.SetColor("_OutlineColor", c);
+                line.SetFloat("_Width", width);
+                outlines[(c, width)] = line;
+            }
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterials = new[] { r.sharedMaterial, line };
         }
 
         /// <summary>몇 번을 칠해도 원래 재질에 c를 곱한 색이 된다.</summary>
