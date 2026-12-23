@@ -224,15 +224,16 @@ public class BalanceBotTests
             int units = mech ? G.mechs.Count + G.buildings.Sum(b => b.queue.Count) : Count(BuildingType.Gun);
             float unitCost = mech ? 180f : S.Construction.CostOf(BuildingType.Gun) + 50f;
             // 병력 하나를 더하는 것보다 연구가 광물값을 더 하면 연구를 산다
-            bool Worth(Research r, float force) => S.Lab.IsOpen(r) && G.crystals >= S.Lab.CrystalsOf(r)
-                && C.researchStep[(int)r] * force * unitCost > S.Lab.CostOf(r);
+            bool Worth(Research r, float force) => S.Lab.IsOpen(r)
+                && C.researchStep[(int)r] * force * unitCost > S.Lab.CostOf(r) + (G.crystals < S.Lab.CrystalsOf(r) ? S.Lab.CrystalCraftCost : 0f);
             if (S.State.HasHq && units > 0)
             {
                 foreach (var (r, force) in new[] { (mech ? Research.Mech : Research.Turret, (float)units), (Research.Mining, G.miners.Count * 0.7f), (Research.Armor, units * 0.4f),
                     (Research.Work, S.Crew.IdleCrew * 0.5f), (Research.Solar, Count(BuildingType.Solar) * 0.3f), (Research.Barrage, 2f), (Research.Bounty, S.WaveReward * 5f / unitCost) })
                 {
                     if (!Worth(r, force)) continue;
-                    S.Lab.BuyResearch(r);
+                    if (G.crystals < S.Lab.CrystalsOf(r)) S.Lab.CraftCrystals();
+                    else S.Lab.BuyResearch(r);
                     return true;
                 }
             }

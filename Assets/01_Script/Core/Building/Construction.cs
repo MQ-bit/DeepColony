@@ -55,7 +55,7 @@ namespace DeepColony.Core
         public bool CanPlaceMinerAt(int gx, int gy)
         {
             var origin = ore.MinerOrigin(gx, gy);
-            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true) && ore.GroundAt(gx, gy) >= 1f;
+            return AreaFree(origin.x, origin.y, MinerSize, MinerSize, true);
         }
 
         public float CostOf(BuildingType t) => config.Of(t).ore;
@@ -64,7 +64,6 @@ namespace DeepColony.Core
         {
             if (state.Over) return "게임이 끝났습니다";
             (gx, gy) = ore.MinerOrigin(gx, gy);
-            if (ore.GroundAt(gx, gy) < 1f) return "이미 다 캔 자리입니다";
             if (!CanPlaceMinerAt(gx, gy)) return "같은 구역 안에 2×2 평지가 필요합니다";
             int region = map.RegionOfCell(gx, gy);
             var deposit = ore.DepositAt(gx, gy);

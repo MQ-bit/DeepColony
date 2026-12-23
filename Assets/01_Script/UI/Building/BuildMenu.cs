@@ -120,7 +120,6 @@ namespace DeepColony.Game
             var deposit = S.Ore.DepositAt(gx, gy);
             bool crystal = deposit == Deposit.Crystal;
             var stats = crystal ? C.crystalMiner : C.miner;
-            float rate = C.tierRate[St.regions[region].tier] * (deposit == Deposit.Vein ? S.Map.VeinBonus(region) : 1f) * S.Lab.MineGain;
             return new Plan
             {
                 thumb = "Miner",
@@ -129,7 +128,7 @@ namespace DeepColony.Game
                 power = stats.power,
                 crew = 1,
                 time = stats.buildTime / S.Lab.BonusOf(Research.Work),
-                effect = crystal ? $"{stats.crystalInterval:0.#}초마다 결정 1개" : $"광물 +{rate:0.#}/초, 진동 +{S.Map.BaseNoise(region):0.##}/초",
+                effect = YieldText(gx, gy) + (crystal ? "" : $", 진동 +{S.Map.BaseNoise(region):0.##}/초"),
                 w = ColonyMap.MinerSize,
                 h = ColonyMap.MinerSize,
                 fits = () => S.Construction.CanPlaceMinerAt(gx, gy),

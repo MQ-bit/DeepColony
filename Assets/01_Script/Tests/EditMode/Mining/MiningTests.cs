@@ -48,66 +48,37 @@ public class MiningTests : SessionTestBase
     }
 
     [Test]
-    public void Miner_DigsOutItsGround_ThenLeavesAPit()
+    public void Miner_NeverRunsOut()
     {
         s.State.ore = 1000f;
-        s.State.phase = Phase.Maintenance;
         var (gx, gy) = s.Ore.DepositsIn(Start, Deposit.Vein)[0];
-        Assert.AreEqual(900f, s.Ore.GroundAt(gx, gy), 0.1f, "초당 3으로 300초");
-        Assert.AreEqual(240f, s.Ore.GroundAt(Gx(0), Gy(0)), 0.1f, "맨땅은 초당 2로 120초");
+        Assert.AreEqual(3f, s.Mining.OreRateAt(gx, gy), 0.001f);
+        Assert.AreEqual(2f, s.Mining.OreRateAt(Gx(0), Gy(0)), 0.001f, "맨땅");
         Assert.IsNull(s.Construction.PlaceMiner(gx, gy));
         FinishSites();
         var m = s.Map.MinerAt(gx, gy);
-        KeepMining(100f);
-        Assert.AreEqual(600f, s.Ore.ReserveOf(m), 1f);
-        Assert.AreEqual(1f / 3f, s.Ore.DugOf(m), 0.01f);
-
-        s.Construction.DemolishMiner(m);
-        Assert.AreEqual(600f, s.Ore.GroundAt(gx, gy), 1f, "부수고 다시 지어도 매장량은 돌아오지 않는다");
-        s.Construction.PlaceMiner(gx, gy);
-        FinishSites();
-        int idle = s.Crew.IdleCrew;
-        KeepMining(205f);
-        Assert.IsNull(s.Map.MinerAt(gx, gy), "다 캐면 저절로 철거");
-        Assert.AreEqual(idle + 1, s.Crew.IdleCrew);
-        Assert.AreEqual(1, s.State.pits.Count);
-        Assert.AreEqual(Deposit.None, s.Ore.DepositAt(gx, gy));
-        Assert.IsNotNull(s.Construction.PlaceMiner(gx, gy), "빈 땅은 다시 못 캔다");
-        Assert.IsNull(s.Construction.Build(gx, gy, BuildingType.Solar), "구덩이 위에는 지을 수 있다");
+        KeepMining(600f);
+        Assert.AreSame(m, s.Map.MinerAt(gx, gy));
+        Assert.AreEqual(3f * s.Lab.MineGain, s.Mining.OreRateOf(m), 0.001f);
     }
 
     [Test]
-    public void UpgradedMiner_DigsDeeper_FindsCrystals_AndShakesMore()
+    public void UpgradedMiner_DigsFaster_FindsCrystals_AndShakesMore()
     {
         s.State.ore = 1000f;
         var (gx, gy) = s.Ore.DepositsIn(Start, Deposit.Vein)[0];
         s.Construction.PlaceMiner(gx, gy);
         FinishSites();
         var m = s.Map.MinerAt(gx, gy);
-        float before = s.Ore.ReserveOf(m), noise = s.Invasion.NoiseOf(m);
+        float before = s.Mining.OreRateOf(m), noise = s.Invasion.NoiseOf(m);
         s.Config.hq.power = 99;
         Assert.IsNull(s.Construction.UpgradeMiner(m));
         FinishSites();
-        Assert.AreEqual(before * 1.5f, s.Ore.ReserveOf(m), 10f);
+        Assert.AreEqual(before * 2f, s.Mining.OreRateOf(m), 0.001f);
         Assert.AreEqual(noise * 2f, s.Invasion.NoiseOf(m), 0.001f);
         int crystals = s.State.crystals;
         KeepMining(61f);
         Assert.AreEqual(crystals + 2, s.State.crystals, "30초마다 하나");
-    }
-
-    [Test]
-    public void CrystalVein_RunsOut()
-    {
-        s.State.ore = 5000f;
-        s.State.defenses = 3;
-        s.Construction.ClaimRegion(17);
-        s.Construction.ClaimRegion(22);
-        var (gx, gy) = s.Ore.DepositsIn(22, Deposit.Crystal)[0];
-        s.Construction.PlaceMiner(gx, gy);
-        FinishSites();
-        KeepMining(210f);
-        Assert.AreEqual(40, s.State.crystals);
-        Assert.IsNull(s.Map.MinerAt(gx, gy));
     }
 
     // 침공이 끼어들지 않게 정비 단계에 묶어 두고 캐기만 한다
@@ -122,7 +93,7 @@ public class MiningTests : SessionTestBase
     }
 
     [Test]
-    public void Depot_SpeedsUpNearbyMiners_WithoutMoreOre()
+    public void Depot_SpeedsUpNearbyMiners()
     {
         s.State.ore = 2000f;
         s.Config.hq.power = 20;
@@ -137,13 +108,11 @@ public class MiningTests : SessionTestBase
         Assert.AreEqual(2f, s.Mining.OreRateOf(far), 0.001f);
 
         near.level = 2;
-        float reserve = s.Ore.ReserveOf(near), ore = s.State.totalOreMined, crystal = near.crystalProgress;
-        float other = s.Ore.ReserveOf(far), rock = s.Mining.RockIncome;
+        float ore = s.State.totalOreMined, crystal = near.crystalProgress;
+        float rock = s.Mining.RockIncome;
         Run(1f);
-        float dug = reserve - s.Ore.ReserveOf(near);
-        Assert.AreEqual(5.2f, dug, 0.01f);
-        Assert.AreEqual(1.3f, near.crystalProgress - crystal, 0.01f, "빨리 마르는 만큼 결정도 빨리 찾는다");
-        Assert.AreEqual(dug + other - s.Ore.ReserveOf(far) + rock, s.State.totalOreMined - ore, 0.05f, "캔 만큼만 들어온다");
+        Assert.AreEqual(1.3f, near.crystalProgress - crystal, 0.01f, "결정도 빨리 찾는다");
+        Assert.AreEqual(5.2f + 2f + rock, s.State.totalOreMined - ore, 0.05f);
 
         foreach (var b in s.State.buildings) s.Construction.SetBuildingEnabled(b, false);
         Assert.AreEqual(4f, s.Mining.OreRateOf(near), 0.001f, "꺼진 창고");

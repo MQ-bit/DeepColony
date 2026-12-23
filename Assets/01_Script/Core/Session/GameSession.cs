@@ -40,7 +40,7 @@ namespace DeepColony.Core
                 }
             Map = new ColonyMap(config, State);
             Lab = new ResearchLab(config, State);
-            Ore = new OreField(config, State, Map, Lab);
+            Ore = new OreField(config, State, Map);
             State.regions[config.startRegion].claimed = true;
             State.crew = config.startCrew;
             if (config.mapSeed != 0) State.rng = unchecked(config.mapSeed * 2654435761u);
@@ -49,7 +49,7 @@ namespace DeepColony.Core
             Power = new PowerGrid(config, State, Map, Crew, Day, Lab);
             Factory = new MechFactory(config, State, Notices, Map, Crew, Power, Lab);
             Construction = new Construction(config, State, Notices, Map, Ore, Crew, Power, Factory, Lab);
-            Mining = new Mining(config, State, Notices, Map, Ore, Crew, Lab, Construction);
+            Mining = new Mining(config, State, Map, Ore, Crew, Lab);
             Invasion = new InvasionClock(config, State, Notices, Map);
             movement = new MechMovement(config, State, Map);
             Squad = new MechSquad(config, State, Notices, Map, Lab, movement, Factory);

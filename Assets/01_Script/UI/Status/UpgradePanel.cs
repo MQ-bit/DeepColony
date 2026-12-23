@@ -10,7 +10,18 @@ namespace DeepColony.Game
     {
         static readonly Research[] All = (Research[])Enum.GetValues(typeof(Research));
 
+        Research? cheapest;
+
         public UpgradePanel(GameHud hud) : base(hud) => Build(hud.Root.Q("upgrades"));
+
+        // 살 수 있는 것이 모두 빛나면 눈에 띄지 않아서 가장 싼 하나만 강조한다
+        public override void Refresh()
+        {
+            cheapest = null;
+            foreach (var r in All)
+                if (CanBuy(r) && (cheapest == null || S.Lab.CostOf(r) < S.Lab.CostOf(cheapest.Value))) cheapest = r;
+            base.Refresh();
+        }
 
         void Build(VisualElement panel)
         {
@@ -22,6 +33,12 @@ namespace DeepColony.Game
             Tip(rank, () => $"지금까지 캔 광물이 {S.Lab.NextRankOre:N0}이 되면 등급이 올라 얻는 광물이 ×{C.rankBonus} 늘어납니다");
 
             foreach (var r in All) Row(panel, r);
+
+            Button craft = null;
+            craft = Slot(panel, "upgrade craft", () => Craft(craft), () => St.HasHq && !S.Over);
+            Text(craft, "upgrade-name", () => $"결정 {C.crystalCraftCount}개 제조");
+            Price(craft, "ore", () => S.Lab.CrystalCraftCost, () => St.ore < S.Lab.CrystalCraftCost);
+            Tip(craft, () => $"광물을 결정으로 바꿉니다. 할 때마다 가격이 {100f * (C.crystalCraftMul - 1f):0}% 오릅니다");
 
             var next = Text(panel, "upgrade-next", NextText);
             Bind(() => Show(next, next.text != ""));
@@ -38,7 +55,8 @@ namespace DeepColony.Game
             Gauge(bottom, "gauge-thin", () => Saved(r));
             Price(bottom, "ore", () => S.Lab.CostOf(r), () => St.ore < S.Lab.CostOf(r));
             Price(bottom, "crystal", () => S.Lab.CrystalsOf(r), () => St.crystals < S.Lab.CrystalsOf(r));
-            Bind(() => b.EnableInClassList("ready", St.HasHq && !S.Over && Saved(r) >= 1f));
+            Bind(() => b.EnableInClassList("affordable", CanBuy(r)));
+            Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
             Tip(b, () => About(r));
         }
@@ -49,6 +67,15 @@ namespace DeepColony.Game
             Do(err);
             if (err == null) Pulse(row);
         }
+
+        void Craft(VisualElement row)
+        {
+            string err = S.Lab.CraftCrystals();
+            Do(err);
+            if (err == null) Pulse(row);
+        }
+
+        bool CanBuy(Research r) => St.HasHq && !S.Over && S.Lab.IsOpen(r) && Saved(r) >= 1f;
 
         // 광물과 결정 가운데 덜 모인 쪽
         float Saved(Research r)

@@ -28,22 +28,6 @@ public class TerrainTests : SessionTestBase
     }
 
     [Test]
-    public void Ground_DiffersBySpot_WithinSpread()
-    {
-        var game = new GameSession(new GameConfig { mapSeed = 5 });
-        var seen = new System.Collections.Generic.HashSet<int>();
-        for (int ly = 0; ly < 16; ly += 2)
-            for (int lx = 0; lx < 16; lx += 2)
-            {
-                if (game.Ore.DepositAt(32 + lx, 32 + ly) != Deposit.None) continue;
-                float amount = game.Ore.GroundAt(32 + lx, 32 + ly);
-                Assert.That(amount, Is.InRange(240f * 0.7f - 0.1f, 240f * 1.3f + 0.1f));
-                seen.Add((int)amount);
-            }
-        Assert.Greater(seen.Count, 30);
-    }
-
-    [Test]
     public void Terrain_SeedSweep_DeterministicVariedAndBuildable()
     {
         const int n = 40, per = 8;
