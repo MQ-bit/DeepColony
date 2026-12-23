@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:Style src="Login.uss" />
+  <ui:VisualElement name="login" class="hud login">
+    <ui:Label text="DEEP COLONY" class="login-title" />
+    <ui:VisualElement class="metal login-panel">
+      <ui:TextField name="email" label="이메일" max-length="254" class="field" />
+      <ui:TextField name="password" label="비밀번호" max-length="30" password="true" class="field" />
+      <ui:TextField name="nickname" label="닉네임" max-length="12" class="field hidden" />
+      <ui:Label name="message" class="login-message" />
+      <ui:Button name="submit" class="slot login-button login-submit" />
+      <ui:Button name="change" class="slot login-button" />
+    </ui:VisualElement>
+  </ui:VisualElement>
+</ui:UXML>

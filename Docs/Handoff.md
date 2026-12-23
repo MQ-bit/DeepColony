@@ -29,6 +29,7 @@ cd DeepColony
 - `setup.bat`은 커밋 검사 훅(`.husky/`)을 켠다. 클론마다 한 번만 실행하면 되고 .NET SDK가 있어야 한다.
 - Unity **6000.3.22f1**로 연다. 처음 열 때는 Library를 새로 만드느라 오래 걸린다.
 - 게임은 `Assets/00_Scene/SampleScene.unity`에서 Play로 실행한다.
+  - 빌드는 `LoginScene.unity`에서 시작하고, 로그인하면 SampleScene을 연다. 에디터에서는 SampleScene을 바로 실행해도 된다.
   - `BuildingDemo.unity`는 시설 모델을 확인하는 씬이다.
   - `UnitDemo.unity`는 메카 동작을 확인하는 씬이다.
   - `MonsterDemo.unity`는 몬스터 동작을 확인하는 씬이다.
@@ -56,6 +57,7 @@ cd DeepColony
 | `Ingame/Monster/`, `Ingame/Mech/` | 몬스터와 메카의 표시, 사격 효과, 맞고 죽는 반응 |
 | `Ingame/Effect/` | `FxPool` 탄·불꽃·파편, `AirFx` 연기와 불빛(파티클 두 개에 모아 그린다. 재질은 `Resources/BuildingFx.mat`), `Bursts` 폭발과 먼지 묶음 |
 | `Ingame/Sound/` | `SoundManager` 싱글톤이 효과음과 음악을 맡고, `Playlist`가 음악 3곡을 이어서 튼다. 음원은 `Assets/05_Audio/Resources/`에 있고 목록은 [Sounds.md](Sounds.md)에 있다 |
+| `Core/Account/`, `Outgame/Account/`, `UI/Login/` | 가입·로그인. `AccountRules` 입력 규칙, `Account` Supabase Auth 요청과 로그인한 계정, `SupabaseApi` 요청 보내기, `LoginScreen` 화면. 서버 SQL은 `supabase/migrations/`에 있다 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
 | `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
 | `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`), 업그레이드(`UpgradePanel`)와 일시정지·끝 화면(`GameScreens`) |
