@@ -82,7 +82,7 @@ namespace DeepColony.Game
                 head.SetParent(holder.transform, false);
                 head.position = new Vector3(basePos.x, stand != null ? WorldBounds(stand).max.y : basePos.y, basePos.z);
                 if (b.type == BuildingType.Mortar) MissilePod(head);
-                else if (b.type == BuildingType.Laser) LaserBarrel(head);
+                else if (b.type == BuildingType.Laser) LaserBarrel(head, b.level > 1);
                 else GunBarrels(head);
                 foreach (var r in head.GetComponentsInChildren<MeshRenderer>()) Paint(r, ColorOf(r.name, true, b.level));
             }
@@ -130,7 +130,7 @@ namespace DeepColony.Game
         public const int Coils = 4;
         public static readonly Vector3 LaserMuzzle = new Vector3(0f, 2f, 2.6f);
 
-        static void LaserBarrel(Transform head)
+        static void LaserBarrel(Transform head, bool strong)
         {
             var along = Quaternion.Euler(90f, 0f, 0f);
             Part(PrimitiveType.Cube, head, new Vector3(0f, 1.95f, -0.5f), new Vector3(1.7f, 1.4f, 2f));
@@ -147,6 +147,17 @@ namespace DeepColony.Game
                 bool tip = i == Coils - 1;
                 var coil = Part(tip ? PrimitiveType.Sphere : PrimitiveType.Cylinder, head, new Vector3(0f, 2f, 0.85f + i * 0.52f), tip ? Vector3.one * 0.85f : new Vector3(1.15f, 0.13f, 1.15f), Coil);
                 coil.transform.localRotation = along;
+            }
+            if (strong)
+            {
+                // 포구를 감싼 렌즈 테와 테를 붙드는 네 발
+                Part(PrimitiveType.Cylinder, head, new Vector3(0f, 2f, 2.15f), new Vector3(1.75f, 0.14f, 1.75f), Dark).transform.localRotation = along;
+                Part(PrimitiveType.Cylinder, head, new Vector3(0f, 2f, 2.3f), new Vector3(1.4f, 0.05f, 1.4f), Glow).transform.localRotation = along;
+                for (int i = 0; i < 4; i++)
+                {
+                    var claw = Quaternion.Euler(0f, 0f, 45f + 90f * i);
+                    Part(PrimitiveType.Cube, head, new Vector3(0f, 2f, 2.45f) + claw * Vector3.up * 0.85f, new Vector3(0.3f, 0.3f, 1.1f)).transform.localRotation = claw;
+                }
             }
             Pedestal(head);
         }

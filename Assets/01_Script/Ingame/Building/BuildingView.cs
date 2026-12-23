@@ -20,19 +20,18 @@ namespace DeepColony.Game
         readonly MonsterView monsters;
         readonly ScaffoldView scaffold;
         readonly BuildingModels models;
+        readonly LaserView lasers;
 
-        const float GunInterval = 0.14f, GunUpInterval = 0.09f, MortarKick = 0.45f, BeamPulse = 0.18f;
-        static readonly Color BeamColor = new Color(0.4f, 1.6f, 2.6f), BeamCore = new Color(2.2f, 2.6f, 2.6f);
+        const float GunInterval = 0.14f, GunUpInterval = 0.09f, MortarKick = 0.45f;
 
         public readonly Dictionary<Building, GameObject> Objects = new Dictionary<Building, GameObject>();
         readonly Dictionary<Building, Transform> gunHeads = new Dictionary<Building, Transform>();
         readonly Dictionary<Building, float> gunCooldown = new Dictionary<Building, float>();
         readonly Dictionary<Building, Enemy> targets = new Dictionary<Building, Enemy>();
-        readonly Dictionary<Building, Transform> beams = new Dictionary<Building, Transform>();
         readonly List<(Shell shell, Fx[] missiles)> flying = new List<(Shell, Fx[])>();
         float targetsAt = -1f;
 
-        public BuildingView(ViewStage stage, FxPool fx, Bursts bursts, MonsterView monsters, ScaffoldView scaffold, BuildingModels models)
+        public BuildingView(ViewStage stage, FxPool fx, Bursts bursts, MonsterView monsters, ScaffoldView scaffold, BuildingModels models, LaserView lasers)
         {
             this.stage = stage;
             s = stage.Session;
@@ -41,6 +40,7 @@ namespace DeepColony.Game
             this.monsters = monsters;
             this.scaffold = scaffold;
             this.models = models;
+            this.lasers = lasers;
         }
 
         public void RemoveUpgraded()
@@ -81,15 +81,14 @@ namespace DeepColony.Game
                     foreach (var r in head.GetComponentsInChildren<MeshRenderer>())
                         Paint(r, BuildingModels.ColorOf(r.name, lit, b.level));
                 if (b.type == BuildingType.Mortar) AimMortar(b, head, TargetOf(b));
-                else if (b.type == BuildingType.Laser) AimLaser(b, head, TargetOf(b));
+                else if (b.type == BuildingType.Laser) lasers.Sync(b, head, TargetOf(b));
                 else AimGun(b, head, TargetOf(b));
             });
             SyncShells();
             if (!rearranged) return;
             foreach (var b in new List<Building>(gunHeads.Keys))
                 if (!Objects.ContainsKey(b)) { gunHeads.Remove(b); gunCooldown.Remove(b); }
-            foreach (var b in new List<Building>(beams.Keys))
-                if (!Objects.ContainsKey(b)) { Kill(beams[b].gameObject); beams.Remove(b); }
+            lasers.Forget(b => !Objects.ContainsKey(b));
         }
 
         /// <summary>포탑이 겨누는 적. 찾으려면 모든 적을 훑는데 답은 시뮬레이션이 움직일 때만 달라져서, 그 사이에는 기억해 둔 것을 준다.</summary>
@@ -129,48 +128,6 @@ namespace DeepColony.Game
             float kick = left / MortarKick;
             var pod = head.GetChild(0);
             pod.localPosition = BuildingModels.PodPivot - pod.localRotation * Vector3.up * (0.5f * kick * kick);
-        }
-
-        void AimLaser(Building b, Transform head, Enemy target)
-        {
-            if (target != null) Face(head, monsters.AimPoint(target));
-            if (!Application.isPlaying) return;
-            bool firing = target != null && MonsterBattle.CanBeam(b);
-            if (!beams.TryGetValue(b, out var beam))
-            {
-                if (!firing) return;
-                beams[b] = beam = CreateBeam();
-            }
-            beam.gameObject.SetActive(firing);
-            if (!firing) return;
-            var muzzle = head.TransformPoint(BuildingModels.LaserMuzzle);
-            var to = monsters.AimPoint(target);
-            float width = (b.level > 1 ? 0.55f : 0.4f) * (1f + 0.15f * Mathf.Sin(Time.time * 40f));
-            beam.SetPositionAndRotation((muzzle + to) / 2f, Quaternion.FromToRotation(Vector3.up, to - muzzle));
-            // 기본 원기둥은 높이가 2다
-            beam.localScale = new Vector3(width, Vector3.Distance(muzzle, to) / 2f, width);
-            gunCooldown.TryGetValue(b, out float cd);
-            cd -= Time.deltaTime;
-            if (cd <= 0f)
-            {
-                cd = BeamPulse;
-                fx.Spawn(FxKind.Flash, to, 0.16f, 0.9f, BeamCore);
-                fx.Sparks(to, 3, 6f, BeamColor);
-                fx.HitMonster(target, muzzle, 0.15f);
-                SoundManager.Play(Sfx.Kestrel);
-            }
-            gunCooldown[b] = cd;
-        }
-
-        Transform CreateBeam()
-        {
-            var beam = Prim(PrimitiveType.Cylinder, stage.Surface, Vector3.zero, Vector3.one, BeamColor);
-            beam.name = "Beam";
-            Kill(beam.GetComponent<Collider>());
-            var r = beam.GetComponent<Renderer>();
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            return beam.transform;
         }
 
         void SyncShells()

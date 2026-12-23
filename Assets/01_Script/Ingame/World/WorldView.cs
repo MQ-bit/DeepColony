@@ -55,7 +55,7 @@ namespace DeepColony.Game
             hq = new HqView(stage, fx, bursts, monsters);
             scaffold = new ScaffoldView(stage, fx, air);
             var models = new BuildingModels(stage);
-            buildings = new BuildingView(stage, fx, bursts, monsters, scaffold, models);
+            buildings = new BuildingView(stage, fx, bursts, monsters, scaffold, models, new LaserView(stage, fx, air, monsters));
             miners = new MinerView(stage, fx, bursts, scaffold);
             buildingFx = new BuildingFx(stage, fx, air, hq, buildings, miners);
             powerLines = new PowerLineView(stage, air);

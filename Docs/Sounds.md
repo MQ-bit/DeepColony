@@ -4,7 +4,7 @@
 
 장면마다 게임 영상과 소리가 나는 시점은 [사운드 장면표](https://claude.ai/artifact/CpDfCoJLxPhGsazRSfdwf5)에서 본다(비공개 페이지라 만든 사람만 열 수 있다). 영상은 `d7b65f5` 커밋으로 찍어서 그 뒤에 들어온 추가 본부와 90초 침공 규칙은 나오지 않는다.
 
-- 효과음 35종, 음악은 평시와 전투 두 상황에 3곡씩
+- 효과음 36종, 음악은 평시와 전투 두 상황에 3곡씩
 - 순위: 1은 없으면 허전한 소리, 2는 있으면 좋은 소리, 3은 나중에 넣어도 되는 소리
 
 ## 게임에 넣은 방식
@@ -22,6 +22,7 @@
 | 레인저 사격 | Kestrel | laserRetro_004 | Kenney Sci-Fi Sounds |
 | 가디언 사격 | Bastion | HeavyShot_02 | 150 Combat Sound Effects |
 | 인페르노 화염 | Flame | thrusterFire_004 | Kenney Sci-Fi Sounds |
+| 레이저포 광선 | Beam | 직접 합성한 2초 반복음 | 없음 |
 | 메카 파괴 | MechDown | explosionCrunch_001 | Kenney Sci-Fi Sounds |
 | 러너 공격 | NibblerAttack | eat_03 | 80 CC0 creature SFX |
 | 스피터 공격 | SpitterAttack | spit_01 | 80 CC0 creature SFX |

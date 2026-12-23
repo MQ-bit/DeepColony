@@ -22,7 +22,8 @@ namespace DeepColony.Game
         const float Master = 0.75f, SfxVolume = 0.8f;
         // 포탑이 많아도 같은 소리는 이 간격보다 촘촘히 내지 않는다
         const float MinGap = 0.06f;
-        const float FlameHold = 0.2f, FlameFade = 0.1f;
+        const float LoopHold = 0.2f, LoopFade = 0.1f;
+        const float BeamVolume = 0.45f;
         const string MuteKey = "mute";
 
         // 음량은 원곡마다 다른 크기를 맞춘 값이다
@@ -38,8 +39,8 @@ namespace DeepColony.Game
         readonly float[] lastPlayed = new float[Enum.GetValues(typeof(Sfx)).Length];
         readonly Dictionary<object, bool> built = new Dictionary<object, bool>();
         Playlist calm, battle;
-        AudioSource flame;
-        float flameUntil;
+        AudioSource flame, beam;
+        float flameUntil, beamUntil;
         GameState seen;
         Phase phase;
 
@@ -52,9 +53,8 @@ namespace DeepColony.Game
                 lastPlayed[i] = -1f;
             }
             for (int i = 0; i < Voices; i++) voices[i] = AddSource();
-            flame = AddSource();
-            flame.clip = Resources.Load<AudioClip>("Sfx/Flame");
-            flame.loop = true;
+            flame = AddLoop("Flame");
+            beam = AddLoop("Beam");
             calm = new Playlist(AddSource(), Calm);
             battle = new Playlist(AddSource(), Battle);
             AudioListener.volume = PlayerPrefs.GetInt(MuteKey, 0) == 1 ? 0f : Master;
@@ -72,6 +72,14 @@ namespace DeepColony.Game
             return source;
         }
 
+        AudioSource AddLoop(string file)
+        {
+            var source = AddSource();
+            source.clip = Resources.Load<AudioClip>("Sfx/" + file);
+            source.loop = true;
+            return source;
+        }
+
         public static void Play(Sfx sfx, float volume = 1f)
         {
             if (Instance != null) Instance.PlayOne(sfx, volume);
@@ -80,7 +88,13 @@ namespace DeepColony.Game
         /// <summary>화염을 쏘는 동안 계속 부른다. 부르지 않으면 곧 꺼진다.</summary>
         public static void Flame()
         {
-            if (Instance != null) Instance.flameUntil = Time.unscaledTime + FlameHold;
+            if (Instance != null) Instance.flameUntil = Time.unscaledTime + LoopHold;
+        }
+
+        /// <summary>레이저를 쏘는 동안 계속 부른다. 부르지 않으면 곧 꺼진다.</summary>
+        public static void Beam()
+        {
+            if (Instance != null) Instance.beamUntil = Time.unscaledTime + LoopHold;
         }
 
         public static bool Muted => AudioListener.volume <= 0f;
@@ -130,7 +144,8 @@ namespace DeepColony.Game
             bool fighting = phase == Phase.Alarm || phase == Phase.Combat;
             calm.Sync(!fighting && !s.Over, dt);
             battle.Sync(fighting, dt);
-            BurnFlame(dt);
+            Hold(flame, flameUntil, 1f, dt);
+            Hold(beam, beamUntil, BeamVolume, dt);
         }
 
         void WatchSite(object site, bool done, bool fresh)
@@ -142,16 +157,16 @@ namespace DeepColony.Game
             else if (done && !was) PlayOne(Sfx.Built);
         }
 
-        void BurnFlame(float dt)
+        static void Hold(AudioSource loop, float until, float volume, float dt)
         {
-            bool on = Time.unscaledTime < flameUntil;
-            flame.volume = Mathf.MoveTowards(flame.volume, on ? EffectVolume : 0f, dt / FlameFade);
-            if (on && !flame.isPlaying)
+            bool on = Time.unscaledTime < until;
+            loop.volume = Mathf.MoveTowards(loop.volume, on ? EffectVolume * volume : 0f, dt / LoopFade);
+            if (on && !loop.isPlaying)
             {
-                flame.volume = 0f;
-                flame.Play();
+                loop.volume = 0f;
+                loop.Play();
             }
-            else if (!on && flame.volume <= 0f && flame.isPlaying) flame.Stop();
+            else if (!on && loop.volume <= 0f && loop.isPlaying) loop.Stop();
         }
 
 #if !UNITY_EDITOR
