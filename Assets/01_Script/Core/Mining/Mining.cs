@@ -3,7 +3,7 @@ using static DeepColony.Core.ColonyMap;
 
 namespace DeepColony.Core
 {
-    // 돌과 채굴기에서 광물·결정을 캔다.
+    // 돌과 채굴기에서 광물·결정을 캐고, 정제소에서 광물을 결정으로 바꾼다.
     public class Mining
     {
         readonly GameConfig config;
@@ -37,32 +37,13 @@ namespace DeepColony.Core
         public float OreRateOf(Miner m)
         {
             if (m.crystal) return 0f;
-            return BaseRate(m.region, m.onVein) * (m.level > 1 ? config.miner.upgradeOutputMul : 1f) * DigSpeedOf(m);
+            return BaseRate(m.region, m.onVein) * (m.level > 1 ? config.miner.upgradeOutputMul : 1f);
         }
 
         /// <summary>이 칸에 강화하지 않은 채굴기를 놓았을 때의 초당 광물.</summary>
         public float OreRateAt(int gx, int gy) => BaseRate(map.RegionOfCell(gx, gy), ore.DepositAt(gx, gy) == Deposit.Vein);
 
         float BaseRate(int region, bool vein) => config.tierRate[state.regions[region].tier] * (vein ? map.VeinBonus(region) : 1f) * lab.MineGain;
-
-        /// <summary>채굴기가 범위 안에 완전히 들어간 가장 가까운 켜진 채굴 가속기. 없으면 null.</summary>
-        public Building DepotFor(Miner m)
-        {
-            Building best = null;
-            float bestD = float.MaxValue;
-            foreach (var b in state.buildings)
-            {
-                if (b.type != BuildingType.Depot || !b.Active) continue;
-                var p = map.BuildingCenter(b);
-                float d = map.DistToArea(p.x, p.z, m.gx, m.gy, MinerSize, MinerSize);
-                if (d >= bestD || !map.Covers(p.x, p.z, config.Of(BuildingType.Depot).range, m.gx, m.gy, MinerSize, MinerSize)) continue;
-                bestD = d;
-                best = b;
-            }
-            return best;
-        }
-
-        public float DigSpeedOf(Miner m) => DepotFor(m) != null ? config.Of(BuildingType.Depot).digSpeed : 1f;
 
         public float OreIncome
         {
@@ -71,6 +52,24 @@ namespace DeepColony.Core
                 float r = RockIncome;
                 foreach (var m in state.miners) if (m.Active) r += OreRateOf(m);
                 return r;
+            }
+        }
+
+        /// <summary>정제소가 결정 하나를 만드는 시간(초).</summary>
+        public float RefineTime(int level) => config.Of(BuildingType.Depot).crystalInterval / level;
+
+        internal void StepRefineries(float dt)
+        {
+            float cost = config.Of(BuildingType.Depot).crystalOre;
+            foreach (var b in state.buildings)
+            {
+                if (b.type != BuildingType.Depot || !b.Active) continue;
+                float time = RefineTime(b.level);
+                b.produce = Math.Min(time, b.produce + dt);
+                if (b.produce < time - 1e-3f || state.ore < cost) continue;
+                b.produce = 0f;
+                state.ore -= cost;
+                state.crystals++;
             }
         }
 
@@ -97,7 +96,7 @@ namespace DeepColony.Core
             {
                 if (!m.Active) continue;
                 float interval = config.Of(m).crystalInterval;
-                if (m.crystal || m.level > 1) m.crystalProgress += dt * DigSpeedOf(m);
+                if (m.crystal || m.level > 1) m.crystalProgress += dt;
                 if (m.crystalProgress >= interval - 1e-3f)
                 {
                     m.crystalProgress -= interval;

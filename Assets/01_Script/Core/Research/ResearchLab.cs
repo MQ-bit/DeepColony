@@ -32,20 +32,6 @@ namespace DeepColony.Core
             while (state.totalOreMined >= NextRankOre) state.mineRank++;
         }
 
-        public float CrystalCraftCost => (float)Math.Round(config.crystalCraftOre * Math.Pow(config.crystalCraftMul, state.crystalCrafts));
-
-        public string CraftCrystals()
-        {
-            if (state.Over) return "게임이 끝났습니다";
-            if (!state.HasHq) return "본부가 부서졌습니다";
-            float cost = CrystalCraftCost;
-            if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
-            state.ore -= cost;
-            state.crystals += config.crystalCraftCount;
-            state.crystalCrafts++;
-            return null;
-        }
-
         public string BuyResearch(Research r)
         {
             if (state.Over) return "게임이 끝났습니다";
@@ -54,7 +40,7 @@ namespace DeepColony.Core
             float cost = CostOf(r);
             int crystals = CrystalsOf(r);
             if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
-            if (state.crystals < crystals) return $"결정 {crystals - state.crystals}개 부족";
+            if (state.crystals < crystals) return $"결정 {crystals - state.crystals}개 부족. 결정 정제소가 만듭니다";
             state.ore -= cost;
             state.crystals -= crystals;
             float hqBefore = HqMaxHp;

@@ -218,6 +218,15 @@ public class BalanceBotTests
             return G.crystals >= C.mechs[(int)MechType.Cinder].crystal ? MechType.Cinder : MechType.Kestrel;
         }
 
+        // 모자란 결정을 1분 안에 모을 만큼 정제소를 둔다. 이미 충분하면 모일 때까지 다른 데 쓴다
+        bool NeedRefinery(int lack)
+        {
+            var all = G.buildings.FindAll(b => b.type == BuildingType.Depot);
+            if (lack <= 0 || all.Exists(b => !b.Built) || all.Sum(b => 60f / S.Mining.RefineTime(b.level)) >= lack) return false;
+            var old = all.Find(b => b.level == 1);
+            return old != null ? S.Construction.UpgradeBuilding(old) == null : Place(BuildingType.Depot, S.Map.HqPos);
+        }
+
         bool NeedForce()
         {
             bool mech = MechTurn();
@@ -225,16 +234,16 @@ public class BalanceBotTests
             float unitCost = mech ? 180f : S.Construction.CostOf(BuildingType.Gun) + 50f;
             // 병력 하나를 더하는 것보다 연구가 광물값을 더 하면 연구를 산다
             bool Worth(Research r, float force) => S.Lab.IsOpen(r)
-                && C.researchStep[(int)r] * force * unitCost > S.Lab.CostOf(r) + (G.crystals < S.Lab.CrystalsOf(r) ? S.Lab.CrystalCraftCost : 0f);
+                && C.researchStep[(int)r] * force * unitCost > S.Lab.CostOf(r) + (G.crystals < S.Lab.CrystalsOf(r) ? (S.Lab.CrystalsOf(r) - G.crystals) * C.Of(BuildingType.Depot).crystalOre : 0f);
             if (S.State.HasHq && units > 0)
             {
                 foreach (var (r, force) in new[] { (mech ? Research.Mech : Research.Turret, (float)units), (Research.Mining, G.miners.Count * 0.7f), (Research.Armor, units * 0.4f),
                     (Research.Work, S.Crew.IdleCrew * 0.5f), (Research.Solar, Count(BuildingType.Solar) * 0.3f), (Research.Barrage, 2f), (Research.Bounty, S.WaveReward * 5f / unitCost) })
                 {
                     if (!Worth(r, force)) continue;
-                    if (G.crystals < S.Lab.CrystalsOf(r)) S.Lab.CraftCrystals();
-                    else S.Lab.BuyResearch(r);
-                    return true;
+                    if (S.Lab.BuyResearch(r) == null) return true;
+                    if (G.ore < S.Lab.CostOf(r)) return true;
+                    if (NeedRefinery(S.Lab.CrystalsOf(r) - G.crystals)) return true;
                 }
             }
             if (!mech)

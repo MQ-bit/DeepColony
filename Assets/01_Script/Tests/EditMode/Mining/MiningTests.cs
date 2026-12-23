@@ -93,32 +93,6 @@ public class MiningTests : SessionTestBase
     }
 
     [Test]
-    public void Depot_SpeedsUpNearbyMiners()
-    {
-        s.State.ore = 2000f;
-        s.Config.hq.power = 20;
-        Assert.IsNull(Mine(1, 1));
-        Assert.IsNull(Mine(3, 1));
-        FinishSites();
-        // far는 원에 걸치지만 완전히 들어가지는 않는다
-        Miner near = s.Map.MinerAt(Gx(1), Gy(1)), far = s.Map.MinerAt(Gx(3), Gy(1));
-        BuildAndFinish(0, 0, BuildingType.Depot);
-        BuildAndFinish(1, 0, BuildingType.Depot);
-        Assert.AreEqual(2.6f, s.Mining.OreRateOf(near), 0.001f, "둘이 겹쳐도 한 번만");
-        Assert.AreEqual(2f, s.Mining.OreRateOf(far), 0.001f);
-
-        near.level = 2;
-        float ore = s.State.totalOreMined, crystal = near.crystalProgress;
-        float rock = s.Mining.RockIncome;
-        Run(1f);
-        Assert.AreEqual(1.3f, near.crystalProgress - crystal, 0.01f, "결정도 빨리 찾는다");
-        Assert.AreEqual(5.2f + 2f + rock, s.State.totalOreMined - ore, 0.05f);
-
-        foreach (var b in s.State.buildings) s.Construction.SetBuildingEnabled(b, false);
-        Assert.AreEqual(4f, s.Mining.OreRateOf(near), 0.001f, "꺼진 창고");
-    }
-
-    [Test]
     public void Rocks_IdleRobotsMineNearestFirst_UntilRegionRunsOut()
     {
         float total = 0f;
@@ -171,5 +145,34 @@ public class MiningTests : SessionTestBase
         Assert.AreEqual(0f, s.State.rocks[pick]);
         Assert.AreEqual(nearest, s.Ore.HarvestCell, "다 캐면 가까운 돌로 돌아간다");
         Assert.IsNotNull(s.Mining.MineFirst(pick % side, pick / side), "돌이 없는 자리");
+    }
+
+    [Test]
+    public void Refinery_TurnsOreIntoCrystals_WaitsWhenPoor_AndDoublesWhenUpgraded()
+    {
+        s.State.ore = 5000f;
+        BuildAndFinish(0, 0, BuildingType.Depot);
+        var b = s.State.buildings[0];
+        var stats = s.Config.Of(BuildingType.Depot);
+        s.State.crew = 0;
+        s.State.ore = stats.crystalOre * 2f;
+        int crystals = s.State.crystals;
+        Run(stats.crystalInterval + 0.2f);
+        Assert.AreEqual(crystals + 1, s.State.crystals);
+        Assert.AreEqual(stats.crystalOre, s.State.ore, 0.01f);
+
+        s.State.ore = stats.crystalOre - 1f;
+        Run(stats.crystalInterval * 2f);
+        Assert.AreEqual(crystals + 1, s.State.crystals, "광물이 모자라면 기다린다");
+        s.State.ore = stats.crystalOre;
+        Run(0.1f);
+        Assert.AreEqual(crystals + 2, s.State.crystals, "기다린 만큼 몰아서 만들지 않는다");
+
+        s.State.ore = 5000f;
+        Assert.IsNull(s.Construction.SetBuildingEnabled(b, false));
+        Run(stats.crystalInterval * 2f);
+        Assert.AreEqual(crystals + 2, s.State.crystals, "끄면 멈춘다");
+        Assert.AreEqual(stats.crystalInterval / 2f, s.Mining.RefineTime(2));
+        Assert.IsNull(s.Construction.UpgradeBuilding(b));
     }
 }

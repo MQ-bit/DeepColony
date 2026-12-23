@@ -123,6 +123,7 @@ namespace DeepColony.Core
                 Notices.Add(State.crewOff > off ? "작업 로봇 완성 — 전력 부족으로 대기" : "작업 로봇 완성");
             }
             Mining.StepMiners(dt);
+            Mining.StepRefineries(dt);
             Lab.StepRank();
             State.bestIncome = Math.Max(State.bestIncome, Mining.OreIncome);
         }

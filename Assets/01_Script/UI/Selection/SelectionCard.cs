@@ -212,9 +212,9 @@ namespace DeepColony.Game
         {
             Card("Miner", () => m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}", () => m.Built ? RunState(m.linked, m.Active) : SiteState(m.builder, m.walk, m.build));
             Gauge(lines, "", () => 1f - m.harm / S.Lab.MaxHpOf(m), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(m) - m.harm)}/{S.Lab.MaxHpOf(m):0}");
-            if (m.crystal) Line(() => $"결정 {C.crystalMiner.crystalInterval / S.Mining.DigSpeedOf(m):0.#}초마다 1개");
+            if (m.crystal) Line(() => $"결정 {C.crystalMiner.crystalInterval:0.#}초마다 1개");
             else Line(() => $"{(m.onVein ? "황금 페라이트 · " : "")}광물 +{Rate(S.Mining.OreRateOf(m))}/초");
-            if (m.level > 1) Line(() => $"결정 {C.miner.crystalInterval / S.Mining.DigSpeedOf(m):0}초마다 1개");
+            if (m.level > 1) Line(() => $"결정 {C.miner.crystalInterval:0}초마다 1개");
             Line(() => $"진동 {S.Invasion.NoiseOf(m):0.#}/초 · 전력 {S.Power.PowerOf(m)}");
             if (!m.crystal && m.level == 1)
             {
@@ -228,7 +228,7 @@ namespace DeepColony.Game
         void BuildingCard(Building b)
         {
             var stats = C.Of(b.type);
-            bool levels = b.type == BuildingType.Gun || b.type == BuildingType.Solar;
+            bool levels = Construction.CanUpgrade(b.type);
             Card(b.type.ToString(), () => Names.Of(b.type) + (levels ? $" Lv{b.level}" : ""), () => b.Built ? RunState(b.linked, b.Active) : SiteState(b.builder, b.walk, b.build));
             Gauge(lines, "", () => 1f - b.harm / S.Lab.MaxHpOf(b), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(b) - b.harm)}/{S.Lab.MaxHpOf(b):0}");
             Line(() => b.type switch
@@ -237,13 +237,18 @@ namespace DeepColony.Game
                 BuildingType.Solar => $"지금 전력 +{S.Power.SolarOf(b)} (낮 +{S.Power.SolarPower(b.level, false)} · 밤 +{S.Power.SolarPower(b.level, true)})",
                 BuildingType.Battery => $"저장 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0} (저장소 전체) · 부족할 때 +{stats.batteryOutput}",
                 BuildingType.Cooler => $"{menu.EffectOf(b.type)} (모두 합쳐 -{100f * (1f - S.Invasion.NoiseLeft):0}%)",
-                BuildingType.Depot => $"가까운 채굴기 {St.miners.FindAll(m => m.Active && S.Mining.DepotFor(m) == b).Count}대가 {100f * (stats.digSpeed - 1f):0}% 빨리 캡니다",
+                BuildingType.Depot => $"광물 {stats.crystalOre:0}으로 결정 1개, {S.Mining.RefineTime(b.level):0.#}초마다",
                 _ => menu.EffectOf(b.type)
             });
+            if (b.type == BuildingType.Depot)
+            {
+                Gauge(lines, "gauge-thin", () => b.produce / S.Mining.RefineTime(b.level));
+                Line(() => b.Active && St.ore < stats.crystalOre ? "<color=#ffae3b>광물이 모자라 기다리는 중</color>" : "");
+            }
             if (S.Power.PowerOf(b) > 0) Line(() => $"전력 {S.Power.PowerOf(b)}");
             if (levels && b.level == 1)
             {
-                var up = Act(actions, "upgrade", () => b.type == BuildingType.Gun ? $"강화\n<size=11><color=#a3adc8>초당 {S.Lab.GunDps(2):0.#} 피해</color></size>" : "강화\n<size=11><color=#a3adc8>출력 2배</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
+                var up = Act(actions, "upgrade", () => b.type == BuildingType.Gun ? $"강화\n<size=11><color=#a3adc8>초당 {S.Lab.GunDps(2):0.#} 피해</color></size>" : b.type == BuildingType.Solar ? "강화\n<size=11><color=#a3adc8>출력 2배</color></size>" : "강화\n<size=11><color=#a3adc8>속도 2배</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
                 Prices(up, stats.upgradeOre, stats.upgradeCrystal, stats.upgradePower);
             }
             if (b.type == BuildingType.RepairBay) Production(b);

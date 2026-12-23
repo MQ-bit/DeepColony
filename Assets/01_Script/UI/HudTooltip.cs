@@ -9,7 +9,7 @@ namespace DeepColony.Game
     {
         readonly VisualElement root;
         readonly Label label;
-        VisualElement tipAt;
+        VisualElement tipAt, beside;
         Func<string> tipText;
 
         public HudTooltip(VisualElement root)
@@ -20,10 +20,10 @@ namespace DeepColony.Game
             label.RegisterCallback<GeometryChangedEvent>(_ => Place());
         }
 
-        public void Attach(VisualElement e, Func<string> text)
+        public void Attach(VisualElement e, Func<string> text, VisualElement besides = null)
         {
             e.pickingMode = PickingMode.Position;
-            e.RegisterCallback<PointerEnterEvent>(_ => { tipAt = e; tipText = text; Refresh(); });
+            e.RegisterCallback<PointerEnterEvent>(_ => { tipAt = e; beside = besides; tipText = text; Refresh(); });
             e.RegisterCallback<PointerLeaveEvent>(_ => { if (tipAt == e) tipAt = null; Refresh(); });
         }
 
@@ -41,6 +41,12 @@ namespace DeepColony.Game
             if (tipAt == null) return;
             Rect at = tipAt.worldBound, area = root.worldBound;
             Vector2 size = label.layout.size;
+            if (beside != null)
+            {
+                label.style.left = beside.worldBound.x - size.x - 4f;
+                label.style.top = at.y;
+                return;
+            }
             label.style.left = Mathf.Min(at.x, area.width - size.x - 8f);
             label.style.top = at.yMax + 4f + size.y > area.height ? at.y - size.y - 4f : at.yMax + 4f;
         }

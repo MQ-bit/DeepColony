@@ -20,11 +20,6 @@ namespace DeepColony.Core
         public int researchFreeLevels = 3;
         public int researchCrystalStep = 5;
 
-        /// <summary>결정 한 묶음을 제조하는 광물. 제조할 때마다 crystalCraftMul배가 된다.</summary>
-        public float crystalCraftOre = 200f;
-        public float crystalCraftMul = 1.1f;
-        public int crystalCraftCount = 5;
-
         /// <summary>누적 채굴량이 이만큼이면 채굴 등급 1. 다음 등급마다 rankOreMul배가 필요하다.</summary>
         public float rankOre = 500f;
         public float rankOreMul = 4f;
@@ -63,7 +58,7 @@ namespace DeepColony.Core
             new BuildingStats { ore = 125f, power = 1, hp = 170f, buildTime = 5f, noiseCut = 0.15f },
             new BuildingStats { ore = 100f, power = 1, hp = 40f, buildTime = 3.6f, range = 60f, alarmBonus = 5f },
             new BuildingStats { ore = 150f, power = 2, hp = 250f, buildTime = 8.6f, range = 6f, repairHps = 4f },
-            new BuildingStats { ore = 150f, power = 1, hp = 150f, buildTime = 9.3f, range = 14f, digSpeed = 1.3f },
+            new BuildingStats { ore = 150f, power = 2, hp = 150f, buildTime = 9.3f, upgradeOre = 150f, upgradePower = 1, crystalOre = 40f, crystalInterval = 10f },
             new BuildingStats { ore = 100f, power = 1, hp = 80f, buildTime = 4.3f, crewCap = 4 },
             new BuildingStats { ore = 50f, hp = 80f, buildTime = 3.6f, powerRange = 14f, batteryCapacity = 160f, batteryOutput = 3 },
             new BuildingStats { ore = 20f, hp = 30f, buildTime = 4f, powerRange = 16f },

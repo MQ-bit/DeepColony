@@ -99,7 +99,8 @@ namespace DeepColony.Game
             });
         }
 
-        protected void Tip(VisualElement e, Func<string> text) => hud.Tooltip.Attach(e, text);
+        /// <summary>besides를 주면 말풍선을 그 왼쪽에 띄워 아랫줄을 가리지 않는다.</summary>
+        protected void Tip(VisualElement e, Func<string> text, VisualElement besides = null) => hud.Tooltip.Attach(e, text, besides);
 
         protected void Prices(VisualElement parent, float ore, int crystal = 0, int power = 0, int crew = 0)
         {

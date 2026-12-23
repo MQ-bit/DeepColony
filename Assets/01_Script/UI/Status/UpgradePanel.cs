@@ -10,8 +10,6 @@ namespace DeepColony.Game
     {
         static readonly Research[] All = (Research[])Enum.GetValues(typeof(Research));
 
-        const long HoldDelayMs = 400, HoldRepeatMs = 120;
-
         Research? cheapest;
         bool folded;
 
@@ -34,22 +32,20 @@ namespace DeepColony.Game
             Text(rank, "upgrade-effect", () => Times(S.Lab.RankBonus));
             Icon(rank, "arrow");
             Bind(() => rank.EnableInClassList("folded", folded));
-            Tip(rank, () => $"지금까지 캔 광물 {Num(St.totalOreMined)} / {Num(S.Lab.NextRankOre)}\n다 채우면 등급이 올라 얻는 광물이 ×{C.rankBonus} 늘어납니다\n<color=#a3adc8>누르면 목록을 {(folded ? "펼칩니다" : "접습니다")}</color>");
+            Tip(rank, () => $"지금까지 캔 광물 {Num(St.totalOreMined)} / {Num(S.Lab.NextRankOre)}\n다 채우면 등급이 올라 얻는 광물이 ×{C.rankBonus} 늘어납니다\n<color=#a3adc8>누르면 목록을 {(folded ? "펼칩니다" : "접습니다")}</color>", panel);
 
             var list = Box(panel, "upgrade-list");
             Bind(() => Show(list, !folded));
-            // 등급이 올라 줄이 늘어도 제조 버튼이 밀리지 않게 목록보다 위에 둔다
-            CraftRow(list);
-            foreach (var r in All) Row(list, r);
+            foreach (var r in All) Row(list, r, panel);
 
             var next = Text(panel, "upgrade-next", () => folded && St.HasHq ? $"살 수 있는 업그레이드 {Array.FindAll(All, CanBuy).Length}개" : NextText());
             Bind(() => Show(next, next.text != ""));
         }
 
-        void Row(VisualElement panel, Research r)
+        void Row(VisualElement list, Research r, VisualElement panel)
         {
             Button b = null;
-            b = Slot(panel, "upgrade", () => Buy(r, b), () => St.HasHq && !S.Over);
+            b = Slot(list, "upgrade", () => Buy(r, b), () => St.HasHq && !S.Over);
             Gauge(b, "upgrade-fill", () => Saved(r));
             Text(b, "upgrade-name", () => $"{Names.Of(r)} <color=#a3adc8>{S.Lab.LevelOf(r)}</color>");
             Price(b, "ore", () => S.Lab.CostOf(r), () => St.ore < S.Lab.CostOf(r));
@@ -57,53 +53,12 @@ namespace DeepColony.Game
             Bind(() => b.EnableInClassList("affordable", CanBuy(r)));
             Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
-            Tip(b, () => $"<color=#62e67c>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.BonusOf(r) * S.Lab.StepOf(r))}</color>\n{About(r)}");
+            Tip(b, () => $"<color=#62e67c>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.BonusOf(r) * S.Lab.StepOf(r))}</color>\n{About(r)}", panel);
         }
 
         void Buy(Research r, VisualElement row)
         {
             string err = S.Lab.BuyResearch(r);
-            Do(err);
-            if (err == null) Pulse(row);
-        }
-
-        void CraftRow(VisualElement panel)
-        {
-            Button b = null;
-            bool held = false;
-            b = Slot(panel, "upgrade", () =>
-            {
-                // 누르고 있다가 뗀 클릭으로 한 번 더 사지 않는다
-                if (!held) Craft(b);
-            }, () => St.HasHq && !S.Over);
-            Text(b, "upgrade-name", () => $"결정 {C.crystalCraftCount}개 제조");
-            Price(b, "ore", () => S.Lab.CrystalCraftCost, () => St.ore < S.Lab.CrystalCraftCost);
-            Tip(b, () => $"광물을 결정으로 바꿉니다. 할 때마다 가격이 {100f * (C.crystalCraftMul - 1f):0}% 오릅니다\n누르고 있으면 계속 제조합니다");
-
-            IVisualElementScheduledItem repeat = null;
-            repeat = b.schedule.Execute(() =>
-            {
-                if (Game.Paused || St.ore < S.Lab.CrystalCraftCost) { repeat.Pause(); return; }
-                held = true;
-                Craft(b);
-                SoundManager.Play(Sfx.Click);
-                hud.Refresh();
-            }).Every(HoldRepeatMs);
-            repeat.Pause();
-            // Button이 누름 이벤트를 먼저 가로채므로 내려가는 단계에서 받는다
-            b.RegisterCallback<PointerDownEvent>(e =>
-            {
-                held = false;
-                if (e.button == 0) repeat.ExecuteLater(HoldDelayMs);
-            }, TrickleDown.TrickleDown);
-            b.RegisterCallback<PointerUpEvent>(_ => repeat.Pause(), TrickleDown.TrickleDown);
-            b.RegisterCallback<PointerLeaveEvent>(_ => repeat.Pause());
-            b.RegisterCallback<PointerCaptureOutEvent>(_ => repeat.Pause());
-        }
-
-        void Craft(VisualElement row)
-        {
-            string err = S.Lab.CraftCrystals();
             Do(err);
             if (err == null) Pulse(row);
         }

@@ -60,7 +60,6 @@ namespace DeepColony.Game
                 if (!look.skin.isVisible) continue;
                 float seed = b.gx * 0.37f + b.gy * 0.61f;
                 if (b.Active) Operate(b, look, seed);
-                else if (look.arc != null) look.arc.enabled = false;
                 if (b.harm > 0f) Burn(BodyBounds(look), 1f - b.harm / s.Lab.MaxHpOf(b), seed);
             }
             foreach (var kv in miners.Objects)
@@ -118,7 +117,10 @@ namespace DeepColony.Game
                     Assemble(look, w, h, b.queue.Count > 0, seed);
                     break;
                 case BuildingType.Depot:
-                    StorePower(look, w, seed);
+                    if (s.State.ore < s.Config.Of(BuildingType.Depot).crystalOre) break;
+                    var roof = at + Vector3.up * BodyBounds(look).size.y;
+                    if (Every(0.5f, seed)) air.Glow(roof, Vector3.zero, w * 0.55f, 0.8f, CrystalColor);
+                    if (Every(0.3f, seed)) air.Smoke(at + new Vector3(-0.3f * w, BodyBounds(look).size.y * 0.6f, 0.3f * w), Drift(1.7f), w * 0.22f, 1.3f, SteamColor);
                     break;
                 case BuildingType.LandingPad:
                     if (!Every(0.14f, seed)) break;
@@ -126,44 +128,6 @@ namespace DeepColony.Game
                     air.Glow(at + new Vector3(Mathf.Cos(turn) * w * 0.42f, BodyBounds(look).size.y + 0.2f, Mathf.Sin(turn) * h * 0.42f), Vector3.zero, 1.3f, 0.7f, LampAmber);
                     break;
             }
-        }
-
-        // 전기가 지붕을 감아 돌며 가운데로 모이고 번개가 튄다
-        void StorePower(StructureLook look, float w, float seed)
-        {
-            var core = look.transform.position + Vector3.up * (BodyBounds(look).size.y + 0.3f);
-            float spin = (Time.time + seed) * 4f, reach = 1f - Mathf.Repeat(Time.time + seed, 1.6f) / 1.6f;
-            if (Every(0.03f, 0f))
-                for (int i = 0; i < 3; i++)
-                {
-                    float angle = spin + i * Mathf.PI * 2f / 3f;
-                    air.Glow(core + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (w * 0.6f * reach), Vector3.zero, 0.8f, 0.5f, PowerColor);
-                }
-            if (Every(0.4f, seed)) air.Glow(core, Vector3.zero, w * (0.9f - 0.5f * reach), 0.6f, PowerColor);
-
-            if (look.arc == null) look.arc = CreateArc(look.transform);
-            var arc = look.arc;
-            arc.enabled = Mathf.Repeat(Time.time + seed, 0.8f) < 0.4f;
-            if (!arc.enabled || !Every(0.06f, 0f)) return;
-            float side = Random.Range(0f, Mathf.PI * 2f);
-            var end = core + new Vector3(Mathf.Cos(side) * w * 0.5f, -0.8f, Mathf.Sin(side) * w * 0.5f);
-            for (int i = 0; i < arc.positionCount; i++)
-            {
-                float u = i / (arc.positionCount - 1f);
-                arc.SetPosition(i, Vector3.Lerp(core, end, u) + Random.insideUnitSphere * (0.45f * Mathf.Sin(u * Mathf.PI)));
-            }
-        }
-
-        LineRenderer CreateArc(Transform parent)
-        {
-            var arc = new GameObject("Arc").AddComponent<LineRenderer>();
-            arc.transform.SetParent(parent, false);
-            arc.sharedMaterial = GlowMaterial;
-            arc.positionCount = 7;
-            arc.widthMultiplier = 0.16f;
-            SetColor(arc, new Color(0.35f, 0.95f, 2.2f), true);
-            arc.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return arc;
         }
 
         // 로봇 팔 두 개가 부품을 한 단씩 쌓으며 용접한다. 만들거나 고칠 것이 없으면 멈춰 있다

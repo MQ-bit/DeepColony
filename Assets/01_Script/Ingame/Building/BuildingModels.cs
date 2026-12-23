@@ -46,7 +46,10 @@ namespace DeepColony.Game
                     case BuildingType.Cooler: main = Model(art.cooler, holder.transform, basePos, cell * 0.9f); break;
                     case BuildingType.Radar: main = Model(art.radar, holder.transform, basePos, cell * 0.7f); break;
                     case BuildingType.RepairBay: main = Model(art.repairBay, holder.transform, basePos, cell * 0.95f); break;
-                    case BuildingType.Depot: main = Model(art.depot, holder.transform, basePos, cell * 0.95f); break;
+                    case BuildingType.Depot:
+                        main = Model(art.depot, holder.transform, basePos, cell * 0.95f);
+                        Crystals(holder.transform, main != null ? new Vector3(basePos.x, WorldBounds(main).max.y - 0.1f, basePos.z) : basePos, b.level);
+                        break;
                     case BuildingType.Hq:
                         main = Model(art.hq, holder.transform, basePos, cell);
                         if (main != null) Model(art.hqRoof, holder.transform, new Vector3(basePos.x, WorldBounds(main).max.y - 0.05f, basePos.z), cell * 0.85f, 225f);
@@ -90,6 +93,19 @@ namespace DeepColony.Game
             }
             look.skin = holder.GetComponentInChildren<Renderer>();
             return holder;
+        }
+
+        // 정제소 지붕의 결정. 강화하면 늘어난다
+        static void Crystals(Transform parent, Vector3 top, int level)
+        {
+            for (int i = 0; i < 1 + level; i++)
+            {
+                float turn = i * Mathf.PI * 2f / (1 + level), tall = i == 0 ? 2.4f : 1.7f;
+                var at = top + new Vector3(Mathf.Cos(turn) * 0.6f, tall * 0.35f, Mathf.Sin(turn) * 0.6f);
+                var shard = Prim(PrimitiveType.Cube, parent, at, new Vector3(0.6f, tall, 0.6f), CrystalColor);
+                shard.transform.rotation = Quaternion.Euler(Mathf.Sin(turn) * 16f, 45f + i * 25f, -Mathf.Cos(turn) * 16f);
+                Kill(shard.GetComponent<Collider>());
+            }
         }
 
         // 1x1칸에 서는 가는 철탑. 원래 모델은 넓어서 가로만 줄인다

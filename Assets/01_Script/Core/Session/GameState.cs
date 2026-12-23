@@ -60,8 +60,6 @@ namespace DeepColony.Core
         public float totalOreMined;
         /// <summary>누적 채굴량으로 오르는 등급. 내려가지 않는다.</summary>
         public int mineRank;
-        /// <summary>결정을 제조한 횟수. 할 때마다 가격이 오른다.</summary>
-        public int crystalCrafts;
         /// <summary>이번 판에서 가장 높았던 초당 광물 수입.</summary>
         public float bestIncome;
         public string lastDamageCause = "";

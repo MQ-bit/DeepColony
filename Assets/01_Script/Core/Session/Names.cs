@@ -12,7 +12,7 @@ namespace DeepColony.Core
             BuildingType.Cooler => "진동 흡수기",
             BuildingType.Radar => "레이더 탑",
             BuildingType.RepairBay => "메카 공장",
-            BuildingType.Depot => "채굴 가속기",
+            BuildingType.Depot => "결정 정제소",
             BuildingType.Hq => "추가 본부",
             _ => "격납고"
         };

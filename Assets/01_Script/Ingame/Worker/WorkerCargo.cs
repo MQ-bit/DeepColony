@@ -9,15 +9,13 @@ namespace DeepColony.Game
     // 채광과 운반 연출. 광물은 GameSession이 캐는 즉시 더하므로, 여기서 늦거나 빨라도 수입은 달라지지 않는다
     public class WorkerCargo
     {
-        static readonly Color ChargeColor = new Color(0.35f, 0.8f, 1f);
-
         readonly GameSession s;
         readonly ArtSet art;
         readonly ViewStage stage;
         readonly FxPool fx;
         readonly Bursts bursts;
 
-        const float DigTime = 4f, UnloadTime = 0.6f, ChargeTime = 1.4f;
+        const float DigTime = 4f, UnloadTime = 0.6f;
 
         public WorkerCargo(ViewStage stage, FxPool fx, Bursts bursts)
         {
@@ -53,16 +51,11 @@ namespace DeepColony.Game
             !(bot.job is Miner m) ? (StoneChip, StoneTint) : m.crystal ? (CrystalColor, CrystalTint) : (OreChip, OreTint);
 
         // 본부 정면에서만 받는다. 아무 벽이나 받으면 바로 옆 돌은 나르는 모습 없이 던져 넣게 된다
-        (Vector2Int site, (int w, int h) size) HqSite()
+        public (Vector2Int site, (int w, int h) size) DropSite()
         {
             stage.PointToCell(stage.Hq, out int x, out int y);
             return (new Vector2Int(x - ColonyMap.HqSize / 2, y - ColonyMap.HqSize / 2), (ColonyMap.HqSize, 1));
         }
-
-        Building DepotOf(WorkerBot bot) => bot.job is Miner m ? s.Mining.DepotFor(m) : null;
-
-        public (Vector2Int site, (int w, int h) size) DropSite(WorkerBot bot) =>
-            DepotOf(bot) is Building d ? (new Vector2Int(d.gx, d.gy), ColonyMap.SizeOf(d.type)) : HqSite();
 
         // 다른 일을 맡으면 들고 있던 돌은 내려놓는다
         public void Drop(WorkerBot bot)
@@ -73,7 +66,7 @@ namespace DeepColony.Game
             fx.Sparks(bot.cargo.transform.position, 4, 2.5f, StoneChip);
         }
 
-        /// <summary>돌이나 광석을 파서 등에 싣거나, 본부 앞이나 채굴 가속기에서 내려놓는다. 가속기에서는 충전도 한다. 몸이 떨리는 만큼을 돌려준다.</summary>
+        /// <summary>돌이나 광석을 파서 등에 싣거나, 본부 앞에서 내려놓는다. 몸이 떨리는 만큼을 돌려준다.</summary>
         public Vector3 Dig(WorkerBot bot, Vector3 look, float dt)
         {
             var (chip, tint) = OreOf(bot);
@@ -81,9 +74,7 @@ namespace DeepColony.Game
             var pack = bot.cargo.transform.position;
             if (bot.carrying)
             {
-                bool charging = DepotOf(bot) != null;
-                if (charging && Every(0.15f, bot.t.GetInstanceID() * 0.07f)) fx.Sparks(pack, 2, 2.5f, ChargeColor);
-                if (bot.dig < (charging ? ChargeTime : UnloadTime)) return Vector3.zero;
+                if (bot.dig < UnloadTime) return Vector3.zero;
                 bot.dig = 0f;
                 bot.carrying = false;
                 bot.cargo.SetActive(false);

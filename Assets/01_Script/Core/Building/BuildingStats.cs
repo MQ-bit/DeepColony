@@ -20,7 +20,7 @@ namespace DeepColony.Core
 
         /// <summary>전력을 나눠 주는 반경. 건물이 원 안에 완전히 들어가야 켜진다.</summary>
         public float powerRange;
-        /// <summary>능력이 닿는 거리. 기관포 사거리, 레이더 탐지, 메카 공장 수리, 채굴 가속기에 쓴다.</summary>
+        /// <summary>능력이 닿는 거리. 기관포 사거리, 레이더 탐지, 메카 공장 수리에 쓴다.</summary>
         public float range;
 
         public float dps;
@@ -35,9 +35,11 @@ namespace DeepColony.Core
         public float alarmBonus;
         /// <summary>가까운 메카를 1초에 고치는 체력.</summary>
         public float repairHps;
-        /// <summary>가까운 채굴기가 캐는 속도에 곱한다.</summary>
-        public float digSpeed;
         /// <summary>늘려 주는 인구(작업 로봇과 메카에 탄 로봇) 상한.</summary>
         public int crewCap;
+        /// <summary>결정 하나를 만드는 데 쓰는 광물.</summary>
+        public float crystalOre;
+        /// <summary>결정 하나를 만드는 시간(초). 강화하면 절반이 된다.</summary>
+        public float crystalInterval;
     }
 }

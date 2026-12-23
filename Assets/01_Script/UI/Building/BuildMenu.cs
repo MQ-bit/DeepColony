@@ -159,7 +159,7 @@ namespace DeepColony.Game
                 case BuildingType.Cooler: return $"채굴 진동 -{b.noiseCut * 100f:0}%, 침공이 늦게 옴";
                 case BuildingType.Radar: return $"경보 +{b.alarmBonus}초 (한 번만), 침공 방향·먼 적 표시";
                 case BuildingType.RepairBay: return $"메카 생산, 가까운 메카 수리 (+{b.repairHps} HP/초)";
-                case BuildingType.Depot: return $"가까운 채굴기 속도 +{100f * (b.digSpeed - 1f):0}% (한 번만)";
+                case BuildingType.Depot: return $"광물 {b.crystalOre:0}으로 결정 1개, {S.Mining.RefineTime(1):0.#}초마다";
                 case BuildingType.Hq: return $"전력 +{C.hq.power}, 로봇 생산과 업그레이드";
                 default: return $"로봇·메카 인구 상한 +{b.crewCap}";
             }

@@ -11,7 +11,6 @@ namespace DeepColony.Game
         public Renderer skin;
         public Bounds body;
         public Transform drill, arms, stack, gauge;
-        public LineRenderer arc;
         public (int lamps, Color lit) charge;
     }
 }

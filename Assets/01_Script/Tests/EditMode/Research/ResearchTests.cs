@@ -75,23 +75,6 @@ public class ResearchTests : SessionTestBase
     }
 
     [Test]
-    public void CraftCrystals_TradesOre_AndGetsPricier()
-    {
-        s.State.ore = 420f;
-        int crystals = s.State.crystals;
-        Assert.IsNull(s.Lab.CraftCrystals());
-        Assert.AreEqual(crystals + 5, s.State.crystals);
-        Assert.AreEqual(220f, s.State.ore, 0.01f);
-        Assert.AreEqual(220f, s.Lab.CrystalCraftCost);
-        Assert.IsNull(s.Lab.CraftCrystals());
-        Assert.IsNotNull(s.Lab.CraftCrystals(), "광물 부족");
-        Assert.AreEqual(crystals + 10, s.State.crystals);
-        s.State.hqLost = true;
-        s.State.ore = 1000f;
-        Assert.IsNotNull(s.Lab.CraftCrystals(), "본부가 없으면 못 만든다");
-    }
-
-    [Test]
     public void MineRank_RaisesIncome_AndOpensUpgrades()
     {
         s.State.ore = 5000f;
@@ -166,6 +149,7 @@ public class ResearchTests : SessionTestBase
         BuildAndFinish(0, 0, BuildingType.RepairBay);
         s.State.ore = 5000f;
         Assert.IsNull(s.Lab.BuyResearch(Research.Mining));
+        BuildAndFinish(0, 2, BuildingType.Depot);
         Run(0.1f);
         Assert.IsNull(s.Goals.GoalText);
         Assert.AreEqual(1, s.Notices.FindAll(n => n.Contains("오래 버티세요")).Count);

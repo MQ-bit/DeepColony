@@ -33,7 +33,7 @@ namespace DeepColony.Game
                 if (now > shown + 0.05f) Pulse(income);
                 shown = now;
             });
-            Cell(left, "crystal", () => $"{St.crystals}", () => "결정. 스피터·브루트·글라이더를 잡거나 제노 결정맥에서 얻습니다");
+            Cell(left, "crystal", () => $"{St.crystals}", () => "결정. 스피터·브루트·글라이더를 잡거나 제노 결정맥에서 얻고, 결정 정제소가 광물로 만듭니다");
             Cell(left, "power", () => $"{S.Power.PowerUsed}/{S.Power.PowerSupply}", () => $"전력 {S.Power.PowerSupply} 가운데 {S.Power.PowerUsed}을 쓰고 있습니다", () => S.Power.PowerUsed >= S.Power.PowerSupply);
             var battery = Cell(left, "battery", () => $"{Mathf.FloorToInt(St.stored)}", () => $"저장한 전력 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0}");
             Bind(() => Show(battery, S.Power.BatteryCapacity > 0f));

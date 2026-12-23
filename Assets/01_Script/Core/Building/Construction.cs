@@ -154,10 +154,12 @@ namespace DeepColony.Core
             return null;
         }
 
+        public static bool CanUpgrade(BuildingType t) => t is BuildingType.Gun or BuildingType.Solar or BuildingType.Depot;
+
         public string UpgradeBuilding(Building b)
         {
             if (state.Over) return "게임이 끝났습니다";
-            if (b.type != BuildingType.Gun && b.type != BuildingType.Solar) return "강화할 수 없는 시설입니다";
+            if (!CanUpgrade(b.type)) return "강화할 수 없는 시설입니다";
             if (b.level > 1) return "이미 강화했습니다";
             if (!b.Built) return "건설 중입니다";
             float cost = config.Of(b.type).upgradeOre;

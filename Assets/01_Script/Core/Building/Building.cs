@@ -21,7 +21,7 @@ namespace DeepColony.Core
         public float spent;
         /// <summary>전력 부족으로 꺼졌다. 여유가 생기면 저절로 다시 켜진다.</summary>
         public bool starved;
-        /// <summary>생산 대기열. 맨 앞을 produce초째 만드는 중이다.</summary>
+        /// <summary>생산 대기열. 맨 앞을 produce초째 만드는 중이다. 정제소는 대기열 없이 produce만 쓴다.</summary>
         public List<MechType> queue = new List<MechType>();
         public float produce;
         public bool builder;
