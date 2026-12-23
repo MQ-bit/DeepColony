@@ -80,7 +80,7 @@ namespace DeepColony.Core
                 if (e.type == MonsterType.Flapper)
                 {
                     // 모두 전력으로 가면 본부가 오히려 편해져서 절반은 본부로 간다
-                    if (!Roles || !e.charging || e.id % 2 == 0) e.prey = null;
+                    if (!Roles || !e.charging || (e.id % 2 == 0 && !e.elite)) e.prey = null;
                     else if (e.prey == null || !state.buildings.Contains(e.prey)) e.prey = PreyOf(e);
                 }
         }

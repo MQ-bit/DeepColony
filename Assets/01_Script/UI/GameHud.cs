@@ -34,7 +34,7 @@ namespace DeepColony.Game
         GameScreens screens;
 
         GameSession shown;
-        int shownRank;
+        int shownRank, shownStage;
         IVisualElementScheduledItem hideRankUp;
         float nextRefresh, lastHp, hurtUntil;
 
@@ -100,6 +100,18 @@ namespace DeepColony.Game
             foreach (Research r in Enum.GetValues(typeof(Research)))
                 if (S.Config.researchRank[(int)r] == shownRank) opened += $"\n<size=17><color=#ffffff>새 업그레이드: {Names.Of(r)}</color></size>";
             rankUp.text = $"채굴 등급 {shownRank}!  광물 ×{S.Config.rankBonus}{opened}";
+            ShowBanner();
+        }
+
+        void AnnounceStage()
+        {
+            shownStage = Evolution.StageOf(St.waveNumber);
+            rankUp.text = $"<color=#ff6a5a>적 무리가 강해졌습니다: {Evolution.NameOf(shownStage)}</color>\n<size=17><color=#ffffff>크고 단단한 정예가 {100f * Evolution.EliteShare(shownStage):0}% 섞여 옵니다</color></size>";
+            ShowBanner();
+        }
+
+        void ShowBanner()
+        {
             rankUp.RemoveFromClassList("hidden");
             HudPanel.Pulse(rankUp);
             hideRankUp.ExecuteLater(RankUpMs);
@@ -119,6 +131,7 @@ namespace DeepColony.Game
                 shown = S;
                 lastHp = St.hp;
                 shownRank = St.mineRank;
+                shownStage = Evolution.StageOf(St.waveNumber);
                 hurtUntil = 0f;
                 toasts.Clear();
                 menu.Forget();
@@ -131,6 +144,7 @@ namespace DeepColony.Game
             }
             lastHp = St.hp;
             if (St.mineRank > shownRank) AnnounceRank();
+            if (Evolution.StageOf(St.waveNumber) > shownStage) AnnounceStage();
 
             popups.Draw();
             overlay.Draw();

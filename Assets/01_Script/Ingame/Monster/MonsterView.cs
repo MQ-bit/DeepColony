@@ -26,7 +26,7 @@ namespace DeepColony.Game
         static readonly float[] Aim = { 0.5f, 0.9f, 1.3f, 2.1f };
 
         // 인덱스 = MonsterType. 화면에서 서로 겹치지 않게 두는 몸통 반지름
-        public static readonly float[] Girth = { 0.6f, 1f, 1.5f, 1.2f };
+        static readonly float[] Girth = { 0.6f, 1f, 1.5f, 1.2f };
         const float MonsterDriftMax = 1.8f, RangedDriftMax = 3f;
 
         readonly Dictionary<Enemy, GameObject> enemyObjs = new Dictionary<Enemy, GameObject>();
@@ -101,10 +101,10 @@ namespace DeepColony.Game
             for (int i = 0; i < enemies.Count; i++)
             {
                 var a = enemies[i];
-                float girth = Girth[(int)a.type];
+                float girth = GirthOf(a);
                 Vector3 before = DriftOf(a), drift = before;
                 for (int j = 0; j < enemies.Count; j++)
-                    if (j != i && Flies(enemies[j]) == Flies(a)) drift += Apart(a, drift, feet[j], girth + Girth[(int)enemies[j].type], step);
+                    if (j != i && Flies(enemies[j]) == Flies(a)) drift += Apart(a, drift, feet[j], girth + GirthOf(enemies[j]), step);
                 foreach (var m in s.State.mechs)
                     if (m.hp > 0f && !Flies(a)) drift += Apart(a, drift, V(m.x, m.z), girth + s.Config.mechs[(int)m.type].radius, step);
                 // 근접은 사방으로 벌어져 표적을 에워싸고, 원거리는 옆으로만 벌어져 한 줄로 선다
@@ -126,6 +126,15 @@ namespace DeepColony.Game
             if (!targets.TryGetValue(e, out var target)) targets[e] = target = s.Battle.TargetOf(e);
             return target;
         }
+
+        public static float GirthOf(Enemy e) => Girth[(int)e.type] * (e.elite ? Evolution.EliteSize : 1f);
+
+        // 무리 단계마다의 외곽선 색. 땅이 붉어서 등급 색 순서(초록, 파랑, 자홍, 금, 빨강)를 밝게 쓴다
+        static readonly Color[] StageColors =
+        {
+            Color.clear, new Color(0.45f, 1f, 0.35f), new Color(0.25f, 0.75f, 1f), new Color(1f, 0.35f, 0.9f), new Color(1f, 0.85f, 0.15f), new Color(1f, 0.1f, 0.15f)
+        };
+        const float OutlineWidth = 2.5f, EliteOutlineWidth = 5f;
 
         // 나는 몬스터는 지상 유닛 위로 지나가므로 서로 비키지 않는다
         public static bool Flies(Enemy e) => e.type == MonsterType.Flapper;
@@ -151,6 +160,8 @@ namespace DeepColony.Game
                 go = Prim(PrimitiveType.Capsule, stage.Surface, at, Vector3.one * size, GooColor);
                 Kill(go.GetComponent<Collider>());
             }
+            if (e.stage > 0) Outline(go, StageColors[Mathf.Min(e.stage, StageColors.Length - 1)], e.elite ? EliteOutlineWidth : OutlineWidth);
+            if (e.elite) go.transform.localScale *= Evolution.EliteSize;
             go.name = $"{e.type}#{e.id}";
             return go;
         }
