@@ -18,6 +18,11 @@ namespace DeepColony.Game
         GameSession s => Session;
         ArtSet art => Art;
 
+        /// <summary>총력전으로 달아오른 정도. 켜져 있으면 1이고 마지막 1초 동안 0으로 식는다.</summary>
+        public float Heat { get; private set; }
+        /// <summary>총력전을 막 켠 프레임인지.</summary>
+        public bool Ignited { get; private set; }
+
         public ViewStage(GameSession session, Transform parent, ArtSet artSet)
         {
             Session = session;
@@ -26,6 +31,14 @@ namespace DeepColony.Game
             Root.SetParent(parent, false);
             Surface = new GameObject("Surface").transform;
             Surface.SetParent(Root, false);
+        }
+
+        public void SyncHeat()
+        {
+            bool cold = Heat <= 0f;
+            // 게임이 끝나면 시계가 멈춰 allOut이 남는다
+            Heat = Application.isPlaying && !s.Over ? Mathf.Clamp01(s.State.allOut) : 0f;
+            Ignited = cold && Heat > 0f;
         }
 
         public Vector3 Cell(int gx, int gy)

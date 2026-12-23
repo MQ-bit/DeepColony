@@ -31,6 +31,8 @@ namespace DeepColony.Game
         readonly Dictionary<Building, Transform> beams = new Dictionary<Building, Transform>();
         readonly List<(Shell shell, Fx[] missiles)> flying = new List<(Shell, Fx[])>();
         float targetsAt = -1f;
+        /// <summary>총력전을 켠 순간 포탑 머리가 함께 부풀었다 가라앉는 값. 모두 같이 움직여서 하나만 둔다.</summary>
+        Spring surge;
 
         public BuildingView(ViewStage stage, FxPool fx, Bursts bursts, MonsterView monsters, ScaffoldView scaffold, BuildingModels models)
         {
@@ -70,6 +72,8 @@ namespace DeepColony.Game
         /// <summary>rearranged는 시설이 늘거나 줄었는지.</summary>
         public void Sync(bool rearranged)
         {
+            if (stage.Ignited) surge.Kick(Vector3.up * 0.15f);
+            surge.Step(Time.deltaTime);
             SyncSet(Objects, s.State.buildings, Create, (b, go) =>
             {
                 var size = ColonyMap.SizeOf(b.type);
@@ -80,6 +84,7 @@ namespace DeepColony.Game
                 if (repainted)
                     foreach (var r in head.GetComponentsInChildren<MeshRenderer>())
                         Paint(r, BuildingModels.ColorOf(r.name, lit, b.level));
+                head.localScale = Vector3.one * (b.Active ? 1f + 0.12f * stage.Heat + surge.value.y : 1f);
                 if (b.type == BuildingType.Mortar) AimMortar(b, head, TargetOf(b));
                 else if (b.type == BuildingType.Laser) AimLaser(b, head, TargetOf(b));
                 else AimGun(b, head, TargetOf(b));
@@ -128,7 +133,7 @@ namespace DeepColony.Game
             gunCooldown[b] = left = Mathf.Max(0f, left - Time.deltaTime);
             float kick = left / MortarKick;
             var pod = head.GetChild(0);
-            pod.localPosition = BuildingModels.PodPivot - pod.localRotation * Vector3.up * (0.5f * kick * kick);
+            pod.localPosition = BuildingModels.PodPivot - pod.localRotation * Vector3.up * ((0.5f + 0.3f * stage.Heat) * kick * kick);
         }
 
         void AimLaser(Building b, Transform head, Enemy target)
@@ -145,7 +150,8 @@ namespace DeepColony.Game
             if (!firing) return;
             var muzzle = head.TransformPoint(BuildingModels.LaserMuzzle);
             var to = monsters.AimPoint(target);
-            float width = (b.level > 1 ? 0.55f : 0.4f) * (1f + 0.15f * Mathf.Sin(Time.time * 40f));
+            float width = (b.level > 1 ? 0.55f : 0.4f) * (1f + 0.15f * Mathf.Sin(Time.time * 40f)) * (1f + 0.7f * stage.Heat);
+            beam.GetComponent<Renderer>().sharedMaterial = Recolored(PlainMaterial(), stage.Heat > 0f ? HotShot : BeamColor);
             beam.SetPositionAndRotation((muzzle + to) / 2f, Quaternion.FromToRotation(Vector3.up, to - muzzle));
             // 기본 원기둥은 높이가 2다
             beam.localScale = new Vector3(width, Vector3.Distance(muzzle, to) / 2f, width);
@@ -157,6 +163,8 @@ namespace DeepColony.Game
                 fx.Spawn(FxKind.Flash, to, 0.16f, 0.9f, BeamCore);
                 fx.Sparks(to, 3, 6f, BeamColor);
                 fx.HitMonster(target, muzzle, 0.15f);
+                fx.Flare(muzzle, 3.5f, 0.25f);
+                fx.Flare(to, 3.5f, 0.25f);
                 SoundManager.Play(Sfx.Kestrel);
             }
             gunCooldown[b] = cd;
@@ -232,7 +240,7 @@ namespace DeepColony.Game
         {
             float interval = b.level > 1 ? GunUpInterval : GunInterval;
             gunCooldown.TryGetValue(b, out float cd);
-            cd = Mathf.Max(0f, cd - Time.deltaTime);
+            cd = Mathf.Max(0f, cd - Time.deltaTime * (1f + 0.25f * stage.Heat));
             if (target != null)
             {
                 var to = monsters.AimPoint(target);
@@ -251,7 +259,7 @@ namespace DeepColony.Game
             if (head.childCount > 1)
             {
                 float kick = cd / interval;
-                head.GetChild(1).localPosition = new Vector3(0f, 0.3f, 0.6f - 0.22f * kick * kick);
+                head.GetChild(1).localPosition = new Vector3(0f, 0.3f, 0.6f - (0.22f + 0.18f * stage.Heat) * kick * kick);
             }
         }
     }

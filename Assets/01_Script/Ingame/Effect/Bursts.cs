@@ -23,6 +23,9 @@ namespace DeepColony.Game
 
         readonly List<(float at, Vector3 where)> aftershocks = new List<(float, Vector3)>();
 
+        // 미사일 피해는 터질 때 정해지므로 이미 날아가던 것도 총력전이면 달아오른다
+        Color Ion => stage.Heat > 0f ? HeatColor : IonColor;
+
         public Bursts(ViewStage stage, FxPool fx, AirFx air)
         {
             this.stage = stage;
@@ -71,8 +74,8 @@ namespace DeepColony.Game
         /// <summary>발사관에서 미사일이 떠나는 불꽃과 뒤로 뿜는 연기. along은 발사관이 향한 쪽.</summary>
         public void Muzzle(Vector3 at, Vector3 along)
         {
-            air.Glow(at, Vector3.zero, 4f, 0.3f, IonColor);
-            fx.Sparks(at, 8, 7f, IonColor);
+            air.Glow(at, Vector3.zero, 4f + 3f * stage.Heat, 0.3f, Ion);
+            fx.Sparks(at, 8, 7f, Ion);
             for (int i = 0; i < 8; i++) air.Smoke(at - along * 2.6f, -along * Random.Range(2f, 6f) + Random.insideUnitSphere * 2f, 1.5f, 1.1f, SteamColor);
         }
 
@@ -80,7 +83,7 @@ namespace DeepColony.Game
         {
             if (!Every(0.04f, 0f)) return;
             var tail = at - along * 0.8f;
-            air.Glow(tail, -along * 3f, 1.3f, 0.3f, IonColor);
+            air.Glow(tail, -along * 3f, 1.3f + 1.2f * stage.Heat, 0.3f, Ion);
             air.Smoke(tail, Vector3.zero, 0.6f, 0.7f, SteamColor);
         }
 
@@ -104,7 +107,7 @@ namespace DeepColony.Game
             air.Glow(at, Vector3.zero, radius * 4f, 0.25f, FlashColor);
             air.Glow(at + Vector3.up, Vector3.up * 2f, radius * 2.4f, 0.6f, ShellColor);
             for (int i = 0; i < 28; i++)
-                air.Glow(at, Quaternion.Euler(0f, 360f * i / 28f, 0f) * Vector3.forward * (radius / 0.35f), 1.5f, 0.4f, IonColor);
+                air.Glow(at, Quaternion.Euler(0f, 360f * i / 28f, 0f) * Vector3.forward * (radius / 0.35f), 1.5f + stage.Heat, 0.4f, Ion);
             for (int i = 0; i < 4; i++)
                 aftershocks.Add((Time.time + 0.05f * i, at + Quaternion.Euler(0f, 90f * i, 0f) * Vector3.forward * (radius * 0.55f)));
             for (int i = 0; i < 9; i++)

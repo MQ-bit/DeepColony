@@ -12,6 +12,10 @@ namespace DeepColony.Game
     public class FxPool
     {
         readonly ViewStage stage;
+        readonly AirFx air;
+
+        // 유닛이 모이면 불빛이 겹쳐 땅과 몬스터를 덮으므로 반만 비치게 한다
+        static readonly Color HeatHaze = new Color(HeatColor.r, HeatColor.g, HeatColor.b, 0.5f);
 
         public const float TracerSpeed = 70f;
         public const int BusyFx = 400;
@@ -26,22 +30,50 @@ namespace DeepColony.Game
 
         public int Live => fxLive.Count;
 
-        public FxPool(ViewStage stage)
+        public FxPool(ViewStage stage, AirFx air)
         {
             this.stage = stage;
+            this.air = air;
+        }
+
+        /// <summary>총력전 동안에만 보이는 뜨거운 불빛.</summary>
+        public void Flare(Vector3 at, float size, float life)
+        {
+            if (stage.Heat > 0f) air.Glow(at, Vector3.zero, size * stage.Heat, life, HeatHaze);
+        }
+
+        static float FlareSize(Fx f) => f.kind == FxKind.Shell ? 5f : 1.8f + 0.5f * f.size;
+
+        /// <summary>총력전 동안 몸에서 새는 열기. 켠 순간에는 크게 터지고 그 뒤로는 맥박처럼 뛴다. 매 프레임 부른다.</summary>
+        public void Overheat(Vector3 at, float size, float seed)
+        {
+            if (stage.Heat <= 0f) return;
+            if (stage.Ignited)
+            {
+                Flare(at, size * 1.5f, 0.5f);
+                for (int i = 0; i < 6; i++) air.Glow(at, Quaternion.Euler(0f, 60f * i, 0f) * Vector3.forward * size + Vector3.up * 4f, 0.8f, 0.5f, TracerColor);
+            }
+            if (Every(0.2f, seed)) Flare(at, size, 0.4f);
+            // 불티가 파티클 자리를 다 채우면 폭발이 나오지 못한다
+            if (Every(0.22f, seed) && air.GlowCount < 900) air.Glow(at + Random.insideUnitSphere * (size * 0.2f), Vector3.up * Random.Range(2.5f, 4.5f), 0.6f * stage.Heat, 0.6f, TracerColor);
         }
 
         public Fx Shoot(FxKind kind, Vector3 from, Vector3 to, float speed, Enemy target, Color color, float size)
         {
-            var f = Spawn(kind, from, Mathf.Max(0.04f, Vector3.Distance(from, to) / speed), size, color);
+            // 적을 겨눈 탄은 모두 총력전에 강해지는 포탑, 메카, 본부포가 쏜 것이다
+            float heat = target != null ? stage.Heat : 0f;
+            var f = Spawn(kind, from, Mathf.Max(0.04f, Vector3.Distance(from, to) / speed), size, heat > 0f ? HotShot : color);
             f.from = from;
             f.to = to;
             f.target = target;
             if (kind == FxKind.Tracer)
             {
                 f.t.rotation = Quaternion.LookRotation(to - from);
-                f.t.localScale = new Vector3(0.09f, 0.09f, 1.1f) * size;
+                float thick = 0.09f * (1f + heat);
+                f.t.localScale = new Vector3(thick, thick, 1.1f) * size;
             }
+            else if (kind == FxKind.Shell) f.t.localScale *= 1f + 0.6f * heat;
+            if (heat > 0f) Flare(from, FlareSize(f), 0.12f);
             return f;
         }
 
@@ -162,7 +194,11 @@ namespace DeepColony.Game
                 return;
             }
             float power = f.kind == FxKind.Shell ? 1f : 0.3f * f.size;
-            if (f.target != null) HitMonster(f.target, f.from, power);
+            if (f.target != null)
+            {
+                HitMonster(f.target, f.from, power * (1f + 0.6f * stage.Heat));
+                Flare(f.to, FlareSize(f), 0.18f);
+            }
             if (f.mech != null) HitMech(f.mech, f.from, 0.6f);
             if (f.hq) HitHq(f.from, 0.5f);
         }

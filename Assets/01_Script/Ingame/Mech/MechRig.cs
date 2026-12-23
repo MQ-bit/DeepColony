@@ -25,6 +25,8 @@ namespace DeepColony.Game
         /// <summary>다리가 보는 쪽에서 상체가 돌아간 각도(도). 시연에서는 0이다.</summary>
         public float aim;
         Quaternion Yaw => Quaternion.Euler(0, aim, 0);
+        /// <summary>총력전으로 달아오른 정도(0~1). 총구 불꽃과 화염이 그만큼 굵어진다.</summary>
+        public float heat;
 
         void Awake()
         {
@@ -163,7 +165,7 @@ namespace DeepColony.Game
                 bool lit = active > 0.15f && (live ? recoil[i] > (role == Role.Flame ? 0f : 0.65f) : role == Role.Flame || phase < 0.25f);
                 var effect = effects[i];
                 if (effect.gameObject.activeSelf != lit) effect.gameObject.SetActive(lit);
-                if (lit) effect.localScale = new Vector3(1, 1, active * (1 + 0.22f * Mathf.Sin(cycle * 47 + i)));
+                if (lit) effect.localScale = new Vector3(1 + 0.6f * heat, 1 + 0.6f * heat, active * (1 + 0.22f * Mathf.Sin(cycle * 47 + i)));
             }
             if (Current == Motion.Death) BreakApart(t);
         }

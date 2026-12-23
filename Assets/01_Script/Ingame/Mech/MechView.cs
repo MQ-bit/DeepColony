@@ -80,7 +80,8 @@ namespace DeepColony.Game
                 ShowRing(m, v);
                 FlashMech(v);
                 Animate(m, v, step, target);
-                v.fireCooldown = Mathf.Max(v.fireCooldown - Time.deltaTime, target != null ? -AimWait : 0f);
+                Overheat(m, v);
+                v.fireCooldown = Mathf.Max(v.fireCooldown - Time.deltaTime * (1f + 0.25f * stage.Heat), target != null ? -AimWait : 0f);
                 // 가까운 표적이 계속 바뀌면 상체가 끝내 못 맞출 수 있어 AimWait까지만 기다린다
                 if (target != null && v.fireCooldown <= (aimed ? 0f : -AimWait) && Application.isPlaying) FireMech(m, v, target);
             }
@@ -185,6 +186,17 @@ namespace DeepColony.Game
             if (v.rig.TakeStep()) bursts.DustRing(v.last, 0.9f, 0.6f, 3);
         }
 
+        // 몸 색을 바꾸면 피격 번쩍임이 끝날 때 함께 지워지므로 불빛만 두른다
+        void Overheat(Mech m, Unit v)
+        {
+            if (v.rig != null) v.rig.heat = stage.Heat;
+            if (!m.Active) return;
+            fx.Overheat(v.last + Vector3.up, MechFootprint[(int)m.type] * 2.4f, m.id * 0.37f);
+            if (!stage.Ignited) return;
+            if (v.rig != null) v.rig.Jolt(Vector3.down * 1.4f);
+            bursts.DustRing(v.last, 3f, 0.9f, 6);
+        }
+
         Unit Create(Mech m)
         {
             var v = new Unit { last = MechPos(m) };
@@ -259,12 +271,15 @@ namespace DeepColony.Game
                         if (ColonyMap.Dist(e.x, e.z, target.x, target.z) <= splash) fx.HitMonster(e, t.position, e == target ? 0.22f : 0.1f);
                     break;
             }
+            // 드물게 쏘는 무거운 포일수록 몸이 크게 밀린다
+            if (v.rig != null) v.rig.Jolt(Quaternion.Euler(0f, v.rig.aim, 0f) * Vector3.back * (2f * v.fireCooldown * stage.Heat));
         }
 
         // 뾰족한 불길 메시를 표적까지 늘리면 창처럼 보여서, 메시는 노즐 앞만 맡고 표적까지는 부푸는 불꽃이 잇는다
         void Flame(Unit v, Vector3 to, float splash)
         {
             bool busy = fx.Live > FxPool.BusyFx || air.FlameCount > FlameLimit;
+            float thick = 1f + 0.6f * stage.Heat;
             for (int i = 0; v.rig != null && i < v.rig.effects.Length; i++)
             {
                 var nozzle = v.rig.effects[i];
@@ -278,13 +293,13 @@ namespace DeepColony.Game
                 for (int n = 0; n < (busy ? 1 : 2); n++)
                 {
                     var velocity = (path + Random.insideUnitSphere * (reach * 0.16f)).normalized * FlameSpeed + Vector3.up;
-                    air.Flame(nozzle.position + velocity * Random.Range(0f, FlameBeat), velocity, Random.Range(1f, 1.6f), life, Color.Lerp(FlameCore, FlameEdge, Random.value));
+                    air.Flame(nozzle.position + velocity * Random.Range(0f, FlameBeat), velocity, thick * Random.Range(1f, 1.6f), life, Color.Lerp(FlameCore, FlameEdge, Random.value));
                 }
             }
             for (int n = 0; n < (busy ? 1 : 3); n++)
             {
                 var outward = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * (splash * Random.Range(0.6f, 1.1f) / SpreadTime);
-                air.Flame(to, outward + Vector3.up, splash * Random.Range(0.3f, 0.5f), SpreadTime, Color.Lerp(FlameCore, FlameEdge, Random.value));
+                air.Flame(to, outward + Vector3.up, thick * splash * Random.Range(0.3f, 0.5f), SpreadTime, Color.Lerp(FlameCore, FlameEdge, Random.value));
             }
         }
 

@@ -71,6 +71,7 @@ namespace DeepColony.Game
             }
             foreach (var r in s.State.repairs) Weld(r);
             if (s.State.hqLost) return;
+            fx.Overheat(hq.Top, 8f, 0f);
             float side = ColonyMap.HqSize * s.Config.cellSize;
             Burn(new Bounds(new Vector3(stage.Hq.x, hq.Top.y * 0.4f, stage.Hq.z), new Vector3(side, hq.Top.y * 0.8f, side)), s.State.hp / s.Lab.HqMaxHp, 0f);
         }
@@ -100,6 +101,7 @@ namespace DeepColony.Game
                     if (buildings.HeadOf(b) is Transform head && buildings.TargetOf(b) == null)
                         head.rotation = Quaternion.RotateTowards(head.rotation, Quaternion.Euler(0f, 60f * Mathf.Sin(Time.time * 0.7f + seed), 0f), 60f * Time.deltaTime);
                     if (b.type == BuildingType.Laser) ShowCoils(b, look);
+                    fx.Overheat(at + Vector3.up * (b.type == BuildingType.Gun ? 1.4f : 1.8f), w * 1.6f, seed);
                     break;
                 case BuildingType.Solar:
                     // 햇빛이 패널로 모여든다. 밤에는 발전하지 않으므로 멈춘다

@@ -45,8 +45,8 @@ namespace DeepColony.Game
             // 언덕 절벽까지 모두 모인 뒤에야 메시 하나로 굳힐 수 있다
             cliffs.BuildRim();
 
-            fx = new FxPool(stage);
             var air = new AirFx(stage);
+            fx = new FxPool(stage, air);
             var bursts = Bursts = new Bursts(stage, fx, air);
             var wrecks = new Wrecks();
             ore = new OreView(stage, fx, bursts);
@@ -77,6 +77,7 @@ namespace DeepColony.Game
         {
             bool rearranged = layoutSeen != Stage.Session.Map.LayoutVersion;
             layoutSeen = Stage.Session.Map.LayoutVersion;
+            Stage.SyncHeat();
             Workers.Sync();
             ore.SyncRocks(Workers.DiggingRock);
             sky.Sync();

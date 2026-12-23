@@ -12,6 +12,9 @@ namespace DeepColony.Game
         public static readonly Color TracerColor = new Color(1f, 0.88f, 0.4f);
         public static readonly Color ShellColor = new Color(1f, 0.55f, 0.2f);
         public static readonly Color FlashColor = new Color(1f, 0.97f, 0.75f);
+        // 총력전의 탄과 열기. 주황 땅에서도 갈리도록 붉은 쪽으로 두고, 탄은 1을 넘겨 번지게 한다
+        public static readonly Color HotShot = new Color(2.8f, 0.8f, 0.2f);
+        public static readonly Color HeatColor = new Color(1f, 0.32f, 0.08f);
         // 팔레트 텍스처에 곱해지므로 1보다 커야 번쩍인다
         public static readonly Color HitColor = new Color(2.6f, 2.6f, 2.6f);
         // 우리 편이 피해를 입은 순간. 적을 맞힌 흰색과 헷갈리지 않게 붉다
