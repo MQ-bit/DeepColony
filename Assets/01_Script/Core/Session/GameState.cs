@@ -76,6 +76,17 @@ namespace DeepColony.Core
 
         public bool Over => phase == Phase.Lost;
 
+        /// <summary>적이 없고 오는 중도 아니라 저장할 수 있는 때인지. 전투가 길어지면 적이 남은 채 다음 경보가 울리므로 phase로는 알 수 없다.</summary>
+        public bool Quiet => enemies.Count == 0 && spawnQueue.Count == 0;
+
+        /// <summary>이 코드로 이어 갈 수 있는 판인지. 맵이나 업그레이드 종류가 달라진 옛 저장은 맞지 않는다.</summary>
+        public bool Fits(GameConfig config)
+        {
+            int side = config.regionsPerSide * config.cellsPerRegion;
+            return !Over && Quiet && regions.Count == config.regionsPerSide * config.regionsPerSide && rocks.Length == side * side
+                && nextDirs.Length == Dirs.Count && research.Length == Enum.GetValues(typeof(Research)).Length && mechLevel.Length == Enum.GetValues(typeof(MechType)).Length;
+        }
+
         /// <summary>로봇 생산과 연구를 할 수 있는 본부가 하나라도 있는지.</summary>
         public bool HasHq => !hqLost || CountOf(BuildingType.Hq, true) > 0;
 

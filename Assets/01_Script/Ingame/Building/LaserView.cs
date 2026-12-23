@@ -69,6 +69,7 @@ namespace DeepColony.Game
             beam.line.widthMultiplier = width;
             beam.line.startColor = beam.line.endColor = new Color(1f, 1f, 1f, beam.power);
             if (!firing) return;
+            if (Time.deltaTime > 0f) SoundManager.Laser();
 
             float seed = b.id * 0.037f;
             if (Every(0.05f, seed))
@@ -78,11 +79,7 @@ namespace DeepColony.Game
                 air.Glow(beam.hit, Vector3.zero, width * 0.8f, 0.14f, CoreColor);
             }
             if (Every(0.1f, seed)) fx.Sparks(beam.hit, strong ? 3 : 2, 7f, SparkColor, (muzzle - beam.hit).normalized * 3f);
-            if (Every(0.18f, seed))
-            {
-                SoundManager.Play(Sfx.Kestrel);
-                if (aimed) fx.HitMonster(target, muzzle, 0.15f);
-            }
+            if (aimed && Every(0.18f, seed)) fx.HitMonster(target, muzzle, 0.15f);
             if (Every(0.22f, seed)) air.Smoke(beam.hit, Vector3.up * 1.6f, 1.1f, 0.9f, SmokeColor);
         }
 

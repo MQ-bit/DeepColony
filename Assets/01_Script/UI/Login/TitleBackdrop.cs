@@ -81,8 +81,10 @@ namespace DeepColony.Game
             for (float tick = session.Config.tick; accumulator >= tick; accumulator -= tick) session.Tick(tick);
             session.Notices.Clear();
             session.State.time = Dusk;
+            // 배경 기지의 채굴 등급이 올라 축하음이 나지 않게 한다
+            session.State.totalOreMined = 0f;
             view.Sync(default, null);
-            sound.Sync(session.State);
+            sound.Sync(session);
 
             float yaw = Mathf.Sin(Time.time * 2f * Mathf.PI / swayTime) * sway;
             cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);

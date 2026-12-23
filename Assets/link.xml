@@ -5,9 +5,11 @@
     <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
     <type fullname="UnityEngine.MeshCollider" preserve="all"/>
   </assembly>
-  <!-- 서버 기획 표와 계정 응답은 JsonUtility와 리플렉션이 이름으로 채우므로, 쓰이지 않는 코드로 보고 지우면 안 된다 -->
+  <!-- 서버 기획 표와 계정·저장·랭킹 응답은 JsonUtility와 리플렉션이 이름으로 채우므로, 쓰이지 않는 코드로 보고 지우면 안 된다 -->
   <assembly fullname="DeepColony.Core" preserve="all"/>
   <assembly fullname="DeepColony.Game">
     <type fullname="DeepColony.Game.Account*" preserve="all"/>
+    <type fullname="DeepColony.Game.RunSave*" preserve="all"/>
+    <type fullname="DeepColony.Game.Ranking*" preserve="all"/>
   </assembly>
 </linker>

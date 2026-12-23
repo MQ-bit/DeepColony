@@ -47,6 +47,7 @@ namespace DeepColony.Game
         Camera cam;
         GameHud hud;
         SoundManager sound;
+        AutoSave autoSave;
         float accumulator;
         uint mapSeed;
         bool unfocused;
@@ -67,11 +68,15 @@ namespace DeepColony.Game
             hud = gameObject.AddComponent<GameHud>();
             hud.Open(this, hudPanel, hudLayout);
             rig.Open(cam);
-            NewGame();
+            Begin(RunSave.Resuming ? RunSave.Open() : null);
+            RunSave.Resuming = false;
         }
 
         /// <summary>새 지형을 만들고 가운데 칸에 기지를 세워 바로 시작한다.</summary>
-        public void NewGame()
+        public void NewGame() => Begin(null);
+
+        // 이어 할 때는 둘러보고 시작하게 멈춰 둔다
+        void Begin(GameState saved)
         {
             mapSeed = (uint)System.Environment.TickCount | 1u;
             View?.Destroy();
@@ -82,7 +87,8 @@ namespace DeepColony.Game
             if (crystalMinerSpec) config.crystalMiner = crystalMinerSpec.stats;
             foreach (var spec in buildingSpecs) config.buildings[(int)spec.type] = spec.stats;
             GameData.Tables?.Apply(config);
-            Session = new GameSession(config);
+            Session = new GameSession(config, saved);
+            autoSave = new AutoSave(Session);
             View = new WorldView(Session, transform, art);
             Sel = default;
             AimingFire = false;
@@ -90,7 +96,7 @@ namespace DeepColony.Game
             DragBox = null;
             accumulator = 0f;
             rig.Enter(View.Stage);
-            SetPaused(false);
+            SetPaused(saved != null);
         }
 
         // 연출은 Time.deltaTime으로 움직이므로 시간 배율까지 멈춰야 화면이 함께 선다
@@ -127,11 +133,12 @@ namespace DeepColony.Game
                     Session.Tick(tick);
                     accumulator -= tick;
                 }
+                autoSave.Step();
             }
             foreach (var n in Session.Notices) hud.Toast(n);
             Session.Notices.Clear();
             View.Sync(Sel, hover, aim);
-            sound.Sync(Session.State);
+            sound.Sync(Session);
             rig.Update();
         }
 

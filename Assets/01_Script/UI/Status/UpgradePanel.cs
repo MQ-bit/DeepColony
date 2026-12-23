@@ -45,7 +45,7 @@ namespace DeepColony.Game
 
         void Row(VisualElement list, Research r, VisualElement panel)
         {
-            var b = UpgradeRow(list, () => $"{Names.Of(r)} <color=#a3adc8>{S.Lab.LevelOf(r)}</color>", () => S.Lab.CostOf(r), () => S.Lab.CrystalsOf(r), () => S.Lab.BuyResearch(r));
+            var b = UpgradeRow(list, () => $"{Names.Of(r)} <color=#a3adc8>{S.Lab.LevelOf(r)}</color>", () => S.Lab.CostOf(r), () => S.Lab.CrystalsOf(r), () => Buy(r));
             Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
             Tip(b, () => $"<color=#9ade4f>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.NextBonusOf(r))}</color>\n{About(r)}", panel);

@@ -113,7 +113,7 @@ namespace DeepColony.Game
         {
             var row = Box(actions, "grid");
             if (toggle != null) Act(row, "switch", () => on() ? "정지" : "가동", toggle, built).AddToClassList("half");
-            Act(row, "remove", () => $"철거 <color=#a3adc8>{refund} 환급</color>", () => { remove(); Game.Sel = default; }).AddToClassList(toggle != null ? "half" : "whole");
+            Act(row, "remove", () => $"철거 <color=#a3adc8>{refund} 환급</color>", () => { remove(); SoundManager.Play(Sfx.Demolish); Game.Sel = default; }).AddToClassList(toggle != null ? "half" : "whole");
         }
 
         // 로봇을 기다리는 현장에만 보인다. 철거 버튼이 밀리지 않게 그보다 위에 둔다
@@ -203,7 +203,9 @@ namespace DeepColony.Game
             {
                 var err = S.Construction.ClaimRegion(region);
                 Do(err);
-                if (err == null) Game.Sel = default;
+                if (err != null) return;
+                SoundManager.Play(Sfx.Success);
+                Game.Sel = default;
             });
             Prices(b, C.claimCost[r.tier]);
         }
@@ -310,9 +312,16 @@ namespace DeepColony.Game
             Line(() => $"본부 포 초당 {S.Lab.HqCannonDps:0.#} 피해 · 사거리 {C.hq.range}");
             Line(() => $"엔지니어 {C.freeCrew}기까지는 본부가 충전합니다");
 
-            var repair = Act(actions, "repair", () => St.repairCooldown > 0f ? $"수리 +{C.repairHp}  <color=#a3adc8>{Mathf.CeilToInt(St.repairCooldown)}초 뒤</color>" : $"수리 +{C.repairHp}", () => Do(S.Repair()));
+            var repair = Act(actions, "repair", () => St.repairCooldown > 0f ? $"수리 +{C.repairHp}  <color=#a3adc8>{Mathf.CeilToInt(St.repairCooldown)}초 뒤</color>" : $"수리 +{C.repairHp}", Repair);
             Prices(repair, C.repairCost);
             Command();
+        }
+
+        void Repair()
+        {
+            string err = S.Repair();
+            Do(err);
+            if (err == null) SoundManager.Play(Sfx.Success);
         }
 
         // 본부와 추가 본부가 함께 쓰는 로봇 생산

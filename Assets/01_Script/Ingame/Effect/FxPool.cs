@@ -153,6 +153,7 @@ namespace DeepColony.Game
             {
                 Spawn(FxKind.Flash, f.to, 0.18f, 1.5f, f.color);
                 Sparks(f.to, 6, 7f, f.color);
+                if (f.target != null) SoundManager.Play(Sfx.ShellHit);
             }
             else
             {

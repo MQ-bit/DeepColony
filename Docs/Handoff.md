@@ -15,7 +15,7 @@
   - `feature/building-fx`: 시설 작동·화재 연출, 시야와 레이더에 잡힌 적만 나오는 미니맵
   - `feature/mech-assembly`: 엔지니어가 메카 공장으로 들어가 메카로 나오는 연출
   - `feature/ui-hud`: UI Toolkit으로 새로 만든 HUD
-- EditMode 테스트는 128개다. 그중 균형 확인용 1개는 직접 골라야 돌아간다.
+- EditMode 테스트는 182개다. 그중 균형 확인용 1개는 직접 골라야 돌아간다.
 - 그 전까지의 내용은 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 엔지니어 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법
@@ -59,8 +59,10 @@ cd DeepColony
 | `Ingame/Sound/` | `SoundManager` 싱글톤이 효과음과 음악을 맡고, `Playlist`가 음악 3곡을 이어서 튼다. 음원은 `Assets/05_Audio/Resources/`에 있고 목록은 [Sounds.md](Sounds.md)에 있다 |
 | `Core/Account/`, `Outgame/Account/`, `UI/Login/` | 가입·로그인. `AccountRules` 입력 규칙, `Account` Supabase Auth 요청과 로그인한 계정, `SupabaseApi` 요청 보내기, `LoginScreen` 화면. 서버 SQL은 `supabase/migrations/`에 있다 |
 | `Core/GameData/GameTables.cs`, `Outgame/GameData/GameData.cs` | 서버 기획 표를 받는 DTO와 검사, 받아 오기. 열 이름이 C# 필드 이름과 같아서, 수치 필드를 넣거나 빼면 `supabase/migrations/`에 SQL 파일을 하나 더해 표도 같이 고치고, 병합한 뒤 SQL Editor에서 실행한다. 이름이 어긋나면 `GameTablesSqlTests`가 실패한다. 맵 크기처럼 저장한 판을 깨뜨리는 값은 서버에서 바꿀 수 없다 |
+| `Outgame/Save/`, `Outgame/Ranking/` | 이어하기와 랭킹. `RunSave`가 `GameState`를 통째로 JSON으로 바꿔 보내고 받으며, `AutoSave`가 저장할 때를 정한다. 서버 표는 `saves`, `records`이고 게임은 `save_run`, `load_run`, `top_records` 함수만 부른다. 저장을 받지 못하면 로그인을 막는다(모르고 새 판을 시작해 덮어쓰지 않게). 그래서 `20261223080000_saves_and_records.sql`을 서버에 먼저 적용해야 한다. **`GameState`의 필드 뜻이나 종류(enum) 순서를 바꾸면 `RunSave.Version`을 올린다.** 올리면 옛 저장은 버려진다. 필드를 더하기만 할 때는 기본값으로 채워지므로 올리지 않아도 된다 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
 | `UI/Status/CombatOverlay` | 전장 위 표시. 우리 편은 체력바(메카는 늘, 시설은 다쳤을 때만), 적은 체력바 없이 받은 피해 숫자 |
+| `UI/Screen/OverlayWindow`, `RankingScreen` | 시작 화면과 게임 화면 위에 함께 쓰는 창의 틀과, 상위 10명을 보여 주는 랭킹 창 |
 | `UI/Screen/SettingsScreen`, `Ingame/GameOptions` | 시작 화면과 일시정지 화면이 함께 쓰는 설정 창과, 기기에 저장하는 설정값. 제목 글꼴 도현체에는 가운뎃점(·)이 없어 웹에서 깨지므로, 제목·버튼 글자에는 쉼표를 쓴다 |
 | `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
 | `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 궤도 폭격(`CombatPanel`), 업그레이드(`UpgradePanel`), 유닛 업그레이드(`UnitPanel`)와 일시정지·끝 화면(`GameScreens`) |
