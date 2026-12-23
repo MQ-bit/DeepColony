@@ -81,9 +81,11 @@ namespace DeepColony.Game
             if (Instance != null) Instance.flameUntil = Time.unscaledTime + FlameHold;
         }
 
+        public static bool Muted => AudioListener.volume <= 0f;
+
         public static void ToggleMute()
         {
-            bool mute = AudioListener.volume > 0f;
+            bool mute = !Muted;
             AudioListener.volume = mute ? 0f : Master;
             PlayerPrefs.SetInt(MuteKey, mute ? 1 : 0);
         }

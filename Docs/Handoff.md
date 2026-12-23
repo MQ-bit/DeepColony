@@ -29,7 +29,7 @@ cd DeepColony
 - `setup.bat`은 커밋 검사 훅(`.husky/`)을 켠다. 클론마다 한 번만 실행하면 되고 .NET SDK가 있어야 한다.
 - Unity **6000.3.22f1**로 연다. 처음 열 때는 Library를 새로 만드느라 오래 걸린다.
 - 게임은 `Assets/00_Scene/SampleScene.unity`에서 Play로 실행한다.
-  - 빌드는 `LoginScene.unity`에서 시작하고, 로그인하면 SampleScene을 연다. 에디터에서는 SampleScene을 바로 실행해도 된다.
+  - 빌드는 시작 화면인 `LoginScene.unity`에서 시작하고, 로그인하면 SampleScene을 연다. 뒤에서 돌아가는 기지는 `TitleBackdrop`이 게임 규칙과 모델로 만든다. `ArtSet`을 따로 들고 있으므로 SampleScene의 모델을 바꾸면 여기서도 바꿔야 한다. 에디터에서는 SampleScene을 바로 실행해도 된다.
   - `BuildingDemo.unity`는 시설 모델을 확인하는 씬이다.
   - `UnitDemo.unity`는 메카 동작을 확인하는 씬이다.
   - `MonsterDemo.unity`는 몬스터 동작을 확인하는 씬이다.

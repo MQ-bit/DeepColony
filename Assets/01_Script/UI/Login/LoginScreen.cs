@@ -14,7 +14,8 @@ namespace DeepColony.Game
 
         TextField email, password, nickname;
         Label message;
-        Button submit, change;
+        Button start, submit, change, mute;
+        VisualElement form;
         bool signingUp, busy;
 
         void OnEnable()
@@ -26,12 +27,35 @@ namespace DeepColony.Game
             message = root.Q<Label>("message");
             submit = root.Q<Button>("submit");
             change = root.Q<Button>("change");
+            form = root.Q("form");
+            start = root.Q<Button>("start");
+            mute = root.Q<Button>("mute");
+            start.clicked += OpenForm;
+            mute.clicked += () =>
+            {
+                SoundManager.ToggleMute();
+                ShowMute();
+            };
             submit.clicked += Submit;
             change.clicked += () => SetMode(!signingUp);
             root.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             SetMode(false);
+            ShowMute();
+            start.Focus();
+            var cover = root.Q("cover");
+            var backdrop = FindFirstObjectByType<TitleBackdrop>();
+            cover.schedule.Execute(() => cover.EnableInClassList("gone", backdrop == null || backdrop.Ready)).Every(100);
+        }
+
+        void OpenForm()
+        {
+            SoundManager.Play(Sfx.Click);
+            start.AddToClassList("hidden");
+            form.RemoveFromClassList("hidden");
             email.Focus();
         }
+
+        void ShowMute() => mute.text = SoundManager.Muted ? "소리 켜기" : "소리 끄기";
 
         void OnKey(KeyDownEvent e)
         {
@@ -48,7 +72,7 @@ namespace DeepColony.Game
             nickname.EnableInClassList("hidden", !signUp);
             submit.text = signUp ? "가입하고 시작" : "로그인";
             change.text = signUp ? "이미 계정이 있습니다" : "새 계정 만들기";
-            message.text = "";
+            Say("", false);
         }
 
         async void Submit()
@@ -104,6 +128,7 @@ namespace DeepColony.Game
         void Say(string text, bool bad)
         {
             message.text = text;
+            message.visible = text != "";
             message.EnableInClassList("bad", bad);
         }
     }

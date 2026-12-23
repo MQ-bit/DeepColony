@@ -1,14 +1,22 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
   <ui:Style src="Login.uss" />
   <ui:VisualElement name="login" class="hud login">
-    <ui:Label text="DEEP COLONY" class="login-title" />
-    <ui:VisualElement class="metal login-panel">
-      <ui:TextField name="email" label="이메일" max-length="254" class="field" />
-      <ui:TextField name="password" label="비밀번호" max-length="30" password="true" class="field" />
-      <ui:TextField name="nickname" label="닉네임" max-length="12" class="field hidden" />
-      <ui:Label name="message" class="login-message" />
-      <ui:Button name="submit" class="slot login-button login-submit" />
-      <ui:Button name="change" class="slot login-button" />
+    <ui:VisualElement name="cover" picking-mode="Ignore" class="fill title-cover" />
+    <ui:VisualElement picking-mode="Ignore" class="title-shade" />
+    <ui:VisualElement class="title-side">
+      <ui:Label text="DEEP" class="title-word" />
+      <ui:Label text="COLONY" class="title-word title-accent" />
+      <ui:Label text="땅을 파서 기지를 키우고, 몰려오는 괴물에게서 끝까지 버티세요" class="title-line" />
+      <ui:Button name="start" text="게임 시작" class="slot title-start" />
+      <ui:VisualElement name="form" class="metal login-panel hidden">
+        <ui:TextField name="email" label="이메일" max-length="254" class="field" />
+        <ui:TextField name="password" label="비밀번호" max-length="30" password="true" class="field" />
+        <ui:TextField name="nickname" label="닉네임" max-length="12" class="field hidden" />
+        <ui:Label name="message" class="login-message" />
+        <ui:Button name="submit" class="slot login-button login-submit" />
+        <ui:Button name="change" class="slot login-button" />
+      </ui:VisualElement>
     </ui:VisualElement>
+    <ui:Button name="mute" class="slot title-mute" />
   </ui:VisualElement>
 </ui:UXML>
