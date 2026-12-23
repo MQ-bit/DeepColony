@@ -44,6 +44,7 @@ namespace DeepColony.Game
 
         Camera cam;
         GameHud hud;
+        SoundManager sound;
         float accumulator;
         uint mapSeed;
         bool unfocused;
@@ -59,6 +60,7 @@ namespace DeepColony.Game
         void Awake()
         {
             cam = Camera.main;
+            sound = gameObject.AddComponent<SoundManager>();
             hud = gameObject.AddComponent<GameHud>();
             hud.Open(this, hudPanel, hudLayout);
             rig.Open(cam);
@@ -119,6 +121,7 @@ namespace DeepColony.Game
             foreach (var n in Session.Notices) hud.Toast(n);
             Session.Notices.Clear();
             View.Sync(Sel, hover);
+            sound.Sync(Session.State);
             rig.Update();
         }
 
@@ -137,6 +140,7 @@ namespace DeepColony.Game
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (kb != null && kb.pKey.wasPressedThisFrame) SetPaused(!Paused);
+            if (kb != null && kb.mKey.wasPressedThisFrame) SoundManager.ToggleMute();
             hover = null;
             if (Paused) return;
             // 메카를 골라 둔 채 우클릭하면 취소 대신 이동 명령이다
@@ -191,8 +195,12 @@ namespace DeepColony.Game
         {
             if (click == null) { ClearSelection(); return; }
             var err = Session.Battle.EmergencyFire(point.x, point.z);
-            if (err != null) hud.Toast(err);
-            else View.Bursts.Explosion(point);
+            if (err != null) hud.Reject(err);
+            else
+            {
+                View.Bursts.Explosion(point);
+                SoundManager.Play(Sfx.Emergency);
+            }
             AimingFire = false;
         }
 

@@ -1,11 +1,47 @@
 # 사운드 목록
 
-작성 2026-12-22. 게임에 필요한 소리와 나는 순간을 정리한다. 음원은 아직 고르지 않았고 코드에도 소리가 없다.
+작성 2026-12-22. 게임에 필요한 소리와 나는 순간을 정리한다. 1순위 소리는 2026-12-23에 골라 게임에 넣었고, 2·3순위는 아직 없다.
 
 장면마다 게임 영상과 소리가 나는 시점은 [사운드 장면표](https://claude.ai/artifact/CpDfCoJLxPhGsazRSfdwf5)에서 본다(비공개 페이지라 만든 사람만 열 수 있다). 영상은 `d7b65f5` 커밋으로 찍어서 그 뒤에 들어온 추가 본부와 90초 침공 규칙은 나오지 않는다.
 
-- 효과음 35종, 음악 2곡
+- 효과음 35종, 음악은 평시와 전투 두 상황에 3곡씩
 - 순위: 1은 없으면 허전한 소리, 2는 있으면 좋은 소리, 3은 나중에 넣어도 되는 소리
+
+## 게임에 넣은 방식
+
+- `Ingame/Sound/SoundManager.cs`가 모든 소리를 맡는 싱글톤이다. 소리를 낼 곳에서 `SoundManager.Play(Sfx.Gun)`처럼 부른다. 경보, 방어 성공, 완공처럼 게임 상태로 알 수 있는 소리는 매니저가 직접 알아챈다.
+- 효과음은 `Assets/05_Audio/Resources/Sfx/`에 있고 `Sfx` 이름과 파일 이름이 같다. 소리를 바꾸려면 같은 이름으로 파일을 덮어쓴다.
+- 음악은 `Ingame/Sound/Playlist.cs`가 목록 순서대로 이어서 튼다. 상황이 바뀌면 멈춘 곡의 멈춘 자리부터 잇는다. 곡과 음량은 `SoundManager`의 `Calm`, `Battle`에 있다.
+- M 키로 소리를 끄고 켠다. 설정은 저장된다.
+
+| 소리 | 파일 | 원본 | 받은 곳(OpenGameArt) |
+|---|---|---|---|
+| 기관포 | Gun | ShootShort | 150 Combat Sound Effects |
+| 본부 기본포 | HqGun | HeavyShot_01 | 150 Combat Sound Effects |
+| 긴급 사격 | Emergency | explosionCrunch_004 | Kenney Sci-Fi Sounds |
+| 레인저 사격 | Kestrel | laserRetro_004 | Kenney Sci-Fi Sounds |
+| 가디언 사격 | Bastion | HeavyShot_02 | 150 Combat Sound Effects |
+| 인페르노 화염 | Flame | thrusterFire_004 | Kenney Sci-Fi Sounds |
+| 메카 파괴 | MechDown | explosionCrunch_001 | Kenney Sci-Fi Sounds |
+| 러너 공격 | NibblerAttack | eat_03 | 80 CC0 creature SFX |
+| 스피터 공격 | SpitterAttack | spit_01 | 80 CC0 creature SFX |
+| 브루트 공격 | StomperAttack | lowFrequency_explosion_001 | Kenney Sci-Fi Sounds |
+| 글라이더 공격 | FlapperAttack | sfx100v2_air_03 | 100 CC0 SFX #2 |
+| 소형 사망 | SmallDeath | bug_02 | 80 CC0 creature SFX |
+| 브루트 사망 | StomperDeath | monster_04 | 80 CC0 creature SFX |
+| 건설 주문 | Place | metal_slam_01 | 100 CC0 metal and wood SFX |
+| 건설·강화 완료 | Built | confirmation_002 | Kenney Interface Sounds |
+| 건물 파괴 | Collapse | explosionCrunch_000 | Kenney Sci-Fi Sounds |
+| 본부 파괴 | HqDown | Earth Spell Impact 5 | 150 Combat Sound Effects |
+| 침공 경보 | Alarm | alarm_0(세 번 이어 붙임) | Short alarm |
+| 방어 성공 | Win | jingles_NES12 | Kenney Music Jingles |
+| 게임 오버 | GameOver | jingles_NES00 | Kenney Music Jingles |
+| 버튼 클릭 | Click | select_001 | Kenney Interface Sounds |
+| 명령 실패 | Fail | error_006 | Kenney Interface Sounds |
+| 평시 음악 | EndlessVoid, OuterSpace, SolarSail | 같은 이름. EndlessVoid와 SolarSail은 앞 2분 30초 | Endless Void, Outer Space Loop, Solar Sail |
+| 전투 음악 | HunterClass, NeuralMalfunction, BruteForce | 같은 이름 | Hunter-class Lifeform, Neural Malfunction, Brute Force |
+
+모두 CC0라 출처를 적지 않아도 된다. 효과음은 앞뒤 빈 곳을 자르고 음량을 맞췄다.
 
 ## 아군 전투
 
@@ -77,7 +113,7 @@
 ## 넣을 때 지킬 점
 
 - 연사음은 동시에 나는 개수를 제한한다. 기관포가 여러 대여도 몇 발만 들려준다.
-- 자주 나는 소리는 2~4개를 섞고 음높이를 조금씩 바꾼다.
+- 자주 나는 전투음은 음높이를 조금씩 바꾼다. 그래도 단조로우면 비슷한 소리를 2~4개 섞는다.
 - Web 빌드의 Audio Mixer는 음량 조절만 된다. 울림 같은 효과는 음원 파일에 미리 넣는다.
 - 브라우저 정책 때문에 첫 클릭 전에는 소리가 나지 않을 수 있다.
 - 음원은 CC0를 우선한다. Kenney와 OpenGameArt의 CC0 팩부터 찾는다.
