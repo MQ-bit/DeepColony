@@ -8,7 +8,7 @@ namespace DeepColony.Game
     // 위쪽의 자원, 본부 체력, 시계와 침공 막대
     public class TopBar : HudPanel
     {
-        readonly VisualElement threat, threatFill, threatIcon, toasts;
+        readonly VisualElement threat, threatFill, threatCounter, toasts;
         readonly Label threatText, threatValue, threatCount, threatUnit;
 
         public TopBar(GameHud hud) : base(hud)
@@ -18,7 +18,7 @@ namespace DeepColony.Game
             toasts = hud.Root.Q("toasts");
             threatText = hud.Root.Q<Label>("threatText");
             threatValue = hud.Root.Q<Label>("threatValue");
-            threatIcon = hud.Root.Q("threatIcon");
+            threatCounter = hud.Root.Q("threatCounter");
             threatCount = hud.Root.Q<Label>("threatCount");
             threatUnit = hud.Root.Q<Label>("threatUnit");
             Build();
@@ -87,6 +87,7 @@ namespace DeepColony.Game
         {
             base.Refresh();
             threat.EnableInClassList("danger", Threatened);
+            threat.EnableInClassList("calm", St.phase == Phase.Maintenance);
             toasts.EnableInClassList("toasts-low", Threatened);
             int enemies = St.enemies.Count + St.spawnQueue.Count;
             // 막대는 글자가 말하는 것을 따라간다: 진동이 차오르고, 경보와 정비는 남은 시간이, 전투는 남은 적이 줄어든다
@@ -100,37 +101,44 @@ namespace DeepColony.Game
             });
             threatFill.style.width = Length.Percent(100f * fill);
             threatFill.style.backgroundColor = Color.Lerp(new Color(0.49f, 0.76f, 0.24f), new Color(1f, 0.33f, 0.27f), St.phase == Phase.Mining ? fill : Threatened ? 1f : 0f);
-            // 경보와 전투 때 가장 먼저 읽을 수 하나를 크게 세운다: 남은 시간, 그다음은 남은 적
-            threatCount.text = St.phase == Phase.Alarm ? $"{Mathf.CeilToInt(S.Invasion.PhaseRemaining)}" : $"{enemies}";
-            Show(threatUnit, St.phase == Phase.Alarm);
-            Show(threatIcon, St.phase == Phase.Combat);
-            string radar = S.Invasion.HasRadar ? $", 다음은 {Dirs.Text(S.Invasion.NextDirs)}쪽" : "";
+            // 네 단계가 같은 틀로 읽히게 한다: 큰 숫자 하나, 그 숫자가 세는 것, 곁에 둘 사실 하나
+            float toAlarm = S.Invasion.SecondsToAlarm;
+            bool counting = St.phase == Phase.Mining ? !float.IsInfinity(toAlarm) : St.phase != Phase.Lost;
+            Show(threatCounter, counting);
+            threatCount.text = St.phase switch
+            {
+                Phase.Mining => counting ? $"{Mathf.CeilToInt(toAlarm)}" : "",
+                Phase.Combat => $"{enemies}",
+                _ => $"{Mathf.CeilToInt(S.Invasion.PhaseRemaining)}"
+            };
+            threatUnit.text = St.phase == Phase.Combat ? "마리" : "초";
             threatText.text = St.phase switch
             {
-                Phase.Mining => (float.IsInfinity(S.Invasion.SecondsToAlarm) ? "경보 대기" : $"경보까지 {Mathf.CeilToInt(S.Invasion.SecondsToAlarm)}초") + radar,
-                Phase.Alarm => "경보",
-                Phase.Combat => CombatText(),
-                Phase.Maintenance => $"<color=#9ade4f>정비 {Mathf.CeilToInt(S.Invasion.PhaseRemaining)}초</color>" + radar,
+                Phase.Mining => counting ? "경보까지" : "경보 대기",
+                Phase.Alarm => "침공까지",
+                Phase.Combat => "남은 적",
+                Phase.Maintenance => "정비 시간",
                 _ => ""
             };
+            string next = S.Invasion.HasRadar ? $"다음 {Dirs.Text(S.Invasion.NextDirs)}쪽" : "";
             threatValue.text = St.phase switch
             {
-                Phase.Mining => $"진동 {Mathf.FloorToInt(St.vibration)}/{C.alarmThreshold}",
-                Phase.Alarm => $"{Stage} 무리 · {Dirs.Text(St.waveDirs)}쪽 {St.waveSize}마리",
-                // 전투 중에는 방향을 화면 가장자리 표지가 알려 주므로, 이 자리에는 적이 얼마나 세졌는지를 적는다
-                Phase.Combat => $"{Stage} 무리 · 체력 ×{Times(S.Invasion.HpScale)}",
+                Phase.Mining => next,
+                Phase.Alarm => $"{Dirs.Text(St.waveDirs)}쪽 · {St.waveSize}마리",
+                Phase.Combat => CombatNote(),
+                Phase.Maintenance => next,
                 _ => ""
             };
         }
 
-        string Stage => Evolution.NameOf(Evolution.StageOf(St.waveNumber));
-
         // 시간 안에 다 잡지 못하면 다음 무리가 겹쳐 온다. 절반이 지나면 남은 시간을 보여 준다.
         // 나올 적이 아직 남아 있으면 겹치지 않으므로 그때는 세지 않는다
-        string CombatText()
+        // 그때가 아니면 적이 얼마나 세졌는지를 적는다
+        string CombatNote()
         {
             float toNext = C.combatLimit - St.phaseTimer;
-            return St.spawnQueue.Count > 0 || toNext > C.combatLimit * 0.5f ? "침공 중" : $"{Mathf.CeilToInt(toNext)}초 뒤 다음 무리";
+            if (St.spawnQueue.Count == 0 && toNext <= C.combatLimit * 0.5f) return $"다음 무리 {Mathf.CeilToInt(toNext)}초";
+            return S.Invasion.HpScale >= 1.05f ? $"체력 ×{Times(S.Invasion.HpScale)}" : "";
         }
 
         /// <summary>몇 배인지를 짧게 쓴다. 3.7, 51.2, 2620, 3.6만.</summary>
