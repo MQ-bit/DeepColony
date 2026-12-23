@@ -107,6 +107,7 @@ namespace DeepColony.Game
                     kv.Value.rig.Play(MechRig.Motion.Death);
                     ClearTint(kv.Value.go);
                     bursts.KillMech(kv.Value.go.transform.position);
+                    SoundManager.Play(Sfx.MechDown);
                     wrecks.Add(kv.Value.go, 3f);
                 }
                 else Kill(kv.Value.go);
@@ -201,6 +202,7 @@ namespace DeepColony.Game
                     var muzzle = arm.position + t.forward * 0.7f;
                     fx.Shoot(FxKind.Tracer, muzzle, to, FxPool.TracerSpeed, target, TracerColor, 1f);
                     fx.Spawn(FxKind.Flash, muzzle, 0.05f, 0.4f, FlashColor);
+                    SoundManager.Play(Sfx.Kestrel);
                     if (fx.Live < FxPool.BusyFx)
                         fx.Spawn(FxKind.Spark, arm.position, 0.45f, 0.13f, CasingColor).velocity = t.right * (side == 0 ? -2.5f : 2.5f) + Vector3.up * 4.5f - t.forward;
                     break;
@@ -212,12 +214,14 @@ namespace DeepColony.Game
                     fx.Spawn(FxKind.Flash, gun, 0.08f, 0.9f, FlashColor);
                     air.Smoke(gun, t.forward * 1.5f + Vector3.up, 0.6f, 0.5f, SteamColor);
                     if (v.rig != null) v.rig.Recoil(0);
+                    SoundManager.Play(Sfx.Bastion);
                     break;
                 default:
                     // 화염은 MechRig가 그리고, 맞는 자리에 불티만 뿌린다
                     v.fireCooldown = 0.12f;
                     fx.Sparks(to, 2, 4f, FlameColor);
                     fx.HitMonster(target, t.position, 0.22f);
+                    SoundManager.Flame();
                     break;
             }
         }

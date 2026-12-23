@@ -67,7 +67,7 @@ namespace DeepColony.Game
         {
             var b = new Button();
             // Button.clicked는 보조키가 눌려 있으면 오지 않는다. Shift는 메카 추가 선택에 쓰는 키다
-            b.RegisterCallback<ClickEvent>(_ => { click(); hud.Refresh(); });
+            b.RegisterCallback<ClickEvent>(_ => { SoundManager.Play(Sfx.Click); click(); hud.Refresh(); });
             // 포커스가 남으면 카메라용 Space 키가 방금 누른 버튼을 다시 누른다
             b.focusable = false;
             b.ClearClassList();
@@ -122,7 +122,7 @@ namespace DeepColony.Game
 
         protected void Do(string err)
         {
-            if (err != null) hud.Toast(err);
+            if (err != null) hud.Reject(err);
         }
 
         /// <summary>눈에 띄게 잠깐 키운다. 크기와 속도는 Hud.tss의 pulse에 있다.</summary>

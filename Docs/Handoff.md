@@ -55,6 +55,7 @@ cd DeepColony
 | `Ingame/Mining/`, `Ingame/Worker/` | 채굴기, 작업 로봇의 일 배정·길찾기·걸음·짐. `WorkerTransit`은 로봇이 메카 공장에 들어가 메카로 나오는 연출 |
 | `Ingame/Monster/`, `Ingame/Mech/` | 몬스터와 메카의 표시, 사격 효과, 맞고 죽는 반응 |
 | `Ingame/Effect/` | `FxPool` 탄·불꽃·파편, `AirFx` 연기와 불빛(파티클 두 개에 모아 그린다. 재질은 `Resources/BuildingFx.mat`), `Bursts` 폭발과 먼지 묶음 |
+| `Ingame/Sound/` | `SoundManager` 싱글톤이 효과음과 음악을 맡고, `Playlist`가 음악 3곡을 이어서 튼다. 음원은 `Assets/05_Audio/Resources/`에 있고 목록은 [Sounds.md](Sounds.md)에 있다 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
 | `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
 | `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`), 업그레이드(`UpgradePanel`)와 일시정지·끝 화면(`GameScreens`) |
