@@ -53,11 +53,16 @@ namespace DeepColony.Core
 
         float BaseRate(int region, bool vein) => config.tierRate[state.regions[region].tier] * (vein ? map.VeinBonus(region) : 1f) * lab.DriverBonus * lab.MineGain;
 
-        public float OreIncome
+        public float OreIncome => RockIncome + HandIncome + (state.allOut > 0f ? 0f : MinerIncome);
+
+        /// <summary>총력전으로 멈춘 채굴기까지 넣은 수입. 방어 보상이 총력전 때문에 줄지 않게 한다.</summary>
+        public float FullIncome => RockIncome + HandIncome + MinerIncome;
+
+        float MinerIncome
         {
             get
             {
-                float r = RockIncome + HandIncome;
+                float r = 0f;
                 foreach (var m in state.miners) if (m.Active) r += OreRateOf(m);
                 return r;
             }
@@ -103,6 +108,7 @@ namespace DeepColony.Core
         internal void StepMiners(float dt)
         {
             var s = state;
+            if (s.allOut > 0f) return;
             foreach (var m in s.miners)
             {
                 if (!m.Active) continue;

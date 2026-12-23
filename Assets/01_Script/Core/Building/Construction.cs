@@ -184,7 +184,7 @@ namespace DeepColony.Core
             {
                 int lack = power.PowerCommitted(1) + power.PowerOf(m) - power.PowerSupply;
                 if (lack > 0) return $"전력 {lack} 부족";
-                if (crew.CrewUsed >= state.crew) return "작업 로봇 부족 — 본부에서 생산하세요";
+                if (crew.CrewUsed >= state.crew) return "엔지니어 부족 — 본부에서 생산하세요";
             }
             m.enabled = on;
             m.starved = false;

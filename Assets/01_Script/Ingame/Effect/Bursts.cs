@@ -116,11 +116,10 @@ namespace DeepColony.Game
         {
             if (!Application.isPlaying) return;
             point.y = stage.TopAt(point) + 0.3f;
-            // 불덩이는 불투명 구라 크게 오래 두면 풍선처럼 보인다. 작게 터뜨리고 파편으로 범위를 보여 준다
-            fx.Spawn(FxKind.Flash, point, 0.28f, s.Config.emergencyRadius * 0.7f, ShellColor);
-            fx.Spawn(FxKind.Flash, point, 0.14f, s.Config.emergencyRadius * 0.4f, FlashColor);
-            fx.Sparks(point, 24, 12f, ShellColor);
-            DustRing(point, 7f, 1.8f, 12);
+            // 궤도에서 내리꽂는 빛줄기. 위로 갈수록 가늘게 이어 하늘에서 온 것으로 보이게 한다
+            for (int i = 0; i < 24; i++)
+                air.Glow(point + Vector3.up * (1.2f * i), Vector3.down * 6f, Mathf.Lerp(4.5f, 2f, i / 24f), 0.45f, IonColor);
+            MissileBlast(point, s.Config.emergencyRadius);
         }
 
         public void Collapse(Vector3 at)

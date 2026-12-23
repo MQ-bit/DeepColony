@@ -222,22 +222,6 @@ namespace DeepColony.Core
             return Math.Max(0f, flow);
         }
 
-        // 정지한 포탑을 설치 순서대로 켜고, 모자란 전력은 등급 낮은 칸의 채굴기부터 꺼서 마련한다.
-        public void DefensePriority()
-        {
-            foreach (var b in state.buildings)
-            {
-                if (!(b.type is BuildingType.Gun or BuildingType.Mortar or BuildingType.Laser) || !b.Built || !b.linked || b.enabled) continue;
-                while (PowerCommitted() + PowerOf(b) > PowerSupply)
-                {
-                    var m = LowestTierActiveMiner();
-                    if (m == null) break;
-                    m.enabled = false;
-                }
-                if (PowerCommitted() + PowerOf(b) <= PowerSupply) b.enabled = true;
-            }
-        }
-
         // 모자라면 끄고, 여유가 생기면 부족해서 꺼졌던 것을 시설·채굴기 순서로 다시 켠다
         internal void EnforcePower()
         {

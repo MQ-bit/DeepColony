@@ -26,7 +26,7 @@ public class MechTests : SessionTestBase
         Assert.AreEqual(ore - s.Config.mechs[0].ore - s.Config.mechs[1].ore, s.State.ore);
         Assert.AreEqual(0, s.State.crew, "인원은 생산을 걸 때 메카로 넘어간다");
         s.State.crystals = s.Config.mechs[2].crystal;
-        Assert.AreEqual("작업 로봇 2기 부족", s.Factory.QueueMech(bay, MechType.Cinder));
+        Assert.AreEqual("엔지니어 2기 부족", s.Factory.QueueMech(bay, MechType.Cinder));
         s.Factory.CancelMech(bay, 1);
         Assert.AreEqual(ore - s.Config.mechs[0].ore, s.State.ore);
         Assert.AreEqual(2, s.State.crew);
@@ -62,7 +62,7 @@ public class MechTests : SessionTestBase
         Assert.IsFalse(s.State.mechs.Contains(m));
         Assert.LessOrEqual(ColonyMap.Dist(m.x, m.z, c.x, c.z), s.Config.Of(BuildingType.RepairBay).range);
         Assert.AreEqual(crew + stats.crew, s.State.crew);
-        Assert.AreEqual(total, s.Crew.CrewTotal, "메카에 탄 로봇도 상한에 들어 있었으므로 전체 수는 그대로다");
+        Assert.AreEqual(total, s.Crew.CrewTotal, "메카에 탄 엔지니어도 상한에 들어 있었으므로 전체 수는 그대로다");
         Assert.AreEqual(crystals + stats.crystal / 2, s.State.crystals);
         Assert.IsFalse(s.Notices.Exists(n => n.Contains("파괴")), "해체는 파괴로 알리지 않는다");
     }
@@ -195,7 +195,7 @@ public class MechTests : SessionTestBase
         Run(1f);
         Assert.IsFalse(s.State.mechs.Contains(bastion));
         Assert.AreEqual(crew, s.State.crew, "파괴된 메카의 인원은 돌아오지 않는다");
-        Assert.Contains("가디언 파괴 — 작업 로봇 2기 손실", s.Notices);
+        Assert.Contains("가디언 파괴 — 엔지니어 2기 손실", s.Notices);
         Run(1f);
         Assert.Greater(e.z, -13f, "막던 메카가 사라지면 다시 움직인다");
     }

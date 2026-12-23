@@ -24,7 +24,7 @@ namespace DeepColony.Core
             ("빈 땅을 눌러 채굴기를 지으세요", g => g.state.miners.Count > 0),
             ("침공이 오기 전에 본부 가까이에 기관포를 지으세요", g => g.Has(BuildingType.Gun)),
             ("태양광 패널을 지어 전력을 늘리세요", g => g.Has(BuildingType.Solar)),
-            ("본부를 눌러 작업 로봇을 만드세요", g => g.state.crewQueue.Count > 0 || g.crew.CrewTotal > g.config.startCrew),
+            ("본부를 눌러 엔지니어를 만드세요", g => g.state.crewQueue.Count > 0 || g.crew.CrewTotal > g.config.startCrew),
             ("몰려오는 몬스터를 막아 내세요", g => g.state.defenses > 0),
             ("메카 공장을 지으세요", g => g.Has(BuildingType.RepairBay)),
             ("메카 공장을 눌러 메카를 만드세요", g => g.state.mechs.Count > 0 || g.state.buildings.Exists(b => b.queue.Count > 0)),

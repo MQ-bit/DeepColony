@@ -62,6 +62,8 @@ namespace DeepColony.Core
 
         public float repairCooldown;
         public float emergencyCooldown;
+        /// <summary>총력전이 끝날 때까지, 다시 쓸 수 있을 때까지 남은 초.</summary>
+        public float allOut, allOutCooldown;
 
         public float totalOreMined;
         /// <summary>누적 채굴량으로 오르는 등급. 내려가지 않는다.</summary>

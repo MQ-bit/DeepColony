@@ -66,7 +66,7 @@ namespace DeepColony.Game
             if (!St.buildings.Exists(b => b.type == BuildingType.Gun)) return "첫 경보가 울리면 그 방향 본부 앞에 기관포를 지으세요";
             if (St.buildings.Exists(b => b.type == BuildingType.Gun && b.Built && !b.enabled)) return "전력이 모자라면 '방어 우선'으로 포탑을 켜세요";
             if (St.buildings.FindAll(b => b.type == BuildingType.Gun).Count < 3) return "적은 사방에서 옵니다. 본부 둘레에 기관포를 고르게 두세요";
-            return "정비 시간에 본부를 수리하고 긴급 사격을 아껴 두세요";
+            return "정비 시간에 본부를 수리하고 궤도 폭격을 아껴 두세요";
         }
     }
 }

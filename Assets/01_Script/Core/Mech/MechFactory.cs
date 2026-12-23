@@ -59,8 +59,8 @@ namespace DeepColony.Core
             if (state.crystals < config.mechs[i].crystal) return $"결정 {config.mechs[i].crystal - state.crystals}개 부족";
             // 전력이 모자라 멈춘 로봇도 메카에는 탈 수 있다
             int free = crew.IdleCrew + state.crewOff + state.repairs.Count;
-            if (free < config.mechs[i].crew) return $"작업 로봇 {config.mechs[i].crew - free}기 부족";
-            if (crew.CrewTotal > crew.CrewCap) return $"로봇 상한 초과 {crew.CrewTotal}/{crew.CrewCap} — 격납고를 지으세요";
+            if (free < config.mechs[i].crew) return $"엔지니어 {config.mechs[i].crew - free}기 부족";
+            if (crew.CrewTotal > crew.CrewCap) return $"인구 상한 초과 {crew.CrewTotal}/{crew.CrewCap} — 격납고를 지으세요";
             state.ore -= config.mechs[i].ore;
             state.crystals -= config.mechs[i].crystal;
             state.crew -= config.mechs[i].crew;

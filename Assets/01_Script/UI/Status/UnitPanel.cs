@@ -13,7 +13,7 @@ namespace DeepColony.Game
         {
             // 건설 메뉴가 같은 자리에 뜬다
             Bind(() => Show(units, menu.ClassListContains("hidden") && !S.Over));
-            var work = Unit(units, "icon icon-crew", () => $"로봇 <color=#a3adc8>{S.Lab.LevelOf(Research.Work)}{(S.Lab.WorkerTrait < ResearchLab.MaxTrait ? $"/{(S.Lab.WorkerTrait + 1) * ResearchLab.TraitEvery}" : "")}</color>",
+            var work = Unit(units, "icon icon-crew", () => $"엔지니어 <color=#a3adc8>{S.Lab.LevelOf(Research.Work)}{(S.Lab.WorkerTrait < ResearchLab.MaxTrait ? $"/{(S.Lab.WorkerTrait + 1) * ResearchLab.TraitEvery}" : "")}</color>",
                 () => S.Lab.CostOf(Research.Work), () => S.Lab.CrystalsOf(Research.Work), () => S.Lab.BuyResearch(Research.Work));
             Bind(() => Show(work, S.Lab.IsOpen(Research.Work)));
             Tip(work, () => $"캐기, 짓기, 고치기 속도 <color=#9ade4f>{Times(S.Lab.BonusOf(Research.Work))} → {Times(S.Lab.BonusOf(Research.Work) * S.Lab.StepOf(Research.Work))}</color>\n{TraitText(S.Lab.LevelOf(Research.Work), S.Lab.WorkerTrait, $"이동속도와 채굴기 수입이 오릅니다. 지금 초속 {S.Lab.WorkerSpeed:0.#}, 수입 {Times(S.Lab.DriverBonus)}")}");

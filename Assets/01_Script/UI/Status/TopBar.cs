@@ -38,7 +38,7 @@ namespace DeepColony.Game
             var battery = Cell(left, "battery", () => $"{Mathf.FloorToInt(St.stored)}", () => $"저장한 전력 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0}");
             Bind(() => Show(battery, S.Power.BatteryCapacity > 0f));
             Cell(left, "crew", () => $"{S.Crew.CrewTotal}/{S.Crew.CrewCap}",
-                () => $"작업 로봇과 메카 {S.Crew.CrewTotal}/{S.Crew.CrewCap}\n페라이트 {S.Crew.IdleCrew} · 채굴기 {S.Crew.CrewUsed} · 건설 {S.Crew.Builders} · 수리 {St.repairs.Count} · 메카 {S.Crew.CrewInMechs}" +
+                () => $"엔지니어와 메카 {S.Crew.CrewTotal}/{S.Crew.CrewCap}\n페라이트 {S.Crew.IdleCrew} · 채굴기 {S.Crew.CrewUsed} · 건설 {S.Crew.Builders} · 수리 {St.repairs.Count} · 메카 {S.Crew.CrewInMechs}" +
                       (St.crewOff > 0 ? $"\n<color=#ffa838>전력 부족으로 멈춤 {St.crewOff}</color>" : ""), () => St.crewOff > 0);
 
             var right = hud.Root.Q("clock");

@@ -105,7 +105,7 @@ namespace DeepColony.Game
             if (cam == null || view == null) return;
             var style = new GUIStyle(GUI.skin.box) { fontSize = 13, alignment = TextAnchor.MiddleCenter };
             foreach (var (label, pos) in labels) DrawLabel(label, pos, label == "본부" ? 13f : label == "광맥" ? 4.2f : 8.3f);
-            if (workerDisplay != null) DrawLabel("작업 로봇", workerDisplay.position + Vector3.back * 3.4f, 0f);
+            if (workerDisplay != null) DrawLabel("엔지니어", workerDisplay.position + Vector3.back * 3.4f, 0f);
 
             void DrawLabel(string label, Vector3 pos, float height)
             {

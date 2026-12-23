@@ -120,13 +120,13 @@ namespace DeepColony.Game
         void BuildFirst(Func<bool> waiting, Func<int> order, Action first)
         {
             var b = Act(actions, "crew", () => S.Construction.IsNext(order()) ? "다음 차례" : "먼저 짓기", first, () => !S.Construction.IsNext(order()));
-            Tip(b, () => S.Crew.Builders > 0 ? "다음에 손이 비는 로봇이 이곳부터 짓습니다" : "로봇이 모두 일하고 있습니다. 채굴기를 멈추거나 로봇을 더 만드세요");
+            Tip(b, () => S.Crew.Builders > 0 ? "다음에 손이 비는 엔지니어가 이곳부터 짓습니다" : "엔지니어가 모두 일하고 있습니다. 채굴기를 멈추거나 엔지니어를 더 만드세요");
             Bind(() => Show(b, waiting()));
         }
 
         string SiteState(bool builder, float walk, float build) =>
-            !builder ? "<color=#ffa838>로봇 대기</color>"
-            : walk > 0f ? $"<color=#ffc82e>로봇 이동 {Mathf.CeilToInt(walk)}초</color>"
+            !builder ? "<color=#ffa838>엔지니어 대기</color>"
+            : walk > 0f ? $"<color=#ffc82e>엔지니어 이동 {Mathf.CeilToInt(walk)}초</color>"
             : $"<color=#ffc82e>건설 중 {build / S.Lab.BonusOf(Research.Work):0.0}초</color>";
 
         static string RunState(bool linked, bool running) =>
@@ -155,7 +155,7 @@ namespace DeepColony.Game
                 bool rock = S.Ore.RockAt(gx, gy) > 0f;
                 Card(null, () => rock ? "페라이트" : "암반 대지");
                 if (rock) Line(() => $"남은 광물 {S.Ore.RockAt(gx, gy) * S.Lab.MineGain:0}");
-                Line(() => rock ? "노는 로봇이 다 캐면 이 자리에 지을 수 있습니다" : "위에는 지을 수 없습니다");
+                Line(() => rock ? "노는 엔지니어가 다 캐면 이 자리에 지을 수 있습니다" : "위에는 지을 수 없습니다");
                 if (!rock) return;
                 bool Digging() => S.Ore.HarvestCell == gy * S.Map.GridSide + gx;
                 Act(actions, "ore", () => Digging() ? "캐는 중" : "먼저 캐기", () => Do(S.Mining.MineFirst(gx, gy)), () => !Digging());
@@ -308,7 +308,7 @@ namespace DeepColony.Game
             }
             Gauge(lines, "", () => St.hp / S.Lab.HqMaxHp, () => $"{Mathf.CeilToInt(St.hp)}/{S.Lab.HqMaxHp}");
             Line(() => $"본부 포 초당 {S.Lab.HqCannonDps:0.#} 피해 · 사거리 {C.hq.range}");
-            Line(() => $"로봇 {C.freeCrew}기까지는 본부가 충전합니다");
+            Line(() => $"엔지니어 {C.freeCrew}기까지는 본부가 충전합니다");
 
             var repair = Act(actions, "repair", () => St.repairCooldown > 0f ? $"수리 +{C.repairHp}  <color=#a3adc8>{Mathf.CeilToInt(St.repairCooldown)}초 뒤</color>" : $"수리 +{C.repairHp}", () => Do(S.Repair()));
             Prices(repair, C.repairCost);
@@ -319,7 +319,7 @@ namespace DeepColony.Game
         void Command(Func<bool> can = null)
         {
             float cost = S.Crew.WorkerCost;
-            var worker = Act(actions, "crew", () => $"작업 로봇 생산  <color=#a3adc8>{S.Crew.CrewTotal}/{S.Crew.CrewCap}기</color>", () => Do(S.Crew.QueueWorker()), can);
+            var worker = Act(actions, "crew", () => $"엔지니어 생산  <color=#a3adc8>{S.Crew.CrewTotal}/{S.Crew.CrewCap}기</color>", () => Do(S.Crew.QueueWorker()), can);
             Prices(worker, cost);
             Tip(worker, () => $"한 기에 {C.crewTime:0.#}초. {C.freeCrew}기를 넘으면 한 기마다 전력 {C.crewPower}을 씁니다");
             Queue(St.crewQueue.Count, _ => null, () => St.crewProgress / C.crewTime, i => S.Crew.CancelWorker(i));

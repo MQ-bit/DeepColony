@@ -19,9 +19,9 @@ namespace DeepColony.Game
                 () => Game.FocusDir(St.waveDirs[look++ % St.waveDirs.Length])).AddToClassList("alert-red");
             Alert("wave", () => S.Invasion.DisasterActive ? $"지반 진동으로 채굴기 진동이 {C.disasterNoiseMul}배입니다"
                 : S.Invasion.DisasterWarning ? $"{Mathf.CeilToInt(C.disasterDelay - St.sinceMaintenance)}초 뒤 지반 진동" : null, null);
-            SiteAlert("power", s => s.built && s.starved && s.linked, n => $"전력이나 로봇이 모자라 멈춘 시설 {n}곳");
+            SiteAlert("power", s => s.built && s.starved && s.linked, n => $"전력이나 엔지니어가 모자라 멈춘 시설 {n}곳");
             SiteAlert("unlink", s => s.built && !s.linked, n => $"전력 영역 밖이라 꺼진 시설 {n}곳. 중계기로 이으세요");
-            SiteAlert("crew", s => !s.built && !s.builder && S.Crew.IdleCrew == 0, n => $"로봇을 기다리는 현장 {n}곳. 채굴기를 세우면 로봇이 빠져나옵니다");
+            SiteAlert("crew", s => !s.built && !s.builder && S.Crew.IdleCrew == 0, n => $"엔지니어를 기다리는 현장 {n}곳. 채굴기를 세우면 엔지니어가 빠져나옵니다");
         }
 
         Button Alert(string icon, Func<string> text, Action go)

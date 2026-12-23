@@ -175,7 +175,7 @@ public class ResearchTests : SessionTestBase
         Assert.AreEqual(reward * 1.25f, s.WaveReward, 1f);
         var target = Scout(0f, -10f, 100f);
         s.Battle.EmergencyFire(target.x, target.z);
-        Assert.AreEqual(100f - 18f, target.hp, 0.001f);
+        Assert.AreEqual(100f - 1.5f * 5f * s.Config.hq.dps, target.hp, 0.001f);
 
         ClearRocks(1, 1);
         Assert.IsNull(s.Construction.PlaceMiner(Gx(1), Gy(1)));

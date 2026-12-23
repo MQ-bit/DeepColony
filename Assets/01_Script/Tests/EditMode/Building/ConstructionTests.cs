@@ -189,14 +189,14 @@ public class ConstructionTests : SessionTestBase
         }
         Run(0.1f);
         var sites = s.State.buildings;
-        Assert.AreEqual(3, sites.FindAll(b => b.builder).Count, "로봇 세 기가 먼저 주문한 셋을 맡는다");
+        Assert.AreEqual(3, sites.FindAll(b => b.builder).Count, "엔지니어 세 기가 먼저 주문한 셋을 맡는다");
         Assert.IsTrue(s.Construction.IsNext(sites[3].order));
         Assert.IsFalse(s.Construction.IsNext(sites[4].order));
         s.Construction.BuildFirst(sites[4]);
         Assert.IsTrue(s.Construction.IsNext(sites[4].order));
         Assert.IsFalse(s.Construction.IsNext(sites[3].order));
         Run(0.1f);
-        Assert.IsFalse(sites[4].builder, "짓던 로봇을 빼 오지는 않는다");
+        Assert.IsFalse(sites[4].builder, "짓던 엔지니어를 빼 오지는 않는다");
         for (int i = 0; i < 600 && !sites[4].builder; i++)
         {
             Assert.IsFalse(sites[3].builder);

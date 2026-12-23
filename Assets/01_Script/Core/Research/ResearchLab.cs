@@ -16,7 +16,11 @@ namespace DeepColony.Core
 
         public int LevelOf(Research r) => state.research[(int)r];
         public float StepOf(Research r) => 1f + config.researchStep[(int)r];
-        public float BonusOf(Research r) => (float)Math.Pow(StepOf(r), LevelOf(r));
+        public float BonusOf(Research r) => BonusAt(r, LevelOf(r));
+        public float NextBonusOf(Research r) => BonusAt(r, LevelOf(r) + 1);
+
+        // 폭격 피해는 기지 화력을 따라 이미 곱으로 크므로, 여기까지 곱하면 판이 끝나지 않는다
+        float BonusAt(Research r, int level) => r == Research.Barrage ? 1f + config.researchStep[(int)r] * level : (float)Math.Pow(StepOf(r), level);
         public bool IsOpen(Research r) => state.mineRank >= config.researchRank[(int)r];
         public float CostOf(Research r) => (float)Math.Round(config.researchCost * Math.Pow(config.researchCostMul, LevelOf(r)));
         public int CrystalsOf(Research r) => Math.Max(0, LevelOf(r) + 1 - config.researchFreeLevels) * config.researchCrystalStep;
@@ -101,7 +105,7 @@ namespace DeepColony.Core
 
         public int LowestMech => Math.Min(state.mechLevel[0], Math.Min(state.mechLevel[1], state.mechLevel[2]));
         public float SquadBonus => (float)Math.Pow(SquadStep, LowestMech / SquadEvery);
-        public float DpsOf(MechType t) => config.mechs[(int)t].dps * BonusOf(t) * (float)Math.Pow(BreakStep, LevelOf(t) / BreakEvery) * SquadBonus;
+        public float DpsOf(MechType t) => config.mechs[(int)t].dps * BonusOf(t) * (float)Math.Pow(BreakStep, LevelOf(t) / BreakEvery) * SquadBonus * AllOutBonus;
         public float RangeOf(MechType t) => config.mechs[(int)t].range * (t == MechType.Kestrel ? 1f + RangeStep * TraitOf(t) : 1f);
         public float SplashOf(MechType t) => config.mechs[(int)t].splash * (t == MechType.Cinder ? 1f + SplashStep * TraitOf(t) : 1f);
         public float GuardShare => GuardStep * TraitOf(MechType.Bastion);
@@ -120,11 +124,15 @@ namespace DeepColony.Core
 
         public float LaserDps(int level) => DpsOf(config.Of(BuildingType.Laser), level);
 
-        /// <summary>박격포 한 발이 터진 자리의 적마다 주는 피해.</summary>
-        public float ShellDamage(int level) => DpsOf(config.Of(BuildingType.Mortar), level) * config.Of(BuildingType.Mortar).reload;
+        public float MortarDps(int level) => DpsOf(config.Of(BuildingType.Mortar), level);
 
-        float DpsOf(BuildingStats gun, int level) => (level > 1 ? gun.upgradeDps : gun.dps) * BonusOf(Research.Turret);
-        public float HqCannonDps => config.hq.dps * BonusOf(Research.Turret);
-        public float EmergencyDamage => config.emergencyDamage * BonusOf(Research.Barrage);
+        /// <summary>박격포 한 발이 터진 자리의 적마다 주는 피해.</summary>
+        public float ShellDamage(int level) => MortarDps(level) * config.Of(BuildingType.Mortar).reload;
+
+        float DpsOf(BuildingStats gun, int level) => (level > 1 ? gun.upgradeDps : gun.dps) * BonusOf(Research.Turret) * AllOutBonus;
+        public float HqCannonDps => config.hq.dps * BonusOf(Research.Turret) * AllOutBonus;
+
+        public const float AllOutPower = 2f;
+        float AllOutBonus => state.allOut > 0f ? AllOutPower : 1f;
     }
 }

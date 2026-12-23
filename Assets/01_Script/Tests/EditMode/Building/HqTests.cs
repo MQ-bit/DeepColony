@@ -21,7 +21,7 @@ public class HqTests : SessionTestBase
         float ore = s.State.ore;
         LoseHq();
         Assert.IsFalse(s.Over);
-        Assert.Greater(s.State.ore, ore, "만들던 로봇 값은 돌려준다");
+        Assert.Greater(s.State.ore, ore, "만들던 엔지니어 값은 돌려준다");
         Assert.AreEqual(0, s.State.crewQueue.Count);
         Assert.AreEqual(0, s.Power.GeneratedPower);
         Assert.IsNotNull(s.Crew.QueueWorker());

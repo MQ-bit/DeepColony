@@ -46,6 +46,7 @@ namespace DeepColony.Game
 
         void Spawn()
         {
+            if (St.allOut > 0f) return;
             foreach (var m in St.miners)
             {
                 if (!m.Active || m.crystal) continue;

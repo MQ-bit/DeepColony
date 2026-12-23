@@ -144,12 +144,41 @@ namespace DeepColony.Core
             return best;
         }
 
+        /// <summary>궤도 폭격은 켜진 포탑과 메카가 이만큼 쏜 것과 같은 피해를 준다. 고정값이면 적이 단단해진 뒤 쓸모가 없다.</summary>
+        public const float StrikeSeconds = 5f;
+        public const float AllOutTime = 15f, AllOutCooldown = 60f;
+
+        public float StrikeDamage
+        {
+            get
+            {
+                float dps = state.hqLost ? 0f : lab.HqCannonDps;
+                foreach (var b in state.buildings)
+                    if (b.Active) dps += b.type == BuildingType.Gun ? lab.GunDps(b.level) : b.type == BuildingType.Laser ? lab.LaserDps(b.level) : b.type == BuildingType.Mortar ? lab.MortarDps(b.level) : 0f;
+                foreach (var m in state.mechs) if (m.Active) dps += lab.DpsOf(m.type);
+                return Math.Max(config.emergencyDamage, dps * StrikeSeconds) * lab.BonusOf(Research.Barrage);
+            }
+        }
+
+        /// <summary>잠시 채굴기를 멈추고 포탑과 메카의 피해를 키운다.</summary>
+        public string AllOut()
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (state.allOutCooldown > 0f) return $"재사용까지 {Math.Ceiling(state.allOutCooldown)}초";
+            if (state.phase != Phase.Combat) return "침공이 시작되면 쓸 수 있습니다";
+            state.allOut = AllOutTime;
+            state.allOutCooldown = AllOutCooldown;
+            notices.Add($"총력전! {AllOutTime:0}초 동안 피해 ×{ResearchLab.AllOutPower:0}");
+            return null;
+        }
+
         public string EmergencyFire(float x, float z)
         {
             if (state.Over) return "게임이 끝났습니다";
             if (state.emergencyCooldown > 0f) return $"재사용까지 {Math.Ceiling(state.emergencyCooldown)}초";
+            float damage = StrikeDamage;
             foreach (var e in state.enemies)
-                if (Dist(e.x, e.z, x, z) <= config.emergencyRadius) e.hp -= lab.EmergencyDamage;
+                if (Dist(e.x, e.z, x, z) <= config.emergencyRadius) e.hp -= damage;
             RemoveDead();
             state.emergencyCooldown = config.emergencyCooldown;
             return null;

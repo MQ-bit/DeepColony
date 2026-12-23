@@ -64,7 +64,7 @@ namespace DeepColony.Core
         public bool Over => State.Over;
 
         /// <summary>지금 침공을 막아 내면 받는 광물.</summary>
-        public float WaveReward => (float)Math.Round((Config.waveReward + Config.waveRewardSeconds * Mining.OreIncome) * Lab.BonusOf(Research.Bounty));
+        public float WaveReward => (float)Math.Round((Config.waveReward + Config.waveRewardSeconds * Mining.FullIncome) * Lab.BonusOf(Research.Bounty));
 
         public string Repair()
         {
@@ -96,6 +96,8 @@ namespace DeepColony.Core
             else if (!Day.IsNight && beforeWarn && s.time % Day.CycleLength >= warnAt) Notices.Add($"{Config.nightWarn:0}초 뒤 밤이 됩니다");
             s.repairCooldown = Math.Max(0f, s.repairCooldown - dt);
             s.emergencyCooldown = Math.Max(0f, s.emergencyCooldown - dt);
+            s.allOut = Math.Max(0f, s.allOut - dt);
+            s.allOutCooldown = Math.Max(0f, s.allOutCooldown - dt);
 
             repairs.Step(dt);
             Construction.StepConstruction(dt);
@@ -125,7 +127,7 @@ namespace DeepColony.Core
             {
                 int off = State.crewOff;
                 Power.SettleWorkers();
-                Notices.Add(State.crewOff > off ? "작업 로봇 완성 — 전력 부족으로 대기" : "작업 로봇 완성");
+                Notices.Add(State.crewOff > off ? "엔지니어 완성 — 전력 부족으로 대기" : "엔지니어 완성");
             }
             Mining.StepMiners(dt);
             Mining.StepRefineries(dt);

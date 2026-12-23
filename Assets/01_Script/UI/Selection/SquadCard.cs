@@ -32,7 +32,7 @@ namespace DeepColony.Game
             }
             if (count > MaxShown) Text(squad, "mech-more", () => $"외 {count - MaxShown}기");
             var dismantle = Act(card, "remove", () => Leaving ? "<color=#ffc82e>해체하러 가는 중</color>" : $"해체 <color=#a3adc8>{Refund()} 환급</color>", Dismantle, () => !Leaving);
-            Tip(dismantle, () => Leaving ? "다른 곳으로 이동시키면 취소됩니다" : "가까운 메카 공장으로 가서 작업 로봇으로 되돌립니다");
+            Tip(dismantle, () => Leaving ? "다른 곳으로 이동시키면 취소됩니다" : "가까운 메카 공장으로 가서 엔지니어로 되돌립니다");
         });
 
         bool Leaving => Picked.All(m => m.dismantling);
@@ -50,7 +50,7 @@ namespace DeepColony.Game
         string Refund()
         {
             int crystal = Picked.Sum(S.Factory.CrystalRefundOf);
-            return $"로봇 {Picked.Sum(m => C.mechs[(int)m.type].crew)}, 광물 {Picked.Sum(S.Factory.OreRefundOf):0}" + (crystal > 0 ? $", 결정 {crystal}" : "");
+            return $"엔지니어 {Picked.Sum(m => C.mechs[(int)m.type].crew)}, 광물 {Picked.Sum(S.Factory.OreRefundOf):0}" + (crystal > 0 ? $", 결정 {crystal}" : "");
         }
     }
 }

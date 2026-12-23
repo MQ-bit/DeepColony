@@ -48,7 +48,7 @@ namespace DeepColony.Game
             var b = UpgradeRow(list, () => $"{Names.Of(r)} <color=#a3adc8>{S.Lab.LevelOf(r)}</color>", () => S.Lab.CostOf(r), () => S.Lab.CrystalsOf(r), () => S.Lab.BuyResearch(r));
             Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
-            Tip(b, () => $"<color=#9ade4f>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.BonusOf(r) * S.Lab.StepOf(r))}</color>\n{About(r)}", panel);
+            Tip(b, () => $"<color=#9ade4f>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.NextBonusOf(r))}</color>\n{About(r)}", panel);
         }
 
         bool CanBuy(Research r) => St.HasHq && !S.Over && S.Lab.IsOpen(r) && Saved(S.Lab.CostOf(r), S.Lab.CrystalsOf(r)) >= 1f;
@@ -67,7 +67,7 @@ namespace DeepColony.Game
             Research.Turret => $"기관포, 박격포, 레이저포, 본부 포가 강해집니다. 지금 기관포 초당 {S.Lab.GunDps(1):0.#} 피해",
             Research.Armor => $"본부, 시설, 채굴기의 체력이 늘어납니다. 지금 본부 {S.Lab.HqMaxHp:0}",
             Research.Solar => $"태양광 전력이 늘어납니다(반올림). 지금 한 대에 낮 +{S.Power.SolarPower(1, false)} · 밤 +{S.Power.SolarPower(1, true)}",
-            Research.Barrage => $"긴급 사격이 강해집니다. 지금 피해 {S.Lab.EmergencyDamage:0}",
+            Research.Barrage => $"궤도 폭격이 강해집니다. 지금 피해 {Num(S.Battle.StrikeDamage)}",
             _ => $"침공을 막아 내면 받는 광물이 늘어납니다. 지금 +{S.WaveReward:N0}"
         };
     }

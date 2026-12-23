@@ -302,6 +302,7 @@ public class BalanceBotTests
                 var at = near.OrderByDescending(e => near.Count(o => ColonyMap.Dist(e.x, e.z, o.x, o.z) <= C.emergencyRadius)).First();
                 S.Battle.EmergencyFire(at.x, at.z);
             }
+            if (near.Count >= 6 && G.allOutCooldown <= 0f) S.Battle.AllOut();
             var army = G.mechs.FindAll(m => m.Active);
             if (army.Count > 0)
             {

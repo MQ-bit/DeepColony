@@ -103,7 +103,7 @@ namespace DeepColony.Core
         public float repairCooldown = 15f;
         public float emergencyDamage = 12f;
         public float emergencyCooldown = 20f;
-        public float emergencyRadius = 4f;
+        public float emergencyRadius = 7f;
 
         // 작업 로봇이 본부에서 현장까지 걷는 속도(칸 단위 맨해튼 거리 기준)
         public float workerSpeed = 4.2f;

@@ -19,12 +19,43 @@ public class MonsterTests : SessionTestBase
     }
 
     [Test]
+    public void OrbitalStrike_GrowsWithFirepower()
+    {
+        s.State.ore = 1000f;
+        float bare = s.Battle.StrikeDamage;
+        s.Construction.Build(Gx(0), Gy(0), BuildingType.Gun);
+        FinishSites();
+        Assert.AreEqual(bare + 5f * s.Lab.GunDps(1), s.Battle.StrikeDamage, 0.01f);
+    }
+
+    [Test]
+    public void AllOut_DoublesDamage_StopsMiners_ThenRestores()
+    {
+        s.State.ore = 1000f;
+        var (gx, gy) = s.Ore.DepositsIn(Start, Deposit.Vein)[0];
+        s.Construction.PlaceMiner(gx, gy);
+        FinishSites();
+        float gun = s.Lab.GunDps(1), income = s.Mining.OreIncome, reward = s.WaveReward, miner = s.Mining.OreRateOf(s.State.miners[0]);
+        Assert.IsNotNull(s.Battle.AllOut(), "평소에는 못 쓴다");
+        s.State.phase = Phase.Combat;
+        Assert.IsNull(s.Battle.AllOut());
+        Assert.AreEqual(2f * gun, s.Lab.GunDps(1), 0.001f);
+        Assert.AreEqual(income - miner, s.Mining.OreIncome, 0.001f);
+        Assert.AreEqual(reward, s.WaveReward, "방어 보상은 줄지 않는다");
+        Assert.IsNotNull(s.Battle.AllOut(), "재사용 대기");
+        Run(MonsterBattle.AllOutTime + 0.2f);
+        Assert.AreEqual(gun, s.Lab.GunDps(1), 0.001f);
+        Assert.IsTrue(s.State.miners[0].Active);
+        Assert.GreaterOrEqual(s.Mining.OreIncome, miner);
+    }
+
+    [Test]
     public void EmergencyFire_DamagesOnlyEnemiesNearPoint()
     {
         s.State.enemies.Add(new Enemy { id = 1, x = 0f, z = 0f, hp = 20f, maxHp = 20f });
         s.State.enemies.Add(new Enemy { id = 2, x = 10f, z = 0f, hp = 20f, maxHp = 20f });
         Assert.IsNull(s.Battle.EmergencyFire(1f, 0f));
-        Assert.AreEqual(8f, s.State.enemies[0].hp, 0.01f);
+        Assert.AreEqual(20f - 5f * s.Config.hq.dps, s.State.enemies[0].hp, 0.01f);
         Assert.AreEqual(20f, s.State.enemies[1].hp, 0.01f);
         Assert.IsNotNull(s.Battle.EmergencyFire(1f, 0f), "재사용 대기");
     }
@@ -167,7 +198,7 @@ public class MonsterTests : SessionTestBase
         s.State.phase = Phase.Combat;
         s.State.spawnQueue.Add(new PendingSpawn { hp = 1f, at = 999f });
         Run(0.2f);
-        Assert.AreEqual(2, s.State.repairs.Count, "쉬는 로봇이 모두 붙는다");
+        Assert.AreEqual(2, s.State.repairs.Count, "쉬는 엔지니어가 모두 붙는다");
         Assert.AreEqual(10f, gun.harm, 0.01f, "걸어가는 동안에는 낫지 않는다");
         Run(12f);
         Assert.AreEqual(0f, gun.harm, 0.01f);
@@ -184,7 +215,7 @@ public class MonsterTests : SessionTestBase
         s.State.miners[0].harm = s.Config.miner.hp;
         Run(0.1f);
         Assert.IsEmpty(s.State.miners);
-        Assert.AreEqual(3, s.State.crew, "작업 로봇은 살아남는다");
+        Assert.AreEqual(3, s.State.crew, "엔지니어는 살아남는다");
     }
 
     [Test]

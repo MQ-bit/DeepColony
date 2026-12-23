@@ -50,11 +50,12 @@ namespace DeepColony.Game
             SyncSet(Objects, st.miners, Create, (m, go) =>
             {
                 var k = scaffold.Raise(m, go, ColonyMap.MinerSize, ColonyMap.MinerSize, m.Built ? 0f : m.build / s.Config.Of(m).buildTime, m.builder && m.walk <= 0f, m.level > 1);
-                float bob = m.Active ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
+                bool runs = m.Active && st.allOut <= 0f;
+                float bob = runs ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
                 go.transform.localScale = k + Vector3.up * bob;
                 var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
                 var look = go.GetComponent<StructureLook>();
-                Repaint(look, Worn(m.Active || !m.Built ? tint : OffColor, m.harm, s.Lab.MaxHpOf(m)));
+                Repaint(look, Worn(runs || !m.Built ? tint : OffColor, m.harm, s.Lab.MaxHpOf(m)));
                 DrillOre(m, look);
             });
         }

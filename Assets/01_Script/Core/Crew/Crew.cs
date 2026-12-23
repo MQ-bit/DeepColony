@@ -40,7 +40,7 @@ namespace DeepColony.Core
             if (state.Over) return "게임이 끝났습니다";
             if (!state.HasHq) return "본부가 부서졌습니다";
             if (state.crewQueue.Count >= config.crewQueueMax) return $"대기열은 {config.crewQueueMax}기까지입니다";
-            if (!NoWorkers && CrewTotal + state.crewQueue.Count >= CrewCap) return $"로봇 상한 {CrewCap}기 — 격납고를 지으면 {config.Of(BuildingType.LandingPad).crewCap}기 늘어납니다";
+            if (!NoWorkers && CrewTotal + state.crewQueue.Count >= CrewCap) return $"인구 상한 {CrewCap}기 — 격납고를 지으면 {config.Of(BuildingType.LandingPad).crewCap}기 늘어납니다";
             float cost = WorkerCost;
             if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
             state.ore -= cost;

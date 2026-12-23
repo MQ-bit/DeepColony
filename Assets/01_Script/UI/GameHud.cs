@@ -152,7 +152,7 @@ namespace DeepColony.Game
             map.style.backgroundImage = miniMap.Paint(Game);
             goal.EnableInClassList("hidden", S.Goals.GoalText == null || S.Over);
             goal.text = $"<color=#ffc82e>목표 {St.goal + 1}/{Goals.GoalCount}</color>   {S.Goals.GoalText}";
-            hint.text = Game.AimingFire ? "긴급 사격: 지상의 목표 지점을 클릭 (우클릭 취소)"
+            hint.text = Game.AimingFire ? "궤도 폭격: 지상의 목표 지점을 클릭 (우클릭 취소)"
                 : "좌클릭 선택  ·  드래그 메카 선택  ·  메카 선택 후 우클릭 이동·적 공격  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부  ·  P 일시정지  ·  M 소리 끄기";
             hint.EnableInClassList("hint-aim", Game.AimingFire);
             screens.Refresh();

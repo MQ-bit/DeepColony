@@ -21,22 +21,6 @@ public class PowerTests : SessionTestBase
     }
 
     [Test]
-    public void DefensePriority_StopsMinersToPowerGuns()
-    {
-        s.State.ore = 1000f;
-        Mine(1, 3);
-        Mine(1, 2);
-        s.Construction.Build(Gx(0), Gy(0), BuildingType.Gun);
-        s.Construction.Build(Gx(1), Gy(0), BuildingType.Gun);
-        FinishSites();
-        Assert.AreEqual(6, s.Power.PowerUsed);
-        int stopped = s.State.buildings.FindAll(b => !b.enabled).Count + s.State.miners.FindAll(m => !m.enabled).Count;
-        Assert.AreEqual(1, stopped);
-        s.Power.DefensePriority();
-        Assert.IsTrue(s.State.buildings.TrueForAll(b => b.enabled));
-    }
-
-    [Test]
     public void PowerArea_OnlyFullyInsideWorks_RelayExtends_AndLosingItCutsPower()
     {
         s = new GameSession(new GameConfig());
