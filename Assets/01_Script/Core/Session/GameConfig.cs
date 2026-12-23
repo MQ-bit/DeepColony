@@ -10,13 +10,20 @@ namespace DeepColony.Core
         /// <summary>지상 지형 시드. 0이면 전부 평지.</summary>
         public uint mapSeed;
 
-        /// <summary>본부 연구 한 단계가 기본값에 더하는 비율.</summary>
-        public float researchStep = 0.2f;
+        /// <summary>업그레이드 한 단계마다 지금 값에 더 곱해지는 비율. 인덱스 = Research.</summary>
+        public float[] researchStep = { 0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.25f, 0.5f, 0.25f };
+        /// <summary>업그레이드가 열리는 채굴 등급. 인덱스 = Research.</summary>
+        public int[] researchRank = { 0, 0, 0, 0, 1, 2, 3, 4 };
         public float researchCost = 80f;
         public float researchCostMul = 1.5f;
         /// <summary>이 단계까지는 광물만 든다. 그 뒤로 단계마다 결정이 researchCrystalStep개씩 늘어난다.</summary>
         public int researchFreeLevels = 3;
         public int researchCrystalStep = 5;
+
+        /// <summary>누적 채굴량이 이만큼이면 채굴 등급 1. 다음 등급마다 rankOreMul배가 필요하다.</summary>
+        public float rankOre = 500f;
+        public float rankOreMul = 3f;
+        public float rankBonus = 1.25f;
 
         public float startOre = 75f;
 
@@ -119,6 +126,8 @@ namespace DeepColony.Core
         public int maxExtraScouts = 3;
         public float extraScoutMinActive = 5f;
         public float waveReward = 30f;
+        /// <summary>방어 보상에 더하는 광물(초당 수입 × 이 시간). 고정값만 주면 수입이 커진 뒤 의미가 없어진다.</summary>
+        public float waveRewardSeconds = 20f;
 
         // 몬스터. 인덱스 = MonsterType (Nibbler, Spitter, Stomper, Flapper). 체력은 침공 체력에 곱한다
         public float[] monsterHpMul = { 1f, 1.25f, 5f, 0.9f };

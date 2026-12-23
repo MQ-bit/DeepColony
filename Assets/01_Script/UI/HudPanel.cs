@@ -104,18 +104,19 @@ namespace DeepColony.Game
         protected void Prices(VisualElement parent, float ore, int crystal = 0, int power = 0, int crew = 0)
         {
             var row = Box(parent, "prices");
-            Price(row, "ore", ore, () => St.ore < ore);
-            Price(row, "crystal", crystal, () => St.crystals < crystal);
-            Price(row, "power", power, () => S.Power.PowerSupply - S.Power.PowerCommitted() < power);
-            Price(row, "crew", crew, () => S.Crew.IdleCrew < crew);
+            Price(row, "ore", () => ore, () => St.ore < ore);
+            Price(row, "crystal", () => crystal, () => St.crystals < crystal);
+            Price(row, "power", () => power, () => S.Power.PowerSupply - S.Power.PowerCommitted() < power);
+            Price(row, "crew", () => crew, () => S.Crew.IdleCrew < crew);
         }
 
-        void Price(VisualElement row, string icon, float amount, Func<bool> lack)
+        // 0이면 감춘다
+        protected void Price(VisualElement row, string icon, Func<float> amount, Func<bool> lack)
         {
-            if (amount <= 0f) return;
             var price = Box(row, "price");
             Icon(price, icon);
-            Text(price, "price-text", () => $"{amount:0}");
+            Text(price, "price-text", () => Num(amount()));
+            Bind(() => Show(price, amount() > 0f));
             Bind(() => price.EnableInClassList("price-lack", lack()));
         }
 
@@ -123,6 +124,21 @@ namespace DeepColony.Game
         {
             if (err != null) hud.Reject(err);
         }
+
+        /// <summary>눈에 띄게 잠깐 키운다. 크기와 속도는 Hud.tss의 pulse에 있다.</summary>
+        public static void Pulse(VisualElement e)
+        {
+            e.AddToClassList("pulse");
+            e.schedule.Execute(() => e.RemoveFromClassList("pulse")).StartingIn(200);
+        }
+
+        /// <summary>끝없이 커지는 수를 좁은 칸에 맞게 줄인다.</summary>
+        public static string Num(float v) =>
+            v < 1e4f ? $"{Mathf.FloorToInt(v)}" : v < 1e8f ? $"{v / 1e4f:0.0}만" : v < 1e12f ? $"{v / 1e8f:0.0}억" : v < 1e16f ? $"{v / 1e12f:0.0}조" : $"{v:0.0e0}";
+
+        protected static string Rate(float v) => v < 100f ? $"{v:0.#}" : Num(v);
+
+        protected static string Times(float v) => v < 100f ? $"×{v:0.##}" : $"×{Num(v)}";
 
         protected static string GroundText(bool crystal, float amount) => crystal ? $"결정 {amount:0}" : $"{amount:0}";
     }

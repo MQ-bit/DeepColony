@@ -28,7 +28,7 @@ namespace DeepColony.Core
             this.construction = construction;
         }
 
-        public float RockIncome => ore.HarvestCell >= 0 ? crew.IdleCrew * config.rockRate * lab.BonusOf(Research.Mining) : 0f;
+        public float RockIncome => ore.HarvestCell >= 0 ? crew.IdleCrew * config.rockRate * lab.BonusOf(Research.Work) * lab.MineGain : 0f;
 
         /// <summary>노는 로봇이 이 돌부터 캐게 한다. 다 캐면 다시 가까운 돌로 돌아간다.</summary>
         public string MineFirst(int gx, int gy)
@@ -45,7 +45,7 @@ namespace DeepColony.Core
             float r = config.tierRate[map.TierOf(m)];
             if (m.onVein) r *= map.VeinBonus(m.region);
             if (m.level > 1) r *= config.miner.upgradeOutputMul;
-            return r * lab.BonusOf(Research.Mining) * DigSpeedOf(m);
+            return r * lab.MineGain * DigSpeedOf(m);
         }
 
         /// <summary>채굴기가 범위 안에 완전히 들어간 가장 가까운 켜진 채굴 가속기. 없으면 null.</summary>
@@ -80,7 +80,7 @@ namespace DeepColony.Core
         internal void StepRocks(float dt)
         {
             var s = state;
-            float gain = lab.BonusOf(Research.Mining), dig = RockIncome * dt / gain;
+            float gain = lab.MineGain, dig = RockIncome * dt / gain;
             while (dig > 1e-6f)
             {
                 int i = ore.HarvestCell;

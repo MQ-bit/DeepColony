@@ -15,8 +15,9 @@ namespace DeepColony.Core
         readonly Crew crew;
         readonly PowerGrid power;
         readonly MechFactory factory;
+        readonly ResearchLab lab;
 
-        internal Construction(GameConfig config, GameState state, List<string> notices, ColonyMap map, OreField ore, Crew crew, PowerGrid power, MechFactory factory)
+        internal Construction(GameConfig config, GameState state, List<string> notices, ColonyMap map, OreField ore, Crew crew, PowerGrid power, MechFactory factory, ResearchLab lab)
         {
             this.config = config;
             this.state = state;
@@ -26,6 +27,7 @@ namespace DeepColony.Core
             this.crew = crew;
             this.power = power;
             this.factory = factory;
+            this.lab = lab;
         }
 
         // 남서쪽 칸이 기준점이다. 시설 하나는 한 구역 안에 있어야 한다.
@@ -285,7 +287,7 @@ namespace DeepColony.Core
         }
 
         // 로봇이 도착한 뒤에야 건설이 진행된다
-        static bool StepSite(ref bool builder, ref float walk, ref float build, float dt)
+        bool StepSite(ref bool builder, ref float walk, ref float build, float dt)
         {
             if (!builder) return false;
             if (walk > 0f)
@@ -293,7 +295,7 @@ namespace DeepColony.Core
                 walk -= dt;
                 return false;
             }
-            build -= dt;
+            build -= dt * lab.BonusOf(Research.Work);
             if (build > 1e-3f) return false;
             builder = false;
             return true;

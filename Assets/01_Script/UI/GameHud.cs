@@ -1,3 +1,4 @@
+using System;
 using DeepColony.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -8,6 +9,7 @@ namespace DeepColony.Game
     public class GameHud : MonoBehaviour
     {
         const long ToastMs = 3500;
+        const long RankUpMs = 2600;
         const int MaxToasts = 4;
         // 매 프레임 글자를 새로 만들면 웹 빌드에서 GC가 잦아진다
         const float RefreshSeconds = 0.1f;
@@ -17,17 +19,21 @@ namespace DeepColony.Game
         public HudTooltip Tooltip { get; private set; }
 
         VisualElement map, toasts;
-        Label goal, hint;
+        Label goal, hint, rankUp;
         readonly MiniMap miniMap = new MiniMap();
         TopBar topBar;
         AlertPanel alerts;
         CombatPanel combat;
+        UpgradePanel upgrades;
+        MiningPopups popups;
         WorldMarkers markers;
         BuildMenu menu;
         SelectionCard card;
         GameScreens screens;
 
         GameSession shown;
+        int shownRank;
+        IVisualElementScheduledItem hideRankUp;
         float nextRefresh, lastHp, hurtUntil;
 
         GameSession S => Game.Session;
@@ -47,6 +53,8 @@ namespace DeepColony.Game
             toasts = Root.Q("toasts");
             goal = Root.Q<Label>("goal");
             hint = Root.Q<Label>("hint");
+            rankUp = Root.Q<Label>("rankUp");
+            hideRankUp = rankUp.schedule.Execute(() => rankUp.AddToClassList("hidden"));
             Tooltip = new HudTooltip(Root);
         }
 
@@ -57,6 +65,8 @@ namespace DeepColony.Game
             BuildMap();
             alerts = new AlertPanel(this);
             combat = new CombatPanel(this);
+            upgrades = new UpgradePanel(this);
+            popups = new MiningPopups(this);
             markers = new WorldMarkers(this);
             menu = new BuildMenu(this);
             card = new SelectionCard(this, menu);
@@ -79,6 +89,18 @@ namespace DeepColony.Game
             SoundManager.Play(Sfx.Fail);
         }
 
+        void AnnounceRank()
+        {
+            shownRank = St.mineRank;
+            string opened = "";
+            foreach (Research r in Enum.GetValues(typeof(Research)))
+                if (S.Config.researchRank[(int)r] == shownRank) opened += $"\n<size=17><color=#e9edf5>새 업그레이드: {Names.Of(r)}</color></size>";
+            rankUp.text = $"채굴 등급 {shownRank}!  광물 ×{S.Config.rankBonus}{opened}";
+            rankUp.RemoveFromClassList("hidden");
+            HudPanel.Pulse(rankUp);
+            hideRankUp.ExecuteLater(RankUpMs);
+        }
+
         public bool IsPointerOver(Vector2 screenPos) => Root.panel?.Pick(ToPanel(screenPos)) != null;
 
         // 화면 픽셀(아래가 0)을 HUD 좌표(위가 0)로 바꾼다
@@ -92,6 +114,7 @@ namespace DeepColony.Game
             {
                 shown = S;
                 lastHp = St.hp;
+                shownRank = St.mineRank;
                 hurtUntil = 0f;
                 toasts.Clear();
                 menu.Forget();
@@ -103,7 +126,9 @@ namespace DeepColony.Game
                 screens.RememberTip();
             }
             lastHp = St.hp;
+            if (St.mineRank > shownRank) AnnounceRank();
 
+            popups.Draw();
             markers.Draw();
             menu.Preview();
             if (Time.unscaledTime >= nextRefresh || card.Changed) Refresh();
@@ -115,6 +140,7 @@ namespace DeepColony.Game
             topBar.Refresh();
             alerts.Refresh();
             combat.Refresh();
+            upgrades.Refresh();
             card.Refresh();
             Tooltip.Refresh();
             map.style.backgroundImage = miniMap.Paint(Game);

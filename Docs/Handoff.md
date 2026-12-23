@@ -44,7 +44,7 @@ cd DeepColony
 | `Core/Building/`, `Core/Power/`, `Core/Crew/`, `Core/Mining/` | 짓기·강화·철거와 건설 현장, 전력 영역과 부족할 때 끄는 순서, 작업 로봇 생산, 채굴 |
 | `Core/Invasion/`, `Core/Monster/` | 경보와 침공의 시기·방향·구성, 몬스터의 이동·공격과 기관포·본부포 |
 | `Core/Mech/` | `MechFactory` 생산 대기열, `MechSquad` 명령·표적·사격, `MechMovement` 길찾기(A*. 몬스터는 `ColonyMap`의 길 지도를 함께 쓴다)와 걷기 |
-| `Core/Research/ResearchLab.cs` | 본부 연구의 가격과 배수. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
+| `Core/Research/ResearchLab.cs` | 업그레이드의 가격과 배수, 채굴 등급. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
 | `Assets/07_Data/Mech/*.asset` (`Ingame/Mech/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
 | `Assets/07_Data/Building/*.asset` (`Ingame/Building/HqSpec.cs`, `BuildingSpec.cs`, `Ingame/Mining/MinerSpec.cs`) | 본부, 채굴기 두 종, 건물 9종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `ColonyMap.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
 | `Ingame/GameBootstrap.cs`, `Ingame/CameraRig.cs` | 게임을 시작하는 곳. 선택 입력을 받고 `Session.Tick`과 `View.Sync`를 부른다. 카메라 이동·확대와 그 수치는 `CameraRig`에 있다 |
@@ -58,7 +58,7 @@ cd DeepColony
 | `Ingame/Sound/` | `SoundManager` 싱글톤이 효과음과 음악을 맡고, `Playlist`가 음악 3곡을 이어서 튼다. 음원은 `Assets/05_Audio/Resources/`에 있고 목록은 [Sounds.md](Sounds.md)에 있다 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
 | `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
-| `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`)과 일시정지·끝 화면(`GameScreens`) |
+| `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`), 업그레이드(`UpgradePanel`)와 일시정지·끝 화면(`GameScreens`) |
 | `UI/Selection/`, `UI/Building/BuildMenu.cs` | 선택 정보 카드(`SelectionCard`, 메카 부대는 `SquadCard`)와 건설 메뉴. 고른 대상이 바뀔 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다 |
 | `UI/Map/` | `WorldMarkers`는 침공 방향 표시와 선택 상자, `MiniMap`은 왼쪽 위 미니맵. 건물·메카·일꾼은 초록, 적은 빨강, 광물은 금색, 결정은 보라로 텍스처 한 장에 찍는다 |
 | `Ingame/Mech/MechRig.cs` | 메카 동작을 코드로 만드는 절차적 애니메이션. 애니메이션 클립은 쓰지 않는다 |
