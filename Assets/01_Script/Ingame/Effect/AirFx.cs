@@ -9,7 +9,7 @@ namespace DeepColony.Game
     {
         readonly ViewStage stage;
 
-        readonly ParticleSystem smoke, glow;
+        readonly ParticleSystem smoke, glow, flame;
 
         public AirFx(ViewStage stage)
         {
@@ -17,11 +17,14 @@ namespace DeepColony.Game
             if (!Application.isPlaying) return;
             smoke = Create("Smoke", 0.45f, 1.5f, 0f);
             glow = Create("Glow", 1f, 0.25f, -50f);
+            // 불길은 날아가며 부풀어야 하고, 많이 뿜어도 다른 불빛의 자리를 뺏지 않아야 한다
+            flame = Create("Flame", 0.4f, 1.6f, -40f);
         }
 
         /// <summary>편집 모드 미리보기에는 파티클이 없다.</summary>
         public bool Ready => smoke != null;
         public int GlowCount => glow.particleCount;
+        public int FlameCount => flame.particleCount;
 
         public void Smoke(Vector3 at, Vector3 velocity, float size, float life, Color color)
         {
@@ -31,6 +34,8 @@ namespace DeepColony.Game
         }
 
         public void Glow(Vector3 at, Vector3 velocity, float size, float life, Color color) => Blow(glow, at, velocity, size, life, color);
+
+        public void Flame(Vector3 at, Vector3 velocity, float size, float life, Color color) => Blow(flame, at, velocity, size, life, color);
 
         static void Blow(ParticleSystem air, Vector3 at, Vector3 velocity, float size, float life, Color color)
         {

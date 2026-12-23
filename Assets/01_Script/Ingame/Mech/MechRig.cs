@@ -160,7 +160,7 @@ namespace DeepColony.Game
                 arm.localPosition = rest - Vector3.forward * (kick * 0.19f);
                 arm.localRotation = angle * Quaternion.Euler(3 * idle * (1 - active) - kick * 6
                     + (i == 0 ? 1 : -1) * 10 * sway, 0, 0);
-                bool lit = active > 0.15f && (role == Role.Flame || (live ? recoil[i] > 0.65f : phase < 0.25f));
+                bool lit = active > 0.15f && (live ? recoil[i] > (role == Role.Flame ? 0f : 0.65f) : role == Role.Flame || phase < 0.25f);
                 var effect = effects[i];
                 if (effect.gameObject.activeSelf != lit) effect.gameObject.SetActive(lit);
                 if (lit) effect.localScale = new Vector3(1, 1, active * (1 + 0.22f * Mathf.Sin(cycle * 47 + i)));

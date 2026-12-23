@@ -12,6 +12,8 @@ namespace DeepColony.Game
     {
         static readonly Color CasingColor = new Color(1f, 0.78f, 0.3f);
         static readonly Color FlameColor = new Color(1f, 0.6f, 0.2f);
+        static readonly Color FlameCore = new Color(1f, 0.92f, 0.5f);
+        static readonly Color FlameEdge = new Color(1f, 0.36f, 0.06f, 0.9f);
         static readonly Color AttackColor = new Color(1f, 0.25f, 0.2f);
 
         readonly GameSession s;
@@ -37,6 +39,8 @@ namespace DeepColony.Game
 
         // 반 바퀴를 돌아도 AimWait 안에 AimedWithin까지 들어온다
         const float AimSpeed = 540f, AimEase = 12f, AimedWithin = 20f, AimWait = 0.35f;
+        const float FlameBeat = 0.04f, FlameSpeed = 16f, SpreadTime = 0.5f;
+        const int FlameLimit = 600;
 
         static readonly float[] MechFootprint = { 1.7f, 2.4f, 2.0f };
 
@@ -243,12 +247,44 @@ namespace DeepColony.Game
                     SoundManager.Play(Sfx.Bastion);
                     break;
                 default:
-                    // 화염은 MechRig가 그리고, 맞는 자리에 불티만 뿌린다
-                    v.fireCooldown = 0.12f;
-                    fx.Sparks(to, 2, 4f * s.Lab.SplashOf(m.type) / s.Config.mechs[(int)m.type].splash, FlameColor);
-                    fx.HitMonster(target, t.position, 0.22f);
+                    v.fireCooldown = FlameBeat;
+                    float splash = s.Lab.SplashOf(m.type);
+                    Flame(v, to, splash);
                     SoundManager.Flame();
+                    // 불길은 끊기지 않게 자주 뿜고, 맞는 반응은 세 번에 한 번만 낸다
+                    if (v.side++ % 3 != 0) break;
+                    fx.Sparks(to, 2, 4f * splash / s.Config.mechs[(int)m.type].splash, FlameColor);
+                    // MechSquad.StepMechAttack의 범위 피해와 같은 조건이라 나는 적도 맞는다
+                    foreach (var e in s.State.enemies)
+                        if (ColonyMap.Dist(e.x, e.z, target.x, target.z) <= splash) fx.HitMonster(e, t.position, e == target ? 0.22f : 0.1f);
                     break;
+            }
+        }
+
+        // 뾰족한 불길 메시를 표적까지 늘리면 창처럼 보여서, 메시는 노즐 앞만 맡고 표적까지는 부푸는 불꽃이 잇는다
+        void Flame(Unit v, Vector3 to, float splash)
+        {
+            bool busy = fx.Live > FxPool.BusyFx || air.FlameCount > FlameLimit;
+            for (int i = 0; v.rig != null && i < v.rig.effects.Length; i++)
+            {
+                var nozzle = v.rig.effects[i];
+                var path = to - nozzle.position;
+                nozzle.rotation = Quaternion.FromToRotation(Vector3.forward, path);
+                // 공격 동작은 표적이 죽어도 끝까지 돌아서, 뿜는 동안에만 메시가 켜지게 한다
+                v.rig.Recoil(i);
+                float reach = Mathf.Max(path.magnitude, 1f);
+                // 불꽃은 끝에서 옅어지므로 수명의 65%에 표적을 지나야 닿아 보인다
+                float life = reach / FlameSpeed / 0.65f;
+                for (int n = 0; n < (busy ? 1 : 2); n++)
+                {
+                    var velocity = (path + Random.insideUnitSphere * (reach * 0.16f)).normalized * FlameSpeed + Vector3.up;
+                    air.Flame(nozzle.position + velocity * Random.Range(0f, FlameBeat), velocity, Random.Range(1f, 1.6f), life, Color.Lerp(FlameCore, FlameEdge, Random.value));
+                }
+            }
+            for (int n = 0; n < (busy ? 1 : 3); n++)
+            {
+                var outward = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * (splash * Random.Range(0.6f, 1.1f) / SpreadTime);
+                air.Flame(to, outward + Vector3.up, splash * Random.Range(0.3f, 0.5f), SpreadTime, Color.Lerp(FlameCore, FlameEdge, Random.value));
             }
         }
 
