@@ -31,10 +31,11 @@ namespace DeepColony.Game
             public MechRig rig;
             public Transform ring;
             public Vector3 last;
-            public float fireCooldown, flash, pop;
+            public float fireCooldown, flash, pop, changed;
             public int side;
             /// <summary>메카 공장 안에서 제자리까지 걸어 나오는 중.</summary>
             public bool emerging;
+            public bool marching;
         }
 
         // 반 바퀴를 돌아도 AimWait 안에 AimedWithin까지 들어온다
@@ -43,6 +44,13 @@ namespace DeepColony.Game
         const int FlameLimit = 600;
 
         static readonly float[] MechFootprint = { 1.7f, 2.4f, 2.0f };
+        // 체력바가 붉어지는 기준(CombatOverlay.LowHp)과 같게 둔다
+        const float LowHp = 0.35f;
+        const float MarkTime = 0.45f;
+
+        Transform mark;
+        Enemy marked;
+        float markAge, markSize;
 
         /// <summary>고른 메카. GameBootstrap이 바꾸고 여기서는 표시만 한다.</summary>
         public readonly HashSet<Mech> Picked = new HashSet<Mech>();
@@ -67,6 +75,7 @@ namespace DeepColony.Game
         {
             RetireGone();
             wrecks.Update();
+            ShowMark();
             foreach (var m in s.State.mechs)
             {
                 if (!units.TryGetValue(m, out var v))
@@ -84,6 +93,7 @@ namespace DeepColony.Game
                 v.fireCooldown = Mathf.Max(v.fireCooldown - Time.deltaTime * (1f + 0.25f * stage.Heat), target != null ? -AimWait : 0f);
                 // 가까운 표적이 계속 바뀌면 상체가 끝내 못 맞출 수 있어 AimWait까지만 기다린다
                 if (target != null && v.fireCooldown <= (aimed ? 0f : -AimWait) && Application.isPlaying) FireMech(m, v, target);
+                if (m.hp < LowHp * m.maxHp && Application.isPlaying) bursts.Smolder(v.last + Vector3.up * 1.4f, m.id * 0.13f);
             }
         }
 
@@ -180,10 +190,22 @@ namespace DeepColony.Game
         void Animate(Mech m, Unit v, Vector3 step, Enemy target)
         {
             if (v.rig == null) return;
-            v.rig.walking = m.Active && m.moving || step.magnitude > 0.2f * Time.deltaTime;
+            bool marching = m.Active && m.moving, stepping = step.magnitude > 0.2f * Time.deltaTime;
+            v.rig.walking = marching || stepping;
+            if (marching != v.marching && (stepping || !marching)) Lean(v, marching, step);
             v.rig.odometer += step.magnitude;
             if (target != null && v.rig.Current == MechRig.Motion.Idle) v.rig.Play(MechRig.Motion.Attack);
-            if (v.rig.TakeStep()) bursts.DustRing(v.last, 0.9f, 0.6f, 3);
+            if (!v.rig.TakeStep()) return;
+            if (m.type == MechType.Bastion) bursts.DustRing(v.last, 1.6f, 1.1f, 3);
+            else bursts.DustRing(v.last, 1.2f, 0.8f, 2);
+        }
+
+        // 출발하면 뒤로, 멈추면 앞으로 쏠린다. 싸우며 잘게 멈췄다 가는 동안에는 떨려 보여서 기울이지 않는다
+        static void Lean(Unit v, bool marching, Vector3 step)
+        {
+            if (Time.time - v.changed > 0.3f) v.rig.Jolt(v.go.transform.InverseTransformDirection(marching ? -step : step).normalized * 0.9f);
+            v.marching = marching;
+            v.changed = Time.time;
         }
 
         // 몸 색을 바꾸면 피격 번쩍임이 끝날 때 함께 지워지므로 불빛만 두른다
@@ -193,7 +215,7 @@ namespace DeepColony.Game
             if (!m.Active) return;
             fx.Overheat(v.last + Vector3.up, MechFootprint[(int)m.type] * 2.4f, m.id * 0.37f);
             if (!stage.Ignited) return;
-            if (v.rig != null) v.rig.Jolt(Vector3.down * 1.4f);
+            if (v.rig != null) v.rig.Jolt(Vector3.down);
             bursts.DustRing(v.last, 3f, 0.9f, 6);
         }
 
@@ -243,18 +265,18 @@ namespace DeepColony.Game
                     if (v.rig != null) v.rig.Recoil(side);
                     var muzzle = arm.position + body.forward * 0.7f;
                     fx.Shoot(FxKind.Tracer, muzzle, to, FxPool.TracerSpeed, target, TracerColor, 1f);
-                    fx.Spawn(FxKind.Flash, muzzle, 0.05f, 0.4f, FlashColor);
+                    fx.Spawn(FxKind.Flash, muzzle, 0.07f, 0.55f, FlashColor);
                     SoundManager.Play(Sfx.Kestrel);
                     if (fx.Live < FxPool.BusyFx)
-                        fx.Spawn(FxKind.Spark, arm.position, 0.45f, 0.13f, CasingColor).velocity = body.right * (side == 0 ? -2.5f : 2.5f) + Vector3.up * 4.5f - body.forward;
+                        fx.Spawn(FxKind.Spark, arm.position, 0.45f, 0.2f, CasingColor).velocity = body.right * (side == 0 ? -2.5f : 2.5f) + Vector3.up * 4.5f - body.forward;
                     break;
                 case MechType.Bastion:
                     v.fireCooldown = 0.4f;
                     var gun = (v.rig != null ? body.position : t.position + Vector3.up) + body.forward * 0.9f;
                     // 느리게 쏘는 대신 한 발이 굵고 세다
                     fx.Shoot(FxKind.Tracer, gun, to, FxPool.TracerSpeed, target, ShellColor, 2.2f);
-                    fx.Spawn(FxKind.Flash, gun, 0.08f, 0.9f, FlashColor);
-                    air.Smoke(gun, body.forward * 1.5f + Vector3.up, 0.6f, 0.5f, SteamColor);
+                    fx.Spawn(FxKind.Flash, gun, 0.1f, 1.2f, FlashColor);
+                    air.Smoke(gun, body.forward * 1.5f + Vector3.up, 1.1f, 0.6f, SteamColor);
                     if (v.rig != null) v.rig.Recoil(0);
                     SoundManager.Play(Sfx.Bastion);
                     break;
@@ -272,7 +294,7 @@ namespace DeepColony.Game
                     break;
             }
             // 드물게 쏘는 무거운 포일수록 몸이 크게 밀린다
-            if (v.rig != null) v.rig.Jolt(Quaternion.Euler(0f, v.rig.aim, 0f) * Vector3.back * (2f * v.fireCooldown * stage.Heat));
+            if (v.rig != null) v.rig.Jolt(Quaternion.Euler(0f, v.rig.aim, 0f) * Vector3.back * (1.3f * v.fireCooldown * stage.Heat));
         }
 
         // 뾰족한 불길 메시를 표적까지 늘리면 창처럼 보여서, 메시는 노즐 앞만 맡고 표적까지는 부푸는 불꽃이 잇는다
@@ -366,15 +388,56 @@ namespace DeepColony.Game
         public void MoveMarker(Vector3 point)
         {
             if (!Application.isPlaying) return;
-            fx.Spawn(FxKind.Flash, point + Vector3.up * 0.15f, 0.3f, 1.3f, Selected);
+            Mark(point + Vector3.up * 0.15f, null, Selected);
             Acknowledge();
         }
 
         public void AttackMarker(Enemy e)
         {
             if (!Application.isPlaying) return;
-            fx.Spawn(FxKind.Flash, monsters.AimPoint(e), 0.3f, 1.6f, AttackColor);
+            Mark(monsters.AimPoint(e), e, AttackColor);
             Acknowledge();
+        }
+
+        void Mark(Vector3 at, Enemy foe, Color color)
+        {
+            if (mark == null) mark = CreateMark();
+            foreach (var r in mark.GetComponentsInChildren<MeshRenderer>(true)) SetColor(r, color, true);
+            mark.position = at;
+            mark.gameObject.SetActive(true);
+            marked = foe;
+            markAge = 0f;
+            markSize = foe != null ? Mathf.Max(1f, MonsterView.GirthOf(foe)) : 1f;
+        }
+
+        // 화살표 묶음을 통째로 줄여 찍은 곳으로 모이게 한다
+        void ShowMark()
+        {
+            if (mark == null || !mark.gameObject.activeSelf) return;
+            markAge += Time.deltaTime;
+            float u = markAge / MarkTime;
+            if (marked != null && marked.hp > 0f) mark.position = Vector3.Lerp(mark.position, monsters.AimPoint(marked), 1f - Mathf.Exp(-12f * Time.deltaTime));
+            mark.localScale = Vector3.one * (markSize * Mathf.Lerp(1f, 0.45f, u * (2f - u)));
+            mark.gameObject.SetActive(u < 1f);
+        }
+
+        // 안쪽을 가리키는 납작한 화살표 넷. 밤에도 읽히게 빛을 받지 않는 재질을 쓴다
+        Transform CreateMark()
+        {
+            var root = new GameObject("OrderMark").transform;
+            root.SetParent(stage.Surface, false);
+            for (int i = 0; i < 8; i++)
+            {
+                float side = i % 2 == 0 ? 1f : -1f;
+                var turn = Quaternion.Euler(0f, 45f + 90f * (i / 2), 0f);
+                var arm = Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(0.65f, 0.03f, 0.22f), Color.white);
+                arm.transform.SetLocalPositionAndRotation(turn * new Vector3(side * 0.24f, 0f, 1.6f), turn * Quaternion.Euler(0f, -side * 35f, 0f));
+                Kill(arm.GetComponent<Collider>());
+                var r = arm.GetComponent<Renderer>();
+                r.sharedMaterial = GlowMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            return root;
         }
 
         // 명령을 받은 메카는 바로 몸을 낮춰 대답한다. 걷기 시작할 때까지 기다리면 눌렸는지 알 수 없다
@@ -384,7 +447,7 @@ namespace DeepColony.Game
                 if (units.TryGetValue(m, out var v))
                 {
                     v.pop = 1f;
-                    if (v.rig != null) v.rig.Jolt(Vector3.down * 0.7f);
+                    if (v.rig != null) v.rig.Jolt(Vector3.down);
                 }
         }
     }

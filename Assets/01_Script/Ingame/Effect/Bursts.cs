@@ -160,6 +160,15 @@ namespace DeepColony.Game
                 fx.Spawn(FxKind.Puddle, at + Quaternion.Euler(0f, turn + 130f * i, 0f) * Vector3.forward * (0.45f * size * i / 2f) + Vector3.up * (0.03f + 0.004f * i), life, size * (1f - 0.2f * i), color);
         }
 
+        /// <summary>많이 다친 유닛에서 새는 연기와 불티. 다치는 동안 매 프레임 부른다.</summary>
+        public void Smolder(Vector3 at, float offset)
+        {
+            if (Every(0.2f, offset)) air.Smoke(at, Random.insideUnitSphere * 0.4f + Vector3.up * 2f, 0.8f, 1.2f, SmokeTint);
+            if (!Every(0.7f, offset)) return;
+            air.Glow(at, Vector3.zero, 1.5f, 0.25f, ShellColor);
+            fx.Sparks(at, 4, 4f, ShellColor);
+        }
+
         public void KillMech(Vector3 at)
         {
             Blast(at + Vector3.up, 2.6f);

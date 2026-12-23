@@ -69,7 +69,7 @@ namespace DeepColony.Game
             if (kind == FxKind.Tracer)
             {
                 f.t.rotation = Quaternion.LookRotation(to - from);
-                float thick = 0.09f * (1f + heat);
+                float thick = 0.13f * (1f + 0.6f * heat);
                 f.t.localScale = new Vector3(thick, thick, 1.1f) * size;
             }
             else if (kind == FxKind.Shell) f.t.localScale *= 1f + 0.6f * heat;
@@ -82,7 +82,7 @@ namespace DeepColony.Game
             if (fxLive.Count > BusyFx) count = Mathf.Min(count, 1);
             for (int i = 0; i < count; i++)
             {
-                var f = Spawn(FxKind.Spark, at, Random.Range(0.35f, 0.6f), Random.Range(0.12f, 0.24f), color);
+                var f = Spawn(FxKind.Spark, at, Random.Range(0.35f, 0.6f), Random.Range(0.16f, 0.3f), color);
                 f.velocity = (Random.onUnitSphere + Vector3.up * 1.2f).normalized * speed * Random.Range(0.5f, 1f) + push;
                 f.t.rotation = Random.rotation;
             }
@@ -180,7 +180,7 @@ namespace DeepColony.Game
         {
             if (f.kind == FxKind.Tracer)
             {
-                Spawn(FxKind.Flash, f.to, 0.07f, 0.5f, FlashColor);
+                Spawn(FxKind.Flash, f.to, 0.07f, 0.35f + 0.2f * f.size, FlashColor);
                 Sparks(f.to, 2, 5f, f.target != null ? GooColor : TracerColor);
             }
             else if (f.kind == FxKind.Shell)

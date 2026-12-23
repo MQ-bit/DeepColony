@@ -206,7 +206,7 @@ namespace DeepColony.Game
             rig.odometer += step.magnitude;
             bool biting = target.HasValue || (e.type == MonsterType.Nibbler && s.Battle.ContactOf(e, out _) != null);
             if (biting && rig.Current == MonsterRig.Motion.Idle) rig.Play(MonsterRig.Motion.Attack);
-            if (e.type == MonsterType.Stomper && rig.TakeStep()) bursts.DustRing(at, 1.6f, 0.9f, 5);
+            if (e.type == MonsterType.Stomper && rig.TakeStep()) bursts.DustRing(at, 2.2f, 1.5f, 6);
             if (rig.TakeStrike()) Strike(e, rig, target);
         }
 
@@ -227,8 +227,8 @@ namespace DeepColony.Game
                 var at = rig.transform.position + rig.transform.forward * 2f;
                 fx.Spawn(FxKind.Flash, at + Vector3.up * 0.2f, 0.16f, 1.6f, DustColor);
                 fx.Sparks(at + Vector3.up * 0.2f, 12, 7f, DustColor);
-                bursts.DustRing(at, 4f, 1.3f, 10);
-                rig.Hold(0.07f);
+                bursts.DustRing(at, 5f, 1.8f, 10);
+                rig.Hold(0.1f);
                 SoundManager.Play(Sfx.StomperAttack);
                 if (prey != null) fx.HitMech(prey, rig.transform.position, 1.3f);
                 if (hq) fx.HitHq(rig.transform.position, 1f);

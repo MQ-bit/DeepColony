@@ -10,7 +10,7 @@ namespace DeepColony.Game
         static readonly Color HurtTint = new Color(1f, 0.42f, 0.34f);
 
         /// <summary>맞은 유닛을 하얗게 켜 두는 시간과, 다시 켜기까지 쉬는 시간.</summary>
-        public const float FlashTime = 0.05f, FlashGap = 0.2f;
+        public const float FlashTime = 0.08f, FlashGap = 0.2f;
 
         static MaterialPropertyBlock mpb;
         static MaterialPropertyBlock mpbFlat;

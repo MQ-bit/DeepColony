@@ -93,7 +93,7 @@
 |---|---|
 | `Core/Monster/MonsterBattle.cs`, `Core/Invasion/InvasionClock.cs` | 표적 선택, 공격, 시설 파괴. 수리는 `Core/Building/Repairs.cs`. 웨이브 구성은 `InvasionClock` |
 | `Ingame/Monster/MonsterRig.cs` | 절차적 동작 (걷기, 날갯짓, 공격, 움찔, 뒤집히거나 추락해 죽기) |
-| `Ingame/Monster/MonsterView.cs` | 프리팹 표시, 산성 침·뼈 침·내려치기 효과, 맞고 죽는 순간의 반응 (밀림, 번쩍임, 얼룩) |
+| `Ingame/Monster/MonsterView.cs` | 프리팹 표시, 산성 침·뼈 침·내려치기 효과, 맞고 죽는 순간의 반응 (밀림, 눌림, 번쩍임, 얼룩) |
 | `Ingame/Effect/Bursts.cs`, `Ingame/Mech/MechView.cs` | 먼지와 연쇄 폭발, 메카가 맞고 죽는 순간의 반응. RTS라서 카메라는 흔들지 않는다 |
 | `Editor/Monster/MonsterBuilder.cs` | 모델 생성. 종마다의 모양은 `MonsterBodies`, 색과 눈·다리는 `MonsterParts`에 있다. 메뉴 `Tools/DeepColony/Rebuild Monster Assets` |
 | `00_Scene/UnitDemo.unity` | 메카와 나란히 놓고 동작을 확인하는 씬. 몬스터는 숫자 키 5~8. `Rebuild Mech Assets`가 생성한다 |

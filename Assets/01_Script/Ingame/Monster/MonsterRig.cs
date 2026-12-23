@@ -61,6 +61,7 @@ namespace DeepColony.Game
             Current = motion;
             elapsed = 0f;
             struck = strike = false;
+            if (motion == Motion.Death) flinch = 1f;
             pivot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             pivot.localScale = Vector3.one;
         }
@@ -71,7 +72,7 @@ namespace DeepColony.Game
         /// <summary>push(로컬) 쪽으로 밀렸다 돌아온다. 무거운 종은 덜 밀린다.</summary>
         public void Knock(Vector3 push)
         {
-            knock.Kick(push * (0.45f * Lightness[(int)kind]));
+            knock.Kick(push * (0.7f * Lightness[(int)kind]));
             if (push.sqrMagnitude > 0.5f) Hold(0.05f);
         }
 
@@ -114,6 +115,8 @@ namespace DeepColony.Game
             cycle += dt;
             elapsed += dt;
             knock.Step(dt);
+            // 집중 사격을 받아도 규칙 위치에서 멀리 떨어져 보이지 않게 한다
+            knock.value = Vector3.ClampMagnitude(knock.value, 0.7f * Lightness[(int)kind]);
             flinch = Mathf.MoveTowards(flinch, 0f, dt * 5f);
             gait = Mathf.MoveTowards(gait, walking && Current != Motion.Death ? 1f : 0f, dt * 6f);
             if (Current == Motion.Attack)
@@ -141,10 +144,11 @@ namespace DeepColony.Game
             float breath = Mathf.Sin(cycle * 3.4f);
             float lunge = Current == Motion.Attack ? Lunge(elapsed / AttackTime[k]) : 0f;
             float windup = Mathf.Max(0f, -lunge), thrust = Mathf.Max(0f, lunge);
-            float recoil = flinch * Mathf.Cos(flinch * 9f);
+            // 내려다보는 화면에서는 키보다 폭이 잘 보여서, 맞는 순간 눌려 옆으로 퍼지게 한다
+            float squash = (0.15f + 0.2f * Lightness[k]) * flinch * Mathf.Cos((1f - flinch) * 9f);
 
             // 부피를 지키며 늘었다 눌렸다 해야 말랑해 보인다
-            float stretch = 1f + 0.035f * breath + 0.14f * (hop - 0.5f * gait) + 0.16f * windup - 0.2f * thrust - 0.2f * recoil;
+            float stretch = Mathf.Max(0.55f, 1f + 0.035f * breath + 0.14f * (hop - 0.5f * gait) + 0.16f * windup - 0.2f * thrust - squash);
             float wide = 1f / Mathf.Sqrt(stretch);
             body.localScale = new Vector3(wide, stretch, wide);
             body.localPosition = bodyRest + new Vector3(0f, Hop[k] * hop, Reach[k] * (thrust - 0.6f * windup));

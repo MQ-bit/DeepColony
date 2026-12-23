@@ -48,7 +48,7 @@ namespace DeepColony.Game
         }
 
         /// <summary>push(로컬) 쪽으로 몸이 밀렸다 돌아온다. 사격이나 걷기 위에 겹친다.</summary>
-        public void Jolt(Vector3 push) => jolt.Kick(push * 0.2f);
+        public void Jolt(Vector3 push) => jolt.Kick(push * 0.3f);
 
         /// <summary>발을 디딘 순간 한 번만 true.</summary>
         public bool TakeStep()
@@ -88,7 +88,9 @@ namespace DeepColony.Game
             elapsed += Time.deltaTime;
             gait = Mathf.MoveTowards(gait, walking ? 1f : 0f, Time.deltaTime * 5f);
             jolt.Step(Time.deltaTime);
-            for (int i = 0; i < 2; i++) recoil[i] = Mathf.MoveTowards(recoil[i], 0f, Time.deltaTime * 5.5f);
+            // 여럿에게 한꺼번에 맞아도 상체가 뒤집히지 않게 한다
+            jolt.value = Vector3.ClampMagnitude(jolt.value, 0.35f);
+            for (int i = 0; i < 2; i++) recoil[i] = Mathf.MoveTowards(recoil[i], 0f, Time.deltaTime * (role == Role.Shield ? 3.5f : 5.5f));
             if (Acting && Current != Motion.Death && elapsed >= Duration(Current)) { Play(Motion.Idle); return; }
             Pose();
         }
@@ -128,7 +130,7 @@ namespace DeepColony.Game
             float bob = role == Role.Shield ? 0.017f * Mathf.Sin(travel * 9) * Mathf.Abs(speed) : 0.07f * Mathf.Abs(sway);
             float sweep = role == Role.Flame ? 16 * Mathf.Sin(t * 4.7f) * active : 0;
             turret.SetLocalPositionAndRotation(bodyRest + new Vector3(0.045f * sway,
-                idle * 0.022f - active * 0.055f + bob - 0.09f * hit, -0.26f * hit) + jolt.value + Yaw * Vector3.back * (role == Role.Shield ? 0.16f * recoil[0] * recoil[0] : 0f),
+                idle * 0.022f - active * 0.055f + bob - 0.09f * hit, -0.26f * hit) + jolt.value + Yaw * Vector3.back * (role == Role.Shield ? 0.34f * recoil[0] * recoil[0] : 0f),
                 // 걷는 기울기와 밀림은 다리 기준이라 상체를 먼저 돌리고 그 위에 기울인다
                 Quaternion.Euler(7 * speed - 21 * hit + 70f * jolt.value.z, sweep + 4 * sway, 12 * hit - 4 * sway - 70f * jolt.value.x) * Yaw);
             cabin.SetLocalPositionAndRotation(headRest, Quaternion.Euler(2 * idle - 14 * hit,
@@ -158,7 +160,7 @@ namespace DeepColony.Game
                     arm.localRotation = Quaternion.Slerp(angle, Quaternion.identity, active);
                     continue;
                 }
-                float kick = role != Role.Rifle ? 0 : live ? 1.4f * recoil[i] * recoil[i] : active * Mathf.Pow(1 - phase, 4);
+                float kick = role != Role.Rifle ? 0 : live ? 2f * recoil[i] * recoil[i] : active * Mathf.Pow(1 - phase, 4);
                 arm.localPosition = rest - Vector3.forward * (kick * 0.19f);
                 arm.localRotation = angle * Quaternion.Euler(3 * idle * (1 - active) - kick * 6
                     + (i == 0 ? 1 : -1) * 10 * sway, 0, 0);
