@@ -13,6 +13,7 @@ namespace DeepColony.Game
         const long HoldDelayMs = 400, HoldRepeatMs = 120;
 
         Research? cheapest;
+        bool folded;
 
         public UpgradePanel(GameHud hud) : base(hud) => Build(hud.Root.Q("upgrades"));
 
@@ -27,18 +28,21 @@ namespace DeepColony.Game
 
         void Build(VisualElement panel)
         {
-            var rank = Box(panel, "screen rank");
-            var head = Box(rank, "upgrade-row");
-            Text(head, "rank-title", () => $"채굴 등급 {St.mineRank}");
-            Text(head, "upgrade-effect", () => $"광물 {Times(S.Lab.RankBonus)}");
-            Gauge(rank, "", () => St.totalOreMined / S.Lab.NextRankOre, () => $"{Num(St.totalOreMined)} / {Num(S.Lab.NextRankOre)}");
-            Tip(rank, () => $"지금까지 캔 광물이 {S.Lab.NextRankOre:N0}이 되면 등급이 올라 얻는 광물이 ×{C.rankBonus} 늘어납니다");
+            var rank = Slot(panel, "upgrade rank", () => folded = !folded);
+            Gauge(rank, "upgrade-fill", () => St.totalOreMined / S.Lab.NextRankOre);
+            Text(rank, "upgrade-name rank-title", () => $"채굴 등급 {St.mineRank}");
+            Text(rank, "upgrade-effect", () => Times(S.Lab.RankBonus));
+            Icon(rank, "arrow");
+            Bind(() => rank.EnableInClassList("folded", folded));
+            Tip(rank, () => $"지금까지 캔 광물 {Num(St.totalOreMined)} / {Num(S.Lab.NextRankOre)}\n다 채우면 등급이 올라 얻는 광물이 ×{C.rankBonus} 늘어납니다\n<color=#a3adc8>누르면 목록을 {(folded ? "펼칩니다" : "접습니다")}</color>");
 
+            var list = Box(panel, "upgrade-list");
+            Bind(() => Show(list, !folded));
             // 등급이 올라 줄이 늘어도 제조 버튼이 밀리지 않게 목록보다 위에 둔다
-            CraftRow(panel);
-            foreach (var r in All) Row(panel, r);
+            CraftRow(list);
+            foreach (var r in All) Row(list, r);
 
-            var next = Text(panel, "upgrade-next", NextText);
+            var next = Text(panel, "upgrade-next", () => folded && St.HasHq ? $"살 수 있는 업그레이드 {Array.FindAll(All, CanBuy).Length}개" : NextText());
             Bind(() => Show(next, next.text != ""));
         }
 
@@ -46,17 +50,14 @@ namespace DeepColony.Game
         {
             Button b = null;
             b = Slot(panel, "upgrade", () => Buy(r, b), () => St.HasHq && !S.Over);
-            var top = Box(b, "upgrade-row");
-            Text(top, "upgrade-name", () => $"{Names.Of(r)} <color=#a3adc8>Lv{S.Lab.LevelOf(r)}</color>");
-            Text(top, "upgrade-effect", () => $"{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.BonusOf(r) * S.Lab.StepOf(r))}");
-            var bottom = Box(b, "upgrade-row");
-            Gauge(bottom, "gauge-thin", () => Saved(r));
-            Price(bottom, "ore", () => S.Lab.CostOf(r), () => St.ore < S.Lab.CostOf(r));
-            Price(bottom, "crystal", () => S.Lab.CrystalsOf(r), () => St.crystals < S.Lab.CrystalsOf(r));
+            Gauge(b, "upgrade-fill", () => Saved(r));
+            Text(b, "upgrade-name", () => $"{Names.Of(r)} <color=#a3adc8>{S.Lab.LevelOf(r)}</color>");
+            Price(b, "ore", () => S.Lab.CostOf(r), () => St.ore < S.Lab.CostOf(r));
+            Price(b, "crystal", () => S.Lab.CrystalsOf(r), () => St.crystals < S.Lab.CrystalsOf(r));
             Bind(() => b.EnableInClassList("affordable", CanBuy(r)));
             Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
-            Tip(b, () => About(r));
+            Tip(b, () => $"<color=#62e67c>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.BonusOf(r) * S.Lab.StepOf(r))}</color>\n{About(r)}");
         }
 
         void Buy(Research r, VisualElement row)
@@ -70,7 +71,7 @@ namespace DeepColony.Game
         {
             Button b = null;
             bool held = false;
-            b = Slot(panel, "upgrade craft", () =>
+            b = Slot(panel, "upgrade", () =>
             {
                 // 누르고 있다가 뗀 클릭으로 한 번 더 사지 않는다
                 if (!held) Craft(b);

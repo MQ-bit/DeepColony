@@ -618,64 +618,78 @@
     position: absolute;
     right: 8px;
     top: 56px;
-    width: 256px;
-    padding: 9px 9px 11px 9px;
-}
-
-.rank {
-    padding: 6px 9px 8px 9px;
-}
-
-.upgrade-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.rank-title {
-    font-size: 15px;
-    color: var(--yellow);
-}
-
-.rank .gauge {
-    margin-top: 3px;
-}
-
-.rank .gauge .gauge-fill {
-    background-color: #b98a1e;
+    width: 216px;
+    padding: 7px 7px 8px 7px;
 }
 
 .upgrade {
-    height: 45px;
-    margin-top: 4px;
-    padding: 4px 9px 5px 9px;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
+    height: 27px;
+    margin-top: 3px;
+    padding: 0 8px;
+}
+
+.rank {
+    height: 30px;
+    margin-top: 0;
+}
+
+.upgrade-name {
+    flex-grow: 1;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.upgrade .price {
+    font-size: 12px;
+}
+
+.rank-title {
+    font-size: 14px;
+    color: var(--yellow);
 }
 
 .upgrade-effect {
     color: var(--green);
-    font-size: 11px;
+    font-size: 12px;
 }
 
-.upgrade .gauge {
-    flex-grow: 1;
+.rank .icon {
+    width: 14px;
+    height: 14px;
+    margin-left: 6px;
+}
+
+.folded .icon {
+    rotate: 180deg;
+}
+
+/* 줄 배경이 차오르며 얼마나 모았는지 보여 준다 */
+.upgrade-fill {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    top: 4px;
+    bottom: 4px;
+    height: auto;
+    border-width: 0;
+    border-radius: 2px;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.upgrade-fill .gauge-fill {
+    background-color: rgba(63, 191, 92, 0.3);
+}
+
+.rank .upgrade-fill .gauge-fill {
+    background-color: rgba(185, 138, 30, 0.45);
+}
+
+.affordable .upgrade-fill .gauge-fill {
+    background-color: rgba(255, 210, 60, 0.15);
 }
 
 .ready {
     background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot-on.png");
-}
-
-.affordable .gauge-fill {
-    background-color: var(--yellow);
-}
-
-.craft {
-    height: 32px;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
 }
 
 .upgrade-next {

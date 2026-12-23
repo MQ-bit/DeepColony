@@ -67,11 +67,12 @@ namespace DeepColony.Game
                 var p = hud.ToPanel(sp);
                 if (sp.z < 0f) p = area.size - p;
                 var at = new Vector2(Mathf.Clamp(p.x, 40f, area.width - 40f), Mathf.Clamp(p.y, 130f, area.height - 80f));
-                // 오른쪽 업그레이드 판은 위에서 아래까지 길어서 옆으로 비킨다
+                at.y = ClearOfPanels(at);
+                // 오른쪽 업그레이드 판은 길어서 옆으로 비킨다
                 var side = upgrades.worldBound;
                 if (at.x > side.x - MarkerRoom && at.y < side.yMax + MarkerRoom) at.x = side.x - MarkerRoom;
-                Show(turn, sp.z < 0f || at != p);
                 at.y = ClearOfPanels(at);
+                Show(turn, sp.z < 0f || at != p);
                 box.style.translate = new Translate(at.x, at.y);
                 int count = 0;
                 foreach (var e in St.enemies) if (e.dir == i) count++;
