@@ -14,8 +14,9 @@ namespace DeepColony.Game
 
         TextField email, password, nickname;
         Label message;
-        Button start, submit, change, mute;
+        Button start, options, submit, change;
         VisualElement form;
+        SettingsScreen settings;
         bool signingUp, busy;
 
         void OnEnable()
@@ -29,41 +30,50 @@ namespace DeepColony.Game
             change = root.Q<Button>("change");
             form = root.Q("form");
             start = root.Q<Button>("start");
-            mute = root.Q<Button>("mute");
-            start.clicked += OpenForm;
-            mute.clicked += () =>
+            options = root.Q<Button>("options");
+            settings = new SettingsScreen(root.Q("login"));
+            start.clicked += Begin;
+            options.clicked += () =>
             {
-                SoundManager.ToggleMute();
-                ShowMute();
+                SoundManager.Play(Sfx.Click);
+                settings.Open();
             };
             submit.clicked += Submit;
             change.clicked += () => SetMode(!signingUp);
             root.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             SetMode(false);
-            ShowMute();
             start.Focus();
             var cover = root.Q("cover");
             var backdrop = FindFirstObjectByType<TitleBackdrop>();
             cover.schedule.Execute(() => cover.EnableInClassList("gone", backdrop == null || backdrop.Ready)).Every(100);
         }
 
-        void OpenForm()
+        void Begin()
         {
             SoundManager.Play(Sfx.Click);
+            // 게임에서 시작 화면으로 돌아왔으면 다시 로그인하지 않는다
+            if (Account.AccessToken != null && GameData.Tables != null)
+            {
+                start.SetEnabled(false);
+                _ = SceneManager.LoadSceneAsync(GameScene);
+                return;
+            }
             start.AddToClassList("hidden");
+            options.AddToClassList("hidden");
             form.RemoveFromClassList("hidden");
             email.Focus();
         }
 
-        void ShowMute() => mute.text = SoundManager.Muted ? "소리 켜기" : "소리 끄기";
-
         void OnKey(KeyDownEvent e)
         {
+            if (e.keyCode == KeyCode.Escape) settings.Close();
             if (e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter) return;
             // 버튼에 포커스가 있으면 Enter가 그 버튼을 누른다
             if (e.target is Button) return;
             e.StopPropagation();
-            Submit();
+            if (settings.IsOpen) return;
+            if (form.ClassListContains("hidden")) Begin();
+            else Submit();
         }
 
         void SetMode(bool signUp)

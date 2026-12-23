@@ -57,7 +57,7 @@ namespace DeepColony.Game
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) dir.x -= 1f;
                 if (kb.spaceKey.wasPressedThisFrame) { panTarget = stage.Hq; distanceTarget = surfaceDistance; }
             }
-            if (mouse != null && Application.isFocused && (!Application.isEditor || edgeScrollInEditor))
+            if (mouse != null && GameOptions.EdgeScroll && Application.isFocused && (!Application.isEditor || edgeScrollInEditor))
             {
                 var p = mouse.position.ReadValue();
                 bool inside = p.x >= 0f && p.y >= 0f && p.x <= Screen.width && p.y <= Screen.height;

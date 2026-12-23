@@ -125,27 +125,27 @@ namespace DeepColony.Game
         }
 
         string SiteState(bool builder, float walk, float build) =>
-            !builder ? "<color=#ffae3b>로봇 대기</color>"
-            : walk > 0f ? $"<color=#f5d327>로봇 이동 {Mathf.CeilToInt(walk)}초</color>"
-            : $"<color=#f5d327>건설 중 {build / S.Lab.BonusOf(Research.Work):0.0}초</color>";
+            !builder ? "<color=#ffa838>로봇 대기</color>"
+            : walk > 0f ? $"<color=#ffc82e>로봇 이동 {Mathf.CeilToInt(walk)}초</color>"
+            : $"<color=#ffc82e>건설 중 {build / S.Lab.BonusOf(Research.Work):0.0}초</color>";
 
         static string RunState(bool linked, bool running) =>
-            !linked ? "<color=#ffae3b>전력 영역 밖</color>" : running ? "<color=#62e67c>가동</color>" : "<color=#a3adc8>정지</color>";
+            !linked ? "<color=#ffa838>전력 영역 밖</color>" : running ? "<color=#9ade4f>가동</color>" : "<color=#a3adc8>정지</color>";
 
         // ───── 선택한 것마다의 카드 ─────
 
         void PlanCard(BuildMenu.Plan p)
         {
-            Card(p.thumb, () => p.name, () => $"<color=#a3adc8>{p.w}×{p.h}칸 · {p.time:0.#}초</color>");
+            Card(p.thumb, () => p.name, () => $"<color=#a3adc8>{p.w}×{p.h}칸, {p.time:0.#}초</color>");
             Line(() => p.effect);
             Line(() => p.rocks() ? "<color=#ff5544>진하게 표시한 돌을 먼저 캐야 합니다</color>" : !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p.power));
-            Line(() => { var (x, y) = p.spot(); return S.Power.HasPowerAt(x, y, p.w, p.h) ? "" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>"; });
+            Line(() => { var (x, y) = p.spot(); return S.Power.HasPowerAt(x, y, p.w, p.h) ? "" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>"; });
         }
 
         string PowerAfter(int extra)
         {
             int left = S.Power.PowerSupply - S.Power.PowerCommitted() - extra;
-            return left >= 0 ? $"지은 뒤 남는 전력 {left}" : $"<color=#ffae3b>전력 {-left} 부족. 정지 상태로 짓습니다</color>";
+            return left >= 0 ? $"지은 뒤 남는 전력 {left}" : $"<color=#ffa838>전력 {-left} 부족. 정지 상태로 짓습니다</color>";
         }
 
         void GroundCard(int gx, int gy, bool ground)
@@ -168,7 +168,7 @@ namespace DeepColony.Game
             if (deposit == Deposit.Vein) Line(() => $"채굴기 생산 ×{S.Map.VeinBonus(region)}. 다른 시설은 못 짓습니다");
             if (deposit == Deposit.Crystal) Line(() => "결정 채굴기만 지을 수 있습니다");
             Line(() => CanMineAround(gx, gy) ? $"채굴기를 놓으면 {YieldText(gx, gy)}" : "채굴기를 놓으려면 2×2칸이 비어야 합니다");
-            Line(() => S.Power.HasPowerAt(gx, gy, 1, 1) ? $"남은 전력 {S.Power.PowerSupply - S.Power.PowerCommitted()}" : "<color=#ffae3b>전력 영역 밖. 중계기로 이으세요</color>");
+            Line(() => S.Power.HasPowerAt(gx, gy, 1, 1) ? $"남은 전력 {S.Power.PowerSupply - S.Power.PowerCommitted()}" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
         }
 
         string RegionName(int region)
@@ -198,7 +198,7 @@ namespace DeepColony.Game
                 return;
             }
             int need = C.claimDefenses[r.tier];
-            Line(() => $"침공 방어 {need}회 필요 <color={(St.defenses >= need ? "#62e67c" : "#ff5544")}>(지금 {St.defenses}회)</color>");
+            Line(() => $"침공 방어 {need}회 필요 <color={(St.defenses >= need ? "#9ade4f" : "#ff5544")}>(지금 {St.defenses}회)</color>");
             var b = Act(actions, "hq", () => "개척", () =>
             {
                 var err = S.Construction.ClaimRegion(region);
@@ -218,7 +218,7 @@ namespace DeepColony.Game
             Line(() => $"진동 {S.Invasion.NoiseOf(m):0.#}/초 · 전력 {S.Power.PowerOf(m)}");
             if (!m.crystal && m.level == 1)
             {
-                var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul} · 진동 ×{C.miner.upgradeNoiseMul}</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
+                var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul}, 진동 ×{C.miner.upgradeNoiseMul}</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
                 Prices(dig, C.miner.upgradeOre, 0, C.miner.upgradePower);
             }
             BuildFirst(() => !m.Built && !m.builder, () => m.order, () => S.Construction.BuildFirst(m));
@@ -243,7 +243,7 @@ namespace DeepColony.Game
             if (b.type == BuildingType.Depot)
             {
                 Gauge(lines, "gauge-thin", () => b.produce / S.Mining.RefineTime(b.level));
-                Line(() => b.Active && St.ore < stats.crystalOre ? "<color=#ffae3b>광물이 모자라 기다리는 중</color>" : "");
+                Line(() => b.Active && St.ore < stats.crystalOre ? "<color=#ffa838>광물이 모자라 기다리는 중</color>" : "");
             }
             if (S.Power.PowerOf(b) > 0) Line(() => $"전력 {S.Power.PowerOf(b)}");
             if (levels && b.level == 1)
@@ -253,7 +253,7 @@ namespace DeepColony.Game
             }
             if (b.type == BuildingType.RepairBay) Production(b);
             if (b.type == BuildingType.Hq) Command(() => b.Active);
-            string crystals = S.Construction.CrystalRefundOf(b) > 0 ? $" · 결정 {S.Construction.CrystalRefundOf(b)}" : "";
+            string crystals = S.Construction.CrystalRefundOf(b) > 0 ? $", 결정 {S.Construction.CrystalRefundOf(b)}" : "";
             BuildFirst(() => !b.Built && !b.builder, () => b.order, () => S.Construction.BuildFirst(b));
             SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{Mathf.FloorToInt(b.spent / 2f)}{crystals}", () => S.Construction.DemolishBuilding(b));
         }
@@ -273,13 +273,13 @@ namespace DeepColony.Game
                 Tip(make, () => $"{MechInfo[(int)t]}\nHP {S.Lab.MaxHpOf(t):0} · 초당 피해 {m.dps * S.Lab.BonusOf(Research.Mech):0.#} · 사거리 {m.range} · 전력 {m.power} · {m.buildTime:0.#}초");
             }
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.Factory.CancelMech(b, i));
-            var stopped = Text(actions, "section", () => "<color=#ffae3b>공장이 멈춰 생산도 멈췄습니다</color>");
+            var stopped = Text(actions, "section", () => "<color=#ffa838>공장이 멈춰 생산도 멈췄습니다</color>");
             Bind(() => Show(stopped, b.queue.Count > 0 && !b.Active));
         }
 
         void HqCard()
         {
-            Card("Hq", () => "본부", () => St.hqLost ? "<color=#ff5544>파괴됨</color>" : "<color=#62e67c>가동</color>");
+            Card("Hq", () => "본부", () => St.hqLost ? "<color=#ff5544>파괴됨</color>" : "<color=#9ade4f>가동</color>");
             if (St.hqLost)
             {
                 Line(() => "이 자리나 다른 칸에 추가 본부를 지을 수 있습니다");

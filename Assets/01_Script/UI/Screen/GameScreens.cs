@@ -1,6 +1,7 @@
 using System.Linq;
 using DeepColony.Core;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace DeepColony.Game
@@ -10,7 +11,10 @@ namespace DeepColony.Game
     {
         readonly VisualElement pauseScreen, endScreen;
         readonly Label endStats, endTip;
+        readonly SettingsScreen settings;
         string tip;
+        // 한 번 눌러 확인을 기다리는 버튼의 이름
+        string asking;
 
         public GameScreens(GameHud hud) : base(hud)
         {
@@ -18,9 +22,26 @@ namespace DeepColony.Game
             endScreen = hud.Root.Q("endScreen");
             endStats = hud.Root.Q<Label>("endStats");
             endTip = hud.Root.Q<Label>("endTip");
-            Act(hud.Root.Q("pauseActions"), "play", () => "계속하기 (P)", () => Game.SetPaused(false));
-            Act(hud.Root.Q("endActions"), "play", () => "새 게임", Game.NewGame);
+            settings = new SettingsScreen(hud.Root);
+            var pause = hud.Root.Q("pauseActions");
+            Act(pause, "play", () => "계속하기 (P)", () => Game.SetPaused(false)).AddToClassList("main");
+            Act(pause, "gear", () => "설정", settings.Open);
+            Leave(pause, "turret", "새 게임", Game.NewGame);
+            Leave(pause, "hq", "시작 화면으로", ToTitle);
+            var end = hud.Root.Q("endActions");
+            Act(end, "play", () => "새 게임", Game.NewGame).AddToClassList("main");
+            Act(end, "hq", () => "시작 화면으로", ToTitle);
         }
+
+        static void ToTitle() => SceneManager.LoadScene("LoginScene");
+
+        // 진행한 판이 사라지므로 한 번 더 묻는다
+        void Leave(VisualElement parent, string icon, string text, System.Action leave) =>
+            Act(parent, icon, () => asking == text ? "이 판을 버릴까요?" : text, () =>
+            {
+                if (asking == text) leave();
+                else asking = text;
+            });
 
         /// <summary>끝난 뒤에는 건물이 하나도 없어서, 본부가 맞을 때의 기지를 보고 조언을 정해 둔다.</summary>
         public void RememberTip() => tip = DefeatTip();
@@ -29,6 +50,11 @@ namespace DeepColony.Game
         {
             base.Refresh();
             Show(pauseScreen, Game.Paused);
+            if (!Game.Paused)
+            {
+                settings.Close();
+                asking = null;
+            }
             Show(endScreen, S.Over);
             if (!S.Over) return;
             endStats.text = $"생존 {TopBar.Clock(St.survived)}   ·   채굴량 {Num(St.totalOreMined)}   ·   방어 {St.defenses}회\n최고 수입 {Rate(St.bestIncome)}/초   ·   채굴 등급 {St.mineRank}   ·   업그레이드 {St.research.Sum()}단계";

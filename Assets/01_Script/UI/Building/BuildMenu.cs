@@ -11,7 +11,7 @@ namespace DeepColony.Game
     {
         static readonly (string name, string icon, BuildingType[] types)[] Tabs =
         {
-            ("자원·전력", "ore", new[] { BuildingType.Solar, BuildingType.Battery, BuildingType.Relay, BuildingType.Depot }),
+            ("자원, 전력", "ore", new[] { BuildingType.Solar, BuildingType.Battery, BuildingType.Relay, BuildingType.Depot }),
             ("방어", "turret", new[] { BuildingType.Gun, BuildingType.Radar, BuildingType.Cooler }),
             ("지원", "gear", new[] { BuildingType.RepairBay, BuildingType.LandingPad, BuildingType.Hq }),
         };

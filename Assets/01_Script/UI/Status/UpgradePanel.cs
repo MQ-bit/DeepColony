@@ -53,7 +53,7 @@ namespace DeepColony.Game
             Bind(() => b.EnableInClassList("affordable", CanBuy(r)));
             Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
-            Tip(b, () => $"<color=#62e67c>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.BonusOf(r) * S.Lab.StepOf(r))}</color>\n{About(r)}", panel);
+            Tip(b, () => $"<color=#9ade4f>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.BonusOf(r) * S.Lab.StepOf(r))}</color>\n{About(r)}", panel);
         }
 
         void Buy(Research r, VisualElement row)

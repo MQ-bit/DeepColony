@@ -1,12 +1,15 @@
-/* 카봇풍 HUD: 굵은 검은 외곽선, 푸른 회색 금속판, 검은 화면에 초록, 노란 아이콘 */
+/* 카봇풍 HUD: 굵은 검은 외곽선, 두 단으로 칠한 금속판, 누를 것은 통통한 버튼, 가장 중요한 버튼만 노랑 */
 :root {
-    --ink: #12141c;
-    --text: #e9edf5;
-    --dim: #a3adc8;
-    --green: #62e67c;
-    --yellow: #f5d327;
-    --amber: #ffae3b;
-    --red: #ff5544;
+    --ink: #14151a;
+    --text: #ffffff;
+    --dim: #c3ccda;
+    --green: #9ade4f;
+    --yellow: #ffc82e;
+    --amber: #ffa838;
+    --red: #ff6a55;
+    /* 가운뎃점(·)이 없는 글꼴이다. 그 글자가 들어가는 곳은 --body-font를 쓴다 */
+    --title-font: url("project://database/Assets/06_Font/DoHyeon-Regular.ttf");
+    --body-font: url("project://database/Assets/06_Font/Pretendard-SemiBold.otf");
 }
 
 /* Unity 기본 테마를 쓰지 않아 문서를 화면에 채우는 규칙도 직접 둔다 */
@@ -21,7 +24,12 @@
 .hud {
     color: var(--text);
     font-size: 13px;
-    -unity-font: url("project://database/Assets/06_Font/Pretendard-SemiBold.otf");
+    -unity-font: var(--title-font);
+}
+
+/* 작은 글씨로 읽는 설명 */
+.tooltip, .toast, .hint, .line, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-stats, .end-tip, .key-what, .field > .unity-label {
+    -unity-font: var(--body-font);
 }
 
 .hidden {
@@ -67,8 +75,17 @@
     align-items: center;
 }
 
+.main {
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-main.png");
+    color: var(--ink);
+}
+
+.main:hover {
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-main-on.png");
+}
+
 .slot:active {
-    translate: 0 1px;
+    translate: 0 2px;
 }
 
 .slot:disabled {
@@ -130,7 +147,7 @@
 }
 
 .cell-text {
-    font-size: 15px;
+    font-size: 17px;
     white-space: nowrap;
 }
 
@@ -151,7 +168,7 @@
     border-width: 2px;
     border-color: var(--ink);
     border-radius: 4px;
-    background-color: #2a2f40;
+    background-color: #1e242d;
     overflow: hidden;
     justify-content: center;
 }
@@ -165,11 +182,11 @@
     left: 0;
     top: 0;
     bottom: 0;
-    background-color: #3fbf5c;
+    background-color: #7dc23c;
 }
 
 .gauge-text {
-    font-size: 11px;
+    font-size: 13px;
     -unity-text-align: middle-center;
     text-shadow: 1px 1px 0 var(--ink);
 }
@@ -195,7 +212,7 @@
 .income {
     margin-left: 6px;
     color: var(--green);
-    font-size: 15px;
+    font-size: 16px;
     white-space: nowrap;
 }
 
@@ -216,6 +233,10 @@
     flex-grow: 1;
     padding: 0 6px;
     justify-content: center;
+}
+
+.threat-text {
+    font-size: 15px;
 }
 
 .threat-row {
@@ -332,14 +353,14 @@
 
 .goal, .toast, .ground-tip, .tooltip {
     padding: 5px 12px;
-    border-width: 2px;
+    border-width: 3px;
     border-color: var(--ink);
-    border-radius: 6px;
-    background-color: rgba(11, 16, 19, 0.92);
+    border-radius: 9px;
+    background-color: #333c4b;
 }
 
 .goal {
-    font-size: 14px;
+    font-size: 16px;
 }
 
 .toasts {
@@ -389,7 +410,7 @@
 }
 
 .card-title {
-    font-size: 16px;
+    font-size: 19px;
 }
 
 .card-body {
@@ -427,6 +448,7 @@
 }
 
 .act-text {
+    font-size: 15px;
     flex-grow: 1;
     flex-basis: 0;
     white-space: normal;
@@ -573,6 +595,7 @@
 }
 
 .tab-text {
+    font-size: 15px;
     white-space: nowrap;
 }
 
@@ -606,6 +629,7 @@
 }
 
 .item-name {
+    font-size: 15px;
     margin-bottom: 1px;
 }
 
@@ -635,22 +659,22 @@
 
 .upgrade-name {
     flex-grow: 1;
-    font-size: 12px;
+    font-size: 14px;
     white-space: nowrap;
 }
 
 .upgrade .price {
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .rank-title {
-    font-size: 14px;
+    font-size: 17px;
     color: var(--yellow);
 }
 
 .upgrade-effect {
     color: var(--green);
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .rank .icon {
@@ -677,7 +701,7 @@
 }
 
 .upgrade-fill .gauge-fill {
-    background-color: rgba(63, 191, 92, 0.3);
+    background-color: rgba(125, 194, 60, 0.35);
 }
 
 .rank .upgrade-fill .gauge-fill {
@@ -828,8 +852,8 @@
 
 .overlay-title {
     margin-bottom: 14px;
-    font-size: 40px;
-    -unity-font-style: bold;
+    font-size: 52px;
+    text-shadow: 0 4px 0 var(--ink);
 }
 
 .end-title {
@@ -860,9 +884,99 @@
 }
 
 .overlay-actions .act {
-    width: 180px;
-    min-height: 44px;
-    font-size: 16px;
+    width: 230px;
+    min-height: 46px;
+    margin-top: 7px;
+}
+
+.overlay-actions .act-text {
+    font-size: 18px;
+}
+
+.main .icon {
+    -unity-background-image-tint-color: #ffffff;
+}
+
+/* 설정 */
+.window {
+    width: 440px;
+    padding: 18px 24px 22px 24px;
+}
+
+.window-title {
+    margin-bottom: 8px;
+    font-size: 30px;
+    -unity-text-align: middle-center;
+    text-shadow: 0 2px 0 var(--ink);
+}
+
+.option {
+    height: 42px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.option-name {
+    flex-grow: 1;
+    font-size: 18px;
+}
+
+.step, .toggle {
+    height: 34px;
+    justify-content: center;
+    font-size: 18px;
+    color: var(--text);
+    -unity-text-align: middle-center;
+}
+
+.step {
+    width: 38px;
+}
+
+.toggle {
+    width: 84px;
+    color: var(--dim);
+}
+
+.toggle.on {
+    color: var(--yellow);
+}
+
+.volume {
+    width: 150px;
+    margin: 0 8px;
+}
+
+.keys {
+    margin-top: 10px;
+    padding: 10px 14px;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.key-row {
+    width: 50%;
+    height: 24px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.key {
+    width: 52px;
+    font-size: 15px;
+    color: var(--yellow);
+}
+
+.key-what {
+    font-size: 12px;
+}
+
+.window-close {
+    height: 46px;
+    margin-top: 14px;
+    justify-content: center;
+    font-size: 20px;
+    -unity-text-align: middle-center;
 }
 
 /* 그림 */

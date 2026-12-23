@@ -29,6 +29,8 @@ namespace DeepColony.Game
         public static readonly (string name, float volume)[] Calm = { ("EndlessVoid", 0.43f), ("OuterSpace", 0.19f), ("SolarSail", 0.33f) };
         public static readonly (string name, float volume)[] Battle = { ("HunterClass", 0.16f), ("NeuralMalfunction", 0.2f), ("BruteForce", 0.19f) };
 
+        static float EffectVolume => SfxVolume * GameOptions.Effects / GameOptions.MaxVolume;
+
         public static SoundManager Instance { get; private set; }
 
         readonly AudioSource[] voices = new AudioSource[Voices];
@@ -98,7 +100,7 @@ namespace DeepColony.Game
             if (voice == null) return;
             lastPlayed[i] = Time.unscaledTime;
             voice.clip = clips[i];
-            voice.volume = SfxVolume;
+            voice.volume = EffectVolume;
             // 자주 나는 전투음은 높이를 조금씩 바꿔 기계처럼 똑같이 들리지 않게 한다
             voice.pitch = sfx <= Sfx.StomperDeath ? UnityEngine.Random.Range(0.95f, 1.05f) : 1f;
             voice.Play();
@@ -143,7 +145,7 @@ namespace DeepColony.Game
         void BurnFlame(float dt)
         {
             bool on = Time.unscaledTime < flameUntil;
-            flame.volume = Mathf.MoveTowards(flame.volume, on ? SfxVolume : 0f, dt / FlameFade);
+            flame.volume = Mathf.MoveTowards(flame.volume, on ? EffectVolume : 0f, dt / FlameFade);
             if (on && !flame.isPlaying)
             {
                 flame.volume = 0f;

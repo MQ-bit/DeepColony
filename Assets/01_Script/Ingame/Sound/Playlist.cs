@@ -41,7 +41,7 @@ namespace DeepColony.Game
                 Next();
                 return;
             }
-            source.volume = tracks[Index].volume * level * Mathf.Clamp01(time / TrackFadeIn) * Mathf.Clamp01((length - time) / TrackFadeOut);
+            source.volume = tracks[Index].volume * GameOptions.Music / GameOptions.MaxVolume * level * Mathf.Clamp01(time / TrackFadeIn) * Mathf.Clamp01((length - time) / TrackFadeOut);
         }
 
         void Next()

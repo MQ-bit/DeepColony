@@ -12,7 +12,7 @@ namespace DeepColony.Core
         {
             var parts = new string[dirs.Length];
             for (int i = 0; i < dirs.Length; i++) parts[i] = Names[dirs[i]];
-            return string.Join("·", parts);
+            return string.Join(", ", parts);
         }
     }
 }
