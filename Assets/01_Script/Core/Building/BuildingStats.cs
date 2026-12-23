@@ -25,6 +25,16 @@ namespace DeepColony.Core
 
         public float dps;
         public float upgradeDps;
+        /// <summary>박격포탄이 터지는 반경. 0이면 한 마리만 맞힌다.</summary>
+        public float splash;
+        /// <summary>한 발을 쏘고 다음 발까지 걸리는 초. 한 발의 피해는 dps에 이 값을 곱한 것이다.</summary>
+        public float reload;
+        /// <summary>이보다 가까운 적은 겨누지 못한다.</summary>
+        public float minRange;
+        /// <summary>레이저포가 모아 두는 전력. 저장소와 따로 쌓이고 쏘는 데만 쓴다.</summary>
+        public float chargeCapacity;
+        /// <summary>쏘는 동안 1초에 쓰는 충전.</summary>
+        public float chargeUse;
         public int solarDay;
         public int solarNight;
         public float batteryCapacity;

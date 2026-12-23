@@ -72,9 +72,9 @@ namespace DeepColony.Game
             return source;
         }
 
-        public static void Play(Sfx sfx)
+        public static void Play(Sfx sfx, float volume = 1f)
         {
-            if (Instance != null) Instance.PlayOne(sfx);
+            if (Instance != null) Instance.PlayOne(sfx, volume);
         }
 
         /// <summary>화염을 쏘는 동안 계속 부른다. 부르지 않으면 곧 꺼진다.</summary>
@@ -92,7 +92,7 @@ namespace DeepColony.Game
             PlayerPrefs.SetInt(MuteKey, mute ? 1 : 0);
         }
 
-        void PlayOne(Sfx sfx)
+        void PlayOne(Sfx sfx, float volume = 1f)
         {
             int i = (int)sfx;
             if (Time.unscaledTime - lastPlayed[i] < MinGap) return;
@@ -100,7 +100,7 @@ namespace DeepColony.Game
             if (voice == null) return;
             lastPlayed[i] = Time.unscaledTime;
             voice.clip = clips[i];
-            voice.volume = EffectVolume;
+            voice.volume = EffectVolume * volume;
             // 자주 나는 전투음은 높이를 조금씩 바꿔 기계처럼 똑같이 들리지 않게 한다
             voice.pitch = sfx <= Sfx.StomperDeath ? UnityEngine.Random.Range(0.95f, 1.05f) : 1f;
             voice.Play();

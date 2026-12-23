@@ -12,7 +12,7 @@ namespace DeepColony.Game
         static readonly (string name, string icon, BuildingType[] types)[] Tabs =
         {
             ("자원, 전력", "ore", new[] { BuildingType.Solar, BuildingType.Battery, BuildingType.Relay, BuildingType.Depot }),
-            ("방어", "turret", new[] { BuildingType.Gun, BuildingType.Radar, BuildingType.Cooler }),
+            ("방어", "turret", new[] { BuildingType.Gun, BuildingType.Mortar, BuildingType.Laser, BuildingType.Radar, BuildingType.Cooler }),
             ("지원", "gear", new[] { BuildingType.RepairBay, BuildingType.LandingPad, BuildingType.Hq }),
         };
 
@@ -153,6 +153,8 @@ namespace DeepColony.Game
             switch (t)
             {
                 case BuildingType.Gun: return $"초당 {S.Lab.GunDps(1):0.#} 피해, 사거리 {b.range}";
+                case BuildingType.Mortar: return $"{b.reload:0.#}초마다 떼에 {S.Lab.ShellDamage(1):0.#} 피해, 사거리 {b.minRange:0.#}~{b.range}. 나는 적은 못 맞힘";
+                case BuildingType.Laser: return $"남는 전력을 모아 한 마리에 초당 {S.Lab.LaserDps(1):0.#} 피해, 사거리 {b.range}";
                 case BuildingType.Solar: return $"전력 낮 +{S.Power.SolarPower(1, false)} · 밤 +{S.Power.SolarPower(1, true)}";
                 case BuildingType.Battery: return $"남는 전력 {b.batteryCapacity:0} 저장, 부족할 때 +{b.batteryOutput}";
                 case BuildingType.Relay: return $"전력 영역을 반경 {b.powerRange:0}만큼 넓힘";

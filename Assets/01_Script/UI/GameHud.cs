@@ -26,6 +26,7 @@ namespace DeepColony.Game
         CombatPanel combat;
         UpgradePanel upgrades;
         MiningPopups popups;
+        CombatOverlay overlay;
         WorldMarkers markers;
         BuildMenu menu;
         SelectionCard card;
@@ -67,6 +68,7 @@ namespace DeepColony.Game
             combat = new CombatPanel(this);
             upgrades = new UpgradePanel(this);
             popups = new MiningPopups(this);
+            overlay = new CombatOverlay(this);
             markers = new WorldMarkers(this);
             menu = new BuildMenu(this);
             card = new SelectionCard(this, menu);
@@ -129,6 +131,7 @@ namespace DeepColony.Game
             if (St.mineRank > shownRank) AnnounceRank();
 
             popups.Draw();
+            overlay.Draw();
             markers.Draw();
             menu.Preview();
             if (Time.unscaledTime >= nextRefresh || card.Changed) Refresh();

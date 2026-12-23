@@ -67,7 +67,7 @@ namespace DeepColony.Game
                 }
             if (f == null)
             {
-                var shape = kind == FxKind.Tracer || kind == FxKind.Spark || kind == FxKind.Ore ? PrimitiveType.Cube : kind == FxKind.Puddle ? PrimitiveType.Cylinder : PrimitiveType.Sphere;
+                var shape = kind == FxKind.Tracer || kind == FxKind.Spark || kind == FxKind.Ore ? PrimitiveType.Cube : kind == FxKind.Puddle || kind == FxKind.Missile ? PrimitiveType.Cylinder : PrimitiveType.Sphere;
                 var go = Prim(shape, stage.Surface, at, Vector3.one, color);
                 go.name = kind.ToString();
                 Kill(go.GetComponent<Collider>());
@@ -116,6 +116,13 @@ namespace DeepColony.Game
                     case FxKind.Ore:
                         // 포탄은 거리에 비례한 낮은 포물선을 그린다
                         f.t.position = Vector3.Lerp(f.from, f.to, u) + Vector3.up * (Vector3.Distance(f.from, f.to) * 0.32f * u * (1f - u));
+                        break;
+                    case FxKind.Missile:
+                        // velocity는 여러 발이 부채처럼 벌어졌다가 모이는 폭이다
+                        var bulge = Vector3.up * Mathf.Min(Vector3.Distance(f.from, f.to) * 2.4f, 56f) + f.velocity;
+                        f.t.position = Vector3.Lerp(f.from, f.to, u) + bulge * (u * (1f - u));
+                        f.t.rotation = Quaternion.FromToRotation(Vector3.up, f.to - f.from + bulge * (1f - 2f * u));
+                        f.t.localScale = new Vector3(0.34f, 0.75f, 0.34f) * f.size;
                         break;
                     case FxKind.Flash:
                         f.t.localScale = Vector3.one * (f.size * (u < 0.25f ? u / 0.25f : 1f - (u - 0.25f) / 0.75f));

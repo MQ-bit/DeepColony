@@ -10,6 +10,8 @@ namespace DeepColony.Game
     public class Bursts
     {
         static readonly Color SmokeTint = new Color(0.3f, 0.28f, 0.3f, 0.8f);
+        static readonly Color IonColor = new Color(0.35f, 0.85f, 1f);
+        static readonly Color ScorchColor = new Color(0.2f, 0.12f, 0.1f);
         static readonly Color DustTint = new Color(0.82f, 0.52f, 0.36f, 0.7f);
 
         readonly GameSession s;
@@ -62,6 +64,52 @@ namespace DeepColony.Game
             air.Glow(at, Vector3.zero, size * 3f, 0.4f, ShellColor);
             fx.Sparks(at, 10, 8f, ShellColor);
             for (int i = 0; i < 4; i++) air.Smoke(at, Random.insideUnitSphere * 1.6f + Vector3.up * 2f, size * 0.8f, 1.4f, SmokeTint);
+        }
+
+        /// <summary>발사관에서 미사일이 떠나는 불꽃과 뒤로 뿜는 연기. along은 발사관이 향한 쪽.</summary>
+        public void Muzzle(Vector3 at, Vector3 along)
+        {
+            air.Glow(at, Vector3.zero, 4f, 0.3f, IonColor);
+            fx.Sparks(at, 8, 7f, IonColor);
+            for (int i = 0; i < 8; i++) air.Smoke(at - along * 2.6f, -along * Random.Range(2f, 6f) + Random.insideUnitSphere * 2f, 1.5f, 1.1f, SteamColor);
+        }
+
+        public void Trail(Vector3 at, Vector3 along)
+        {
+            if (!Every(0.04f, 0f)) return;
+            var tail = at - along * 0.8f;
+            air.Glow(tail, -along * 3f, 1.3f, 0.3f, IonColor);
+            air.Smoke(tail, Vector3.zero, 0.6f, 0.7f, SteamColor);
+        }
+
+        /// <summary>미사일이 떨어질 범위를 미리 알리는 점선 원.</summary>
+        public void Marker(Vector3 at, float radius)
+        {
+            if (!Every(0.1f, 0f)) return;
+            for (int i = 0; i < 16; i++)
+            {
+                var p = at + Quaternion.Euler(0f, 22.5f * i + Time.time * 60f, 0f) * Vector3.forward * radius;
+                p.y = stage.TopAt(p) + 0.2f;
+                air.Glow(p, Vector3.zero, 0.55f, 0.22f, ShellColor);
+            }
+        }
+
+        // 가운데 불덩이, 피해 반경까지 밀려나는 충격파, 그 안을 채우는 작은 폭발, 솟는 연기 순으로 겹친다
+        public void MissileBlast(Vector3 at, float radius)
+        {
+            at.y = stage.TopAt(at) + 0.3f;
+            fx.Spawn(FxKind.Flash, at, 0.16f, radius * 0.7f, FlashColor);
+            air.Glow(at, Vector3.zero, radius * 4f, 0.25f, FlashColor);
+            air.Glow(at + Vector3.up, Vector3.up * 2f, radius * 2.4f, 0.6f, ShellColor);
+            for (int i = 0; i < 28; i++)
+                air.Glow(at, Quaternion.Euler(0f, 360f * i / 28f, 0f) * Vector3.forward * (radius / 0.35f), 1.5f, 0.4f, IonColor);
+            for (int i = 0; i < 4; i++)
+                aftershocks.Add((Time.time + 0.05f * i, at + Quaternion.Euler(0f, 90f * i, 0f) * Vector3.forward * (radius * 0.55f)));
+            for (int i = 0; i < 9; i++)
+                air.Smoke(at + Random.insideUnitSphere * radius * 0.4f, Vector3.up * Random.Range(2f, 6f), radius * 0.6f, 1.6f, SmokeTint);
+            fx.Sparks(at, 20, radius * 3.5f, ShellColor);
+            Splat(at + Vector3.down * 0.27f, 4f, radius * 0.9f, ScorchColor);
+            DustRing(at, radius * 2f, radius * 0.4f, 14);
         }
 
         public void Explosion(Vector3 point)

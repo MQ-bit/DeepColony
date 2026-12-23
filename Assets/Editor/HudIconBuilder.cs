@@ -25,7 +25,7 @@ public static class HudIconBuilder
 
         var demo = Object.FindFirstObjectByType<BuildingDemo>();
         var all = demo.GetComponentsInChildren<Transform>();
-        foreach (var name in new[] { "Gun1", "Solar1", "Battery1", "Relay1", "Cooler1", "Radar1", "RepairBay1", "Depot1", "LandingPad1", "Miner" })
+        foreach (var name in new[] { "Gun1", "Mortar1", "Laser1", "Solar1", "Battery1", "Relay1", "Cooler1", "Radar1", "RepairBay1", "Depot1", "LandingPad1", "Miner" })
             Shoot(name.TrimEnd('1'), 25f, all.First(t => t.name == name).gameObject);
         // 본부 지붕은 태양광 패널과 같은 모델이라 건물에 딸린 것은 거른다
         Shoot("Hq", 25f, all.Where(t => (t.name == demo.art.hq.name + "(Clone)" || t.name == demo.art.hqRoof.name + "(Clone)") && t.parent.name == "Surface").Select(t => t.gameObject).ToArray());

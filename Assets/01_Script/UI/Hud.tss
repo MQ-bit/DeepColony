@@ -1102,6 +1102,14 @@
     background-image: url("project://database/Assets/03_Sprite/Hud/Gun.png");
 }
 
+.thumb-Laser {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Laser.png");
+}
+
+.thumb-Mortar {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Mortar.png");
+}
+
 .thumb-Solar {
     background-image: url("project://database/Assets/03_Sprite/Hud/Solar.png");
 }
@@ -1152,4 +1160,35 @@
 
 .thumb-Cinder {
     background-image: url("project://database/Assets/03_Sprite/Hud/Cinder.png");
+}
+
+/* 체력바와 피해 숫자 */
+.hp-bar {
+    position: absolute;
+    left: -28px;
+    top: -5px;
+    width: 56px;
+    height: 9px;
+}
+
+.hp-bar-mech {
+    left: -22px;
+    width: 44px;
+}
+
+.damage {
+    position: absolute;
+    left: -40px;
+    top: -14px;
+    width: 80px;
+    color: #ffffff;
+    font-size: 21px;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 1.5px;
+    -unity-text-outline-color: var(--ink);
+}
+
+.kill {
+    color: var(--yellow);
+    font-size: 28px;
 }

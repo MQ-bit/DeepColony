@@ -6,6 +6,8 @@ namespace DeepColony.Core
         public static string Of(BuildingType type) => type switch
         {
             BuildingType.Gun => "기관포",
+            BuildingType.Mortar => "박격포",
+            BuildingType.Laser => "레이저포",
             BuildingType.Solar => "태양광 패널",
             BuildingType.Battery => "전력 저장소",
             BuildingType.Relay => "전력 중계기",

@@ -14,7 +14,7 @@ namespace DeepColony.Game
 
         static readonly (BuildingType type, int level, int lx, int ly)[] Layout =
         {
-            (BuildingType.Gun, 2, 3, 2), (BuildingType.Gun, 2, 11, 2), (BuildingType.Gun, 1, 7, 1),
+            (BuildingType.Gun, 2, 3, 2), (BuildingType.Gun, 2, 11, 2), (BuildingType.Mortar, 1, 7, 0),
             (BuildingType.Solar, 2, 0, 8), (BuildingType.Solar, 2, 0, 5), (BuildingType.Solar, 1, 3, 9),
             (BuildingType.RepairBay, 1, 2, 5), (BuildingType.Depot, 2, 11, 6), (BuildingType.Radar, 1, 11, 10),
             (BuildingType.Battery, 1, 6, 12), (BuildingType.LandingPad, 1, 9, 13),

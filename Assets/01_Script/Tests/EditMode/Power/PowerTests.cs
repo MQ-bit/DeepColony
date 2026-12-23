@@ -152,4 +152,33 @@ public class PowerTests : SessionTestBase
         Assert.IsFalse(s.Day.IsNight);
         Assert.IsTrue(stopped.enabled, "해가 뜨면 저절로 다시 켜진다");
     }
+
+    [Test]
+    public void Laser_ChargesFromSurplusBeforeBattery_AndLeavesStoredPowerAlone()
+    {
+        ClearRocks(0, 0, 4, 4);
+        var first = BuiltAt(0, 0, BuildingType.Laser);
+        var second = BuiltAt(1, 0, BuildingType.Laser);
+        BuiltAt(0, 1, BuildingType.Battery);
+        Assert.IsFalse(s.Power.IsPassive(BuildingType.Laser), "켜고 끌 수 있다");
+        first.enabled = second.enabled = true;
+        Run(0.1f);
+        int spare = s.Power.GeneratedPower - s.Power.PowerUsed;
+        Assert.Greater(spare, 0);
+        first.charge = second.charge = s.State.stored = 0f;
+        Run(1f);
+        Assert.AreEqual(spare / 2f, first.charge, 0.01f, "여유분을 고르게 나눈다");
+        Assert.AreEqual(spare / 2f, second.charge, 0.01f);
+        Assert.AreEqual(0f, s.State.stored, 0.01f, "저장소는 나중");
+
+        first.charge = second.charge = s.Config.Of(BuildingType.Laser).chargeCapacity;
+        Run(1f);
+        Assert.AreEqual(spare, s.State.stored, 0.01f, "다 차면 저장소로 간다");
+
+        first.charge = second.charge = 0f;
+        s.Config.hq.power = 0;
+        s.State.stored = 50f;
+        Run(1f);
+        Assert.AreEqual(0f, first.charge, "모자라면 충전하지 않고 저장소도 쓰지 않는다");
+    }
 }

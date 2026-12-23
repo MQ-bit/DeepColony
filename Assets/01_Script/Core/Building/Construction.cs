@@ -154,7 +154,7 @@ namespace DeepColony.Core
             return null;
         }
 
-        public static bool CanUpgrade(BuildingType t) => t is BuildingType.Gun or BuildingType.Solar or BuildingType.Depot;
+        public static bool CanUpgrade(BuildingType t) => t is BuildingType.Gun or BuildingType.Mortar or BuildingType.Laser or BuildingType.Solar or BuildingType.Depot;
 
         public string UpgradeBuilding(Building b)
         {

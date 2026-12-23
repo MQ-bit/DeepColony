@@ -84,8 +84,8 @@ namespace DeepColony.Core
 
         public int PowerOf(Mech m) => config.mechs[(int)m.type].power;
 
-        // 전력을 쓰지 않는 시설은 완공되면 항상 켜져 있고 끌 수 없다
-        public bool IsPassive(BuildingType t) => PowerOf(t) == 0;
+        // 전력을 쓰지 않는 시설은 완공되면 항상 켜져 있고 끌 수 없다. 레이저포는 끄면 남는 전력이 저장소로 간다
+        public bool IsPassive(BuildingType t) => PowerOf(t) == 0 && t != BuildingType.Laser;
 
         public float PowerRangeOf(BuildingType t) => config.Of(t).powerRange;
 
@@ -195,16 +195,39 @@ namespace DeepColony.Core
                 if (!m.linked) m.linked = map.Covers(x, z, range, m.gx, m.gy, MinerSize, MinerSize);
         }
 
-        // 남는 발전량은 저장소에 모으고 모자라는 만큼 꺼내 쓴다
-        internal void StepBattery(float dt) =>
-            state.stored = Math.Max(0f, Math.Min(BatteryCapacity, state.stored + (GeneratedPower - PowerUsed) * dt));
+        // 남는 발전량은 레이저포를 먼저 채운 뒤 저장소에 모으고, 모자라는 만큼 저장소에서 꺼내 쓴다
+        internal void StepBattery(float dt)
+        {
+            float flow = (GeneratedPower - PowerUsed) * dt;
+            if (flow > 0f) flow = ChargeLasers(flow);
+            state.stored = Math.Max(0f, Math.Min(BatteryCapacity, state.stored + flow));
+        }
+
+        // 덜 찬 레이저포에 고르게 나누고 남은 전력을 돌려준다
+        float ChargeLasers(float flow)
+        {
+            float full = config.Of(BuildingType.Laser).chargeCapacity;
+            var waiting = state.buildings.FindAll(b => b.type == BuildingType.Laser && b.Active && b.charge < full);
+            while (flow > 1e-5f && waiting.Count > 0)
+            {
+                float share = flow / waiting.Count;
+                foreach (var b in waiting)
+                {
+                    float add = Math.Min(share, full - b.charge);
+                    b.charge += add;
+                    flow -= add;
+                }
+                waiting.RemoveAll(b => b.charge >= full - 1e-4f);
+            }
+            return Math.Max(0f, flow);
+        }
 
         // 정지한 포탑을 설치 순서대로 켜고, 모자란 전력은 등급 낮은 칸의 채굴기부터 꺼서 마련한다.
         public void DefensePriority()
         {
             foreach (var b in state.buildings)
             {
-                if (b.type != BuildingType.Gun || !b.Built || !b.linked || b.enabled) continue;
+                if (!(b.type is BuildingType.Gun or BuildingType.Mortar or BuildingType.Laser) || !b.Built || !b.linked || b.enabled) continue;
                 while (PowerCommitted() + PowerOf(b) > PowerSupply)
                 {
                     var m = LowestTierActiveMiner();

@@ -1,5 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
   <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+    <ui:VisualElement name="bars" class="fill" picking-mode="Ignore" />
     <ui:VisualElement name="popups" class="fill" picking-mode="Ignore" />
     <ui:VisualElement name="dragBox" class="drag-box hidden" picking-mode="Ignore" />
     <ui:Label name="groundTip" class="ground-tip hidden" picking-mode="Ignore" />

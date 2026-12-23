@@ -50,7 +50,7 @@ namespace DeepColony.Core
         public HqStats hq = new HqStats { hp = 300f, power = 6, powerRange = 24f, dps = 3f, range = 8.5f };
         public MinerStats miner = new MinerStats { ore = 75f, power = 2, hp = 100f, buildTime = 4.3f, crystalInterval = 30f, upgradeOre = 60f, upgradePower = 1, upgradeOutputMul = 2f, upgradeNoiseMul = 2f };
         public MinerStats crystalMiner = new MinerStats { ore = 75f, power = 3, hp = 100f, buildTime = 4.3f, crystalInterval = 5f };
-        // 인덱스 = BuildingType (Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay, Hq)
+        // 인덱스 = BuildingType (Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay, Hq, Mortar, Laser)
         public BuildingStats[] buildings =
         {
             new BuildingStats { ore = 100f, power = 2, hp = 80f, buildTime = 5.7f, range = 12f, dps = 8f, upgradeOre = 75f, upgradeCrystal = 2, upgradePower = 1, upgradeDps = 12f },
@@ -63,6 +63,8 @@ namespace DeepColony.Core
             new BuildingStats { ore = 50f, hp = 80f, buildTime = 3.6f, powerRange = 14f, batteryCapacity = 160f, batteryOutput = 3 },
             new BuildingStats { ore = 20f, hp = 30f, buildTime = 4f, powerRange = 16f },
             new BuildingStats { ore = 400f, hp = 300f, buildTime = 14.2f, powerRange = 24f },
+            new BuildingStats { ore = 150f, power = 3, hp = 100f, buildTime = 8f, range = 45f, minRange = 10f, splash = 4f, reload = 8f, dps = 6f, upgradeOre = 120f, upgradeCrystal = 3, upgradePower = 1, upgradeDps = 9f },
+            new BuildingStats { ore = 150f, hp = 100f, buildTime = 8f, range = 16f, chargeCapacity = 40f, chargeUse = 4f, dps = 24f, upgradeOre = 120f, upgradeCrystal = 3, upgradeDps = 36f },
         };
         public BuildingStats Of(BuildingType t) => buildings[(int)t];
         public MinerStats Of(Miner m) => m.crystal ? crystalMiner : miner;

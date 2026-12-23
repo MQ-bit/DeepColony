@@ -81,8 +81,11 @@ namespace DeepColony.Game
             switch (b.type)
             {
                 case BuildingType.Gun:
+                case BuildingType.Mortar:
+                case BuildingType.Laser:
                     if (buildings.HeadOf(b) is Transform head && buildings.TargetOf(b) == null)
                         head.rotation = Quaternion.RotateTowards(head.rotation, Quaternion.Euler(0f, 60f * Mathf.Sin(Time.time * 0.7f + seed), 0f), 60f * Time.deltaTime);
+                    if (b.type == BuildingType.Laser) ShowCoils(b, look);
                     break;
                 case BuildingType.Solar:
                     // 햇빛이 패널로 모여든다. 밤에는 발전하지 않으므로 멈춘다
@@ -215,6 +218,20 @@ namespace DeepColony.Game
             if (look.charge.lamps == lamps && look.charge.lit == lit) return;
             look.charge = (lamps, lit);
             for (int i = 0; i < Lamps; i++) Paint(gauge.GetChild(i).GetComponent<Renderer>(), (lamps & 1 << i) != 0 ? lit : LampOff);
+        }
+
+        // 레이저포의 고리를 충전된 만큼 켠다
+        void ShowCoils(Building b, StructureLook look)
+        {
+            float full = b.charge / s.Config.Of(BuildingType.Laser).chargeCapacity * BuildingModels.Coils;
+            int lit = 0;
+            for (int i = 0; i < BuildingModels.Coils; i++) if (full > i + 0.05f && !b.drained) lit |= 1 << i;
+            var glow = PowerColor * 2f;
+            if (look.charge.lamps == lit && look.charge.lit == glow) return;
+            look.charge = (lit, glow);
+            int coil = 0;
+            foreach (Transform part in buildings.HeadOf(b))
+                if (part.name == BuildingModels.Coil) Paint(part.GetComponent<Renderer>(), (lit & 1 << coil++) != 0 ? glow : LampOff);
         }
 
         void Burn(Bounds area, float left, float seed)

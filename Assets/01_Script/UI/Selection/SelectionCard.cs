@@ -234,6 +234,8 @@ namespace DeepColony.Game
             Line(() => b.type switch
             {
                 BuildingType.Gun => $"초당 {S.Lab.GunDps(b.level):0.#} 피해 · 사거리 {stats.range}",
+                BuildingType.Mortar => $"{stats.reload:0.#}초마다 반경 {stats.splash:0.#}에 {S.Lab.ShellDamage(b.level):0.#} 피해\n사거리 {stats.minRange:0.#}~{stats.range}, 나는 적은 못 맞힘",
+                BuildingType.Laser => $"한 마리에 초당 {S.Lab.LaserDps(b.level):0.#} 피해, 사거리 {stats.range}\n남는 전력으로 충전하고, 쏘면 초당 {stats.chargeUse:0.#}씩 씀",
                 BuildingType.Solar => $"지금 전력 +{S.Power.SolarOf(b)} (낮 +{S.Power.SolarPower(b.level, false)} · 밤 +{S.Power.SolarPower(b.level, true)})",
                 BuildingType.Battery => $"저장 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0} (저장소 전체) · 부족할 때 +{stats.batteryOutput}",
                 BuildingType.Cooler => $"{menu.EffectOf(b.type)} (모두 합쳐 -{100f * (1f - S.Invasion.NoiseLeft):0}%)",
@@ -245,10 +247,15 @@ namespace DeepColony.Game
                 Gauge(lines, "gauge-thin", () => b.produce / S.Mining.RefineTime(b.level));
                 Line(() => b.Active && St.ore < stats.crystalOre ? "<color=#ffa838>광물이 모자라 기다리는 중</color>" : "");
             }
+            if (b.type == BuildingType.Laser)
+            {
+                Gauge(lines, "", () => b.charge / stats.chargeCapacity, () => $"충전 {Mathf.FloorToInt(b.charge)}/{stats.chargeCapacity:0}");
+                Line(() => b.Active && b.charge < stats.chargeCapacity && S.Power.GeneratedPower <= S.Power.PowerUsed ? "<color=#ffa838>남는 전력이 없어 충전하지 못함</color>" : "");
+            }
             if (S.Power.PowerOf(b) > 0) Line(() => $"전력 {S.Power.PowerOf(b)}");
             if (levels && b.level == 1)
             {
-                var up = Act(actions, "upgrade", () => b.type == BuildingType.Gun ? $"강화\n<size=11><color=#a3adc8>초당 {S.Lab.GunDps(2):0.#} 피해</color></size>" : b.type == BuildingType.Solar ? "강화\n<size=11><color=#a3adc8>출력 2배</color></size>" : "강화\n<size=11><color=#a3adc8>속도 2배</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
+                var up = Act(actions, "upgrade", () => $"강화\n<size=11><color=#a3adc8>{UpgradeText(b.type)}</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
                 Prices(up, stats.upgradeOre, stats.upgradeCrystal, stats.upgradePower);
             }
             if (b.type == BuildingType.RepairBay) Production(b);
@@ -257,6 +264,15 @@ namespace DeepColony.Game
             BuildFirst(() => !b.Built && !b.builder, () => b.order, () => S.Construction.BuildFirst(b));
             SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{Mathf.FloorToInt(b.spent / 2f)}{crystals}", () => S.Construction.DemolishBuilding(b));
         }
+
+        string UpgradeText(BuildingType type) => type switch
+        {
+            BuildingType.Gun => $"초당 {S.Lab.GunDps(2):0.#} 피해",
+            BuildingType.Mortar => $"한 발에 {S.Lab.ShellDamage(2):0.#} 피해",
+            BuildingType.Laser => $"초당 {S.Lab.LaserDps(2):0.#} 피해",
+            BuildingType.Solar => "출력 2배",
+            _ => "속도 2배"
+        };
 
         static readonly string[] MechInfo = { "먼 거리에서 한 마리씩 쏩니다", "적을 막고 공격을 끌어옵니다", "좁은 범위를 태웁니다" };
 

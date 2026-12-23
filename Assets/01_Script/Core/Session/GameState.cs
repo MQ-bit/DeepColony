@@ -21,6 +21,7 @@ namespace DeepColony.Core
         public List<Miner> miners = new List<Miner>();
         public List<Building> buildings = new List<Building>();
         public List<Enemy> enemies = new List<Enemy>();
+        public List<Shell> shells = new List<Shell>();
         public List<Mech> mechs = new List<Mech>();
         public List<PendingSpawn> spawnQueue = new List<PendingSpawn>();
         public int nextId = 1;

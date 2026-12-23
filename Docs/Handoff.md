@@ -43,7 +43,7 @@ cd DeepColony
 | `Core/Session/` (그 밖) | 저장되는 상태(`GameState`)와 모든 수치(`GameConfig`), 낮밤, 목표, 화면에 보이는 이름 |
 | `Core/Map/` | `ColonyMap`은 지형·좌표·구역과 몬스터가 따라가는 길 지도, `OreField`는 광맥과 돌 |
 | `Core/Building/`, `Core/Power/`, `Core/Crew/`, `Core/Mining/` | 짓기·강화·철거와 건설 현장, 전력 영역과 부족할 때 끄는 순서, 작업 로봇 생산, 채굴 |
-| `Core/Invasion/`, `Core/Monster/` | 경보와 침공의 시기·방향·구성, 몬스터의 이동·공격과 기관포·본부포 |
+| `Core/Invasion/`, `Core/Monster/` | 경보와 침공의 시기·방향·구성, 몬스터의 이동·공격과 기관포·박격포·본부포 |
 | `Core/Mech/` | `MechFactory` 생산 대기열, `MechSquad` 명령·표적·사격, `MechMovement` 길찾기(A*. 몬스터는 `ColonyMap`의 길 지도를 함께 쓴다)와 걷기 |
 | `Core/Research/ResearchLab.cs` | 업그레이드의 가격과 배수, 채굴 등급. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
 | `Assets/07_Data/Mech/*.asset` (`Ingame/Mech/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
@@ -60,6 +60,7 @@ cd DeepColony
 | `Core/Account/`, `Outgame/Account/`, `UI/Login/` | 가입·로그인. `AccountRules` 입력 규칙, `Account` Supabase Auth 요청과 로그인한 계정, `SupabaseApi` 요청 보내기, `LoginScreen` 화면. 서버 SQL은 `supabase/migrations/`에 있다 |
 | `Core/GameData/GameTables.cs`, `Outgame/GameData/GameData.cs` | 서버 기획 표를 받는 DTO와 검사, 받아 오기. 열 이름이 C# 필드 이름과 같아서, 수치 필드를 넣거나 빼면 `supabase/migrations/`에 SQL 파일을 하나 더해 표도 같이 고치고, 병합한 뒤 SQL Editor에서 실행한다. 이름이 어긋나면 `GameTablesSqlTests`가 실패한다. 맵 크기처럼 저장한 판을 깨뜨리는 값은 서버에서 바꿀 수 없다 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
+| `UI/Status/CombatOverlay` | 전장 위 표시. 우리 편은 체력바(메카는 늘, 시설은 다쳤을 때만), 적은 체력바 없이 받은 피해 숫자 |
 | `UI/Screen/SettingsScreen`, `Ingame/GameOptions` | 시작 화면과 일시정지 화면이 함께 쓰는 설정 창과, 기기에 저장하는 설정값. 제목 글꼴 도현체에는 가운뎃점(·)이 없어 웹에서 깨지므로, 제목·버튼 글자에는 쉼표를 쓴다 |
 | `UI/GameHud.cs`, `UI/HudPanel.cs`, `UI/HudTooltip.cs` | HUD 묶음들을 만들고 0.1초마다 갱신한다. 묶음의 공통 도우미(글자·버튼·막대 만들기)는 `HudPanel`, 말풍선은 `HudTooltip`에 있다 |
 | `UI/Status/`, `UI/Screen/` | 상단 바(`TopBar`), 알림 버튼(`AlertPanel`), 긴급 사격(`CombatPanel`), 업그레이드(`UpgradePanel`)와 일시정지·끝 화면(`GameScreens`) |

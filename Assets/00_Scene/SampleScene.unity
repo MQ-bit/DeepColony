@@ -244,6 +244,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: da0f0f525b4b1664f8ba66e04259beee, type: 2}
   - {fileID: 11400000, guid: 857e5dc490bca15428a1a944b034b24a, type: 2}
   - {fileID: 11400000, guid: 63280bd71753f8346af01b989f4aafc0, type: 2}
+  - {fileID: 11400000, guid: cd7979675b514a3ab0af9f14fd052277, type: 2}
+  - {fileID: 11400000, guid: 4106bb2409404cd5b54b05bd713d1d96, type: 2}
   camPitch: 58
   camFov: 38
   surfaceDistance: 43

@@ -62,7 +62,14 @@ namespace DeepColony.Core
         public float MaxHpOf(Building b) => (float)Math.Round(config.Of(b.type).hp * BonusOf(Research.Armor));
         public float MaxHpOf(MechType t) => (float)Math.Round(config.mechs[(int)t].hp * BonusOf(Research.Mech));
 
-        public float GunDps(int level) => (level > 1 ? config.Of(BuildingType.Gun).upgradeDps : config.Of(BuildingType.Gun).dps) * BonusOf(Research.Turret);
+        public float GunDps(int level) => DpsOf(config.Of(BuildingType.Gun), level);
+
+        public float LaserDps(int level) => DpsOf(config.Of(BuildingType.Laser), level);
+
+        /// <summary>박격포 한 발이 터진 자리의 적마다 주는 피해.</summary>
+        public float ShellDamage(int level) => DpsOf(config.Of(BuildingType.Mortar), level) * config.Of(BuildingType.Mortar).reload;
+
+        float DpsOf(BuildingStats gun, int level) => (level > 1 ? gun.upgradeDps : gun.dps) * BonusOf(Research.Turret);
         public float HqCannonDps => config.hq.dps * BonusOf(Research.Turret);
         public float EmergencyDamage => config.emergencyDamage * BonusOf(Research.Barrage);
     }

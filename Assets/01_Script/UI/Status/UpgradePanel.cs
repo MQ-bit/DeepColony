@@ -83,7 +83,7 @@ namespace DeepColony.Game
         string About(Research r) => r switch
         {
             Research.Mining => "같은 자리에서 광물을 더 많이 얻습니다",
-            Research.Turret => $"기관포와 본부 포가 강해집니다. 지금 기관포 초당 {S.Lab.GunDps(1):0.#} 피해",
+            Research.Turret => $"기관포, 박격포, 레이저포, 본부 포가 강해집니다. 지금 기관포 초당 {S.Lab.GunDps(1):0.#} 피해",
             Research.Mech => "모든 메카의 체력과 피해가 늘어납니다",
             Research.Armor => $"본부, 시설, 채굴기의 체력이 늘어납니다. 지금 본부 {S.Lab.HqMaxHp:0}",
             Research.Work => "로봇이 돌을 더 빨리 캐고 건물을 더 빨리 짓습니다",

@@ -213,4 +213,77 @@ public class MonsterTests : SessionTestBase
         Run(1f);
         Assert.AreEqual(s.Config.monsterDps[(int)MonsterType.Stomper] * 1.63f, hp - s.State.hp, 0.1f);
     }
+
+    [Test]
+    public void Mortar_HitsDistantCrowdAfterFlight_ButNotFlyersOrCloseEnemies()
+    {
+        s.Config.approachSpeed = 0f;
+        var mortar = BuiltAt(4, 7, BuildingType.Mortar);
+        mortar.enabled = mortar.linked = true;
+        var c = s.Map.BuildingCenter(mortar);
+        float far = s.Config.Of(BuildingType.Mortar).range - 5f;
+        Assert.Greater(far, 3f * s.Config.Of(BuildingType.Gun).range, "사거리가 기관포를 압도한다");
+        Enemy At(float dz, MonsterType type = MonsterType.Stomper)
+        {
+            var e = Monster(type, c.x, c.z + dz);
+            e.targetBlock = -1;
+            return e;
+        }
+        At(s.Config.Of(BuildingType.Mortar).minRange - 1f);
+        Assert.IsNull(s.Battle.TargetOf(mortar), "너무 가까운 적");
+        s.State.enemies.Clear();
+        var alone = At(far - 15f);
+        var first = At(far);
+        var second = At(far + 1f);
+        var flyer = At(far + 0.5f, MonsterType.Flapper);
+        Assert.AreNotSame(alone, s.Battle.TargetOf(mortar), "많이 몰린 쪽");
+        Run(1f);
+        Assert.AreEqual(1, s.State.shells.Count);
+        Assert.AreEqual(first.maxHp, first.hp, 0.01f, "아직 날아가는 중");
+        Run(1f);
+        Assert.AreEqual(first.maxHp - s.Lab.ShellDamage(1), first.hp, 0.01f);
+        Assert.AreEqual(second.maxHp - s.Lab.ShellDamage(1), second.hp, 0.01f);
+        Assert.AreEqual(alone.maxHp, alone.hp, 0.01f);
+        Assert.AreEqual(flyer.maxHp, flyer.hp, 0.01f);
+        Assert.Greater(mortar.cooldown, 5f, "느리게 장전한다");
+    }
+
+    [Test]
+    public void Mortar_LeadsRunningEnemy()
+    {
+        var mortar = BuiltAt(4, 7, BuildingType.Mortar);
+        mortar.enabled = mortar.linked = true;
+        mortar.cooldown = 0.5f;
+        var c = s.Map.BuildingCenter(mortar);
+        var runner = Monster(MonsterType.Nibbler, c.x, c.z + 40f);
+        runner.targetBlock = -1;
+        Run(2.5f);
+        Assert.Less(runner.hp, runner.maxHp, "달리는 적을 앞질러 맞힌다");
+    }
+
+    [Test]
+    public void Laser_SpendsChargeOnBeam_AndRestsUntilPartlyRecharged()
+    {
+        s.Config.approachSpeed = 0f;
+        // 여유분을 없애 충전이 쏘는 만큼만 줄게 한다
+        s.Config.hq.power = 0;
+        var stats = s.Config.Of(BuildingType.Laser);
+        var laser = BuiltAt(4, 7, BuildingType.Laser);
+        laser.enabled = laser.linked = true;
+        laser.charge = stats.chargeUse;
+        var c = s.Map.BuildingCenter(laser);
+        var flyer = Monster(MonsterType.Flapper, c.x, c.z + stats.range - 1f);
+        flyer.targetBlock = -1;
+        Run(0.5f);
+        Assert.AreEqual(flyer.maxHp - s.Lab.LaserDps(1) * 0.5f, flyer.hp, 0.05f, "글라이더도 맞힌다");
+        Assert.AreEqual(stats.chargeUse * 0.5f, laser.charge, 0.01f);
+        Run(1f);
+        Assert.AreEqual(flyer.maxHp - s.Lab.LaserDps(1), flyer.hp, 0.05f, "충전이 비면 멈춘다");
+        laser.charge = stats.chargeCapacity * 0.1f;
+        Run(0.5f);
+        Assert.AreEqual(flyer.maxHp - s.Lab.LaserDps(1), flyer.hp, 0.05f, "조금 찼을 때는 쉰다");
+        laser.charge = stats.chargeCapacity * 0.5f;
+        Run(0.5f);
+        Assert.Less(flyer.hp, flyer.maxHp - s.Lab.LaserDps(1) - 1f, "다시 쏜다");
+    }
 }
