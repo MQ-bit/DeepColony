@@ -76,15 +76,20 @@ namespace DeepColony.Game
             }
             Show(endScreen, S.Over);
             if (!S.Over) return;
-            endStats.text = $"생존 {TopBar.Clock(St.survived)}   ·   채굴량 {Num(St.totalOreMined)}   ·   방어 {St.defenses}회\n최고 수입 {Rate(St.bestIncome)}/초   ·   채굴 등급 {St.mineRank}   ·   업그레이드 {St.research.Sum()}단계";
+            endStats.text = $"생존 {TopBar.Clock(St.survived)}   ·   채굴량 {Num(St.totalOreMined)}   ·   방어 {St.defenses}회\n최고 수입 {Rate(St.bestIncome)}/초   ·   채굴 등급 {St.mineRank}   ·   업그레이드 {St.research.Sum()}단계" +
+                $"\n적 체력 ×{TopBar.Times(Mathf.Max(1f, S.Invasion.HpScale))}   ·   포탑 피해 ×{TopBar.Times(S.Lab.BonusOf(Research.Turret))}   ·   메카 피해 ×{TopBar.Times(MechDamage)}";
             endTip.text = $"마지막 피해: {St.lastDamageCause}\n다음 판에는: {tip}";
         }
+
+        float MechDamage => Mathf.Max(S.Lab.DamageBonusOf(MechType.Kestrel), S.Lab.DamageBonusOf(MechType.Bastion), S.Lab.DamageBonusOf(MechType.Cinder));
 
         string DefeatTip()
         {
             if (!St.buildings.Exists(b => b.type == BuildingType.Gun)) return "첫 경보가 울리면 그 방향 본부 앞에 기관포를 지으세요";
             if (St.buildings.Exists(b => b.type == BuildingType.Gun && b.Built && b.starved)) return "전력이 모자라 기관포가 꺼졌습니다. 태양광 패널을 더 지으세요";
             if (St.buildings.FindAll(b => b.type == BuildingType.Gun).Count < 3) return "적은 사방에서 옵니다. 본부 둘레에 기관포를 고르게 두세요";
+            float mine = Mathf.Max(S.Lab.BonusOf(Research.Turret), MechDamage);
+            if (S.Invasion.HpScale >= 2f * mine) return $"적 체력이 {TopBar.Times(S.Invasion.HpScale)}배가 되는 동안 내 피해 업그레이드는 {TopBar.Times(mine)}배였습니다. 포탑 피해와 메카 업그레이드를 올리세요";
             return "정비 시간에 본부를 수리하고 궤도 폭격을 아껴 두세요";
         }
     }

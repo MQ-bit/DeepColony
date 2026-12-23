@@ -69,6 +69,9 @@ namespace DeepColony.Core
             }
         }
 
+        /// <summary>이번 무리의 체력이 첫 무리의 몇 배인지.</summary>
+        public float HpScale => state.waveHp / config.waveHp;
+
         public float PhaseRemaining
         {
             get
@@ -115,7 +118,11 @@ namespace DeepColony.Core
                 case Phase.Combat:
                     s.phaseTimer += dt;
                     SpawnDue(s.phaseTimer + 1e-3f);
-                    if (s.phaseTimer >= config.combatLimit && s.spawnQueue.Count == 0 && s.enemies.Count > 0) StartAlarm();
+                    if (s.phaseTimer >= config.combatLimit && s.spawnQueue.Count == 0 && s.enemies.Count > 0)
+                    {
+                        notices.Add($"{config.combatLimit:0}초 안에 다 잡지 못해 다음 무리가 겹쳐 옵니다 — 정비 시간과 방어 보상 없음");
+                        StartAlarm();
+                    }
                     break;
 
                 case Phase.Maintenance:
@@ -198,7 +205,7 @@ namespace DeepColony.Core
             s.waveSize = Math.Min(config.waveCountMax, config.waveCount + (int)(minutes * config.waveCountPerMinute));
             s.waveHp = config.waveHp * (float)Math.Pow(config.waveHpGrowth, minutes);
             foreach (var m in s.miners) m.alarmActive = 0f;
-            notices.Add($"경보! {Dirs.Text(s.waveDirs)}쪽에서 {s.waveSize}마리 접근{WaveMix()}");
+            notices.Add($"경보! {Dirs.Text(s.waveDirs)}쪽에서 {s.waveSize}마리 접근{WaveMix()} · 적 체력 ×{HpScale:0.#}");
         }
 
         void StartCombat()
