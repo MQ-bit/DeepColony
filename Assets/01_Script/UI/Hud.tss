@@ -1194,6 +1194,25 @@
 }
 
 /* 메카 공장의 자동 출격 */
+.mech-upgrade {
+    width: 106px;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    height: 42px;
+    padding: 3px 4px;
+}
+
+.mech-upgrade .upgrade-name {
+    width: 100%;
+    font-size: 13px;
+    -unity-text-align: middle-center;
+}
+
+.mech-upgrade .price {
+    font-size: 12px;
+}
+
 .sortie {
     flex-direction: row;
     align-items: center;

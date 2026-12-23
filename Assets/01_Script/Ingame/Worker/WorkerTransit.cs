@@ -179,7 +179,7 @@ namespace DeepColony.Game
                     // 메카가 먼저 완성되면 합체로 보이지 않으므로 멀수록 빨리 뛰어 RushTime 안에 닿게 한다
                     if (bot.route.Count > left)
                     {
-                        bot.pace = Mathf.Clamp(bot.route.Count * s.Config.cellSize / (s.Config.workerSpeed * RushTime), 1f, 3f);
+                        bot.pace = Mathf.Clamp(bot.route.Count * s.Config.cellSize / (s.Lab.WorkerSpeed * RushTime), 1f, 3f);
                         bot.walking = false;
                     }
                     if (bot.route.Count > 0 || !bot.planned) continue;

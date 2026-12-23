@@ -123,6 +123,13 @@ public class MiningTests : SessionTestBase
         Run(total / 1.8f + 5f);
         Assert.AreEqual(-1, s.Ore.HarvestCell, "개척한 칸의 돌을 다 캤다");
         Assert.AreEqual(0f, s.Mining.RockIncome);
+
+        int vein = s.Ore.DigCell;
+        Assert.AreEqual(Deposit.Vein, s.Ore.DepositAt(vein % s.Map.GridSide, vein / s.Map.GridSide), "돌이 없으면 빈 광맥으로 간다");
+        Assert.AreEqual(0.5f * s.Crew.IdleCrew * s.Config.rockRate, s.Mining.HandIncome, 0.001f);
+        s.State.ore = 1000f;
+        Assert.IsNull(s.Construction.PlaceMiner(vein % s.Map.GridSide, vein / s.Map.GridSide));
+        Assert.AreNotEqual(vein, s.Ore.DigCell, "채굴기를 놓은 광맥은 손으로 캐지 않는다");
     }
 
     [Test]

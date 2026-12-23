@@ -48,6 +48,8 @@ namespace DeepColony.Core
         public float crewProgress;
         /// <summary>본부 연구 단계. 인덱스 = Research.</summary>
         public int[] research = new int[8];
+        /// <summary>메카 종류마다 올린 단계. 인덱스 = MechType.</summary>
+        public int[] mechLevel = new int[3];
         /// <summary>끝낸 첫 안내 목표 수. 건물이 부서져도 되돌아가지 않는다.</summary>
         public int goal;
         /// <summary>칸마다 남은 지표 암석 광물. 0이면 돌이 없다.</summary>

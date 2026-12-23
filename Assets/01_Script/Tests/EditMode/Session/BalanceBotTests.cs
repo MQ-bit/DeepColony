@@ -237,7 +237,9 @@ public class BalanceBotTests
                 && C.researchStep[(int)r] * force * unitCost > S.Lab.CostOf(r) + (G.crystals < S.Lab.CrystalsOf(r) ? (S.Lab.CrystalsOf(r) - G.crystals) * C.Of(BuildingType.Depot).crystalOre : 0f);
             if (S.State.HasHq && units > 0)
             {
-                foreach (var (r, force) in new[] { (mech ? Research.Mech : Research.Turret, (float)units), (Research.Mining, G.miners.Count * 0.7f), (Research.Armor, units * 0.4f),
+                foreach (MechType t in Enum.GetValues(typeof(MechType)))
+                    if (C.researchStep[(int)Research.Mech] * G.mechs.Count(m => m.type == t) * unitCost > S.Lab.CostOf(t) && S.Lab.CrystalsOf(t) <= G.crystals && S.Lab.BuyMech(t) == null) return true;
+                foreach (var (r, force) in new[] { (Research.Turret, mech ? 0f : units), (Research.Mining, G.miners.Count * 0.7f), (Research.Armor, units * 0.4f),
                     (Research.Work, S.Crew.IdleCrew * 0.5f), (Research.Solar, Count(BuildingType.Solar) * 0.3f), (Research.Barrage, 2f), (Research.Bounty, S.WaveReward * 5f / unitCost) })
                 {
                     if (!Worth(r, force)) continue;

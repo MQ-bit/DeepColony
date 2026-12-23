@@ -15,6 +15,7 @@ namespace DeepColony.Game
         readonly FxPool fx;
         readonly Bursts bursts;
 
+        public const string RockJob = "rock", VeinJob = "vein";
         const float DigTime = 4f, UnloadTime = 0.6f;
 
         public WorkerCargo(ViewStage stage, FxPool fx, Bursts bursts)
@@ -48,7 +49,7 @@ namespace DeepColony.Game
         public static bool Digs(WorkerBot bot) => bot.job is string || (bot.job is Miner m && m.Built);
 
         static (Color chip, Color tint) OreOf(WorkerBot bot) =>
-            !(bot.job is Miner m) ? (StoneChip, StoneTint) : m.crystal ? (CrystalColor, CrystalTint) : (OreChip, OreTint);
+            bot.job is string dig && dig.StartsWith(VeinJob) ? (OreChip, OreTint) : !(bot.job is Miner m) ? (StoneChip, StoneTint) : m.crystal ? (CrystalColor, CrystalTint) : (OreChip, OreTint);
 
         // 본부 정면에서만 받는다. 아무 벽이나 받으면 바로 옆 돌은 나르는 모습 없이 던져 넣게 된다
         public (Vector2Int site, (int w, int h) size) DropSite()

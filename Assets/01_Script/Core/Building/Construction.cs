@@ -257,16 +257,16 @@ namespace DeepColony.Core
             return null;
         }
 
-        // 놀고 있는 로봇은 캐던 돌(없으면 본부 가장자리)에서 출발한다
+        // 놀고 있는 로봇은 캐던 자리(없으면 본부 가장자리)에서 출발한다
         // shortcut: 맨해튼 거리에 30%를 더해 길이 꺾이는 것을 어림한다. 화면 로봇이 늦게 닿으면 실제 경로 길이로 바꾼다
         public float WalkTime(int gx, int gy)
         {
             var c = map.CellCenter(gx, gy);
             // 움직이는 로봇이 없으면 본부 앞에서 쉬던 로봇이 나간다
-            int rock = crew.IdleCrew > 0 ? ore.HarvestCell : -1;
+            int rock = crew.IdleCrew > 0 ? ore.DigCell : -1;
             var from = rock >= 0 ? map.CellCenter(rock % map.GridSide, rock / map.GridSide) : map.HqPos;
             float d = Math.Abs(c.x - from.x) + Math.Abs(c.z - from.z) - (rock >= 0 ? 0f : HqSize * config.cellSize * 0.5f);
-            return Math.Max(0f, d) * 1.3f / config.workerSpeed;
+            return Math.Max(0f, d) * 1.3f / lab.WorkerSpeed;
         }
 
         int FirstWaiting

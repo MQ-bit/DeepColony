@@ -41,7 +41,8 @@ public class ResearchTests : SessionTestBase
         var mech = new Mech { id = 900, type = MechType.Bastion, hp = 100f, maxHp = 240f, enabled = true };
         s.State.mechs.Add(mech);
         s.State.hp = 50f;
-        foreach (var r in new[] { Research.Mining, Research.Turret, Research.Mech, Research.Armor }) Assert.IsNull(s.Lab.BuyResearch(r));
+        foreach (var r in new[] { Research.Mining, Research.Turret, Research.Armor }) Assert.IsNull(s.Lab.BuyResearch(r));
+        Assert.IsNull(s.Lab.BuyMech(MechType.Bastion));
 
         Assert.AreEqual(3.75f, s.Mining.OreRateOf(miner), 0.001f);
         Assert.AreEqual(rocks * 1.25f, s.Mining.RockIncome, 0.001f);
@@ -51,6 +52,44 @@ public class ResearchTests : SessionTestBase
         Assert.AreEqual(gunHp * 1.25f, s.Lab.MaxHpOf(gun), 0.001f);
         Assert.AreEqual(300f, mech.maxHp);
         Assert.AreEqual(160f, mech.hp);
+    }
+
+    [Test]
+    public void UnitUpgrades_AreSeparateAndAddTraitEveryThreeLevels()
+    {
+        s.State.ore = 1e6f;
+        s.State.crystals = 1000;
+        float range = s.Lab.RangeOf(MechType.Kestrel), splash = s.Lab.SplashOf(MechType.Cinder), hp = s.Lab.MaxHpOf(MechType.Kestrel), walk = s.Lab.WorkerSpeed;
+        for (int i = 0; i < 2; i++) Assert.IsNull(s.Lab.BuyMech(MechType.Kestrel));
+        Assert.AreEqual(range, s.Lab.RangeOf(MechType.Kestrel), "특성은 3단계부터");
+        Assert.IsNull(s.Lab.BuyMech(MechType.Kestrel));
+        Assert.Greater(s.Lab.RangeOf(MechType.Kestrel), range);
+        Assert.Greater(s.Lab.MaxHpOf(MechType.Kestrel), hp);
+        Assert.AreEqual(splash, s.Lab.SplashOf(MechType.Cinder), "다른 메카는 그대로다");
+        for (int i = 0; i < 30; i++) { s.State.ore = 1e9f; s.State.crystals = 1000; Assert.IsNull(s.Lab.BuyMech(MechType.Kestrel)); }
+        Assert.AreEqual(range * 1.4f, s.Lab.RangeOf(MechType.Kestrel), 0.001f, "사거리는 상한이 있다");
+
+        s.State.mineRank = 1;
+        for (int i = 0; i < 3; i++) Assert.IsNull(s.Lab.BuyResearch(Research.Work));
+        Assert.AreEqual(walk * 1.1f, s.Lab.WorkerSpeed, 0.001f);
+    }
+
+    [Test]
+    public void GuardianTrait_ShieldsOnlyMechsNearby()
+    {
+        float Lost(float guardX, int level)
+        {
+            SetUp();
+            s.State.mechLevel[(int)MechType.Bastion] = level;
+            s.State.phase = Phase.Combat;
+            var hurt = new Mech { id = 901, type = MechType.Kestrel, x = 40f, z = 40f, hp = 1000f, maxHp = 1000f, enabled = true };
+            s.State.mechs.Add(hurt);
+            s.State.mechs.Add(new Mech { id = 902, type = MechType.Bastion, x = guardX, z = 40f, hp = 1000f, maxHp = 1000f, enabled = true });
+            return s.Lab.HurtOf(hurt);
+        }
+        Assert.AreEqual(1f, Lost(42f, 2));
+        Assert.AreEqual(0.94f, Lost(42f, 3), 0.001f);
+        Assert.AreEqual(1f, Lost(60f, 3), "먼 가디언은 지켜 주지 못한다");
     }
 
     [Test]

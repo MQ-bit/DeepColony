@@ -28,7 +28,7 @@ namespace DeepColony.Core
             ("몰려오는 몬스터를 막아 내세요", g => g.state.defenses > 0),
             ("메카 공장을 지으세요", g => g.Has(BuildingType.RepairBay)),
             ("메카 공장을 눌러 메카를 만드세요", g => g.state.mechs.Count > 0 || g.state.buildings.Exists(b => b.queue.Count > 0)),
-            ("오른쪽 위에서 업그레이드를 하나 사 보세요", g => Array.Exists(g.state.research, level => level > 0)),
+            ("오른쪽 위에서 업그레이드를 하나 사 보세요", g => Array.Exists(g.state.mechLevel, level => level > 0) || Array.Exists(g.state.research, level => level > 0)),
             ("결정 정제소를 지어 광물을 결정으로 바꾸세요", g => g.Has(BuildingType.Depot)),
         };
 

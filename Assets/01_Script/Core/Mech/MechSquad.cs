@@ -145,7 +145,7 @@ namespace DeepColony.Core
         float ChaseStop(Mech m)
         {
             var stats = config.mechs[(int)m.type];
-            return 0.9f * (stats.block > 0f ? stats.block : stats.range);
+            return 0.9f * (stats.block > 0f ? stats.block : lab.RangeOf(m.type));
         }
 
         // 다 모이기 전에는 코앞의 적만 막고, 모이면 기지 둘레까지 나간다
@@ -211,7 +211,7 @@ namespace DeepColony.Core
                     continue;
                 }
                 // 멈춘 뒤에는 사거리를 벗어날 때만 다시 쫓아, 밀려났다 다가가기를 되풀이하지 않게 한다
-                if (!m.moving && d <= config.mechs[(int)m.type].range) continue;
+                if (!m.moving && d <= lab.RangeOf(m.type)) continue;
                 int cell = map.CellOf(e.x, e.z);
                 if (cell != m.chaseCell || (!m.moving && cell == map.CellOf(m.x, m.z))) ChaseTo(m, e);
             }
@@ -220,7 +220,7 @@ namespace DeepColony.Core
         public Enemy TargetOf(Mech m)
         {
             if (!m.Active) return null;
-            float range = config.mechs[(int)m.type].range;
+            float range = lab.RangeOf(m.type);
             if (m.attackId != 0)
             {
                 var ordered = state.enemies.Find(e => e.id == m.attackId);
@@ -248,16 +248,15 @@ namespace DeepColony.Core
             {
                 var target = TargetOf(m);
                 if (target == null) continue;
-                var stats = config.mechs[(int)m.type];
-                float damage = stats.dps * lab.BonusOf(Research.Mech) * dt;
-                if (stats.splash <= 0f)
+                float damage = lab.DpsOf(m.type) * dt, splash = lab.SplashOf(m.type);
+                if (splash <= 0f)
                 {
                     target.hp -= damage;
                     continue;
                 }
                 foreach (var e in state.enemies)
                 {
-                    if (Dist(e.x, e.z, target.x, target.z) > stats.splash) continue;
+                    if (Dist(e.x, e.z, target.x, target.z) > splash) continue;
                     e.hp -= damage;
                     swarm.HitByBlast(e);
                 }

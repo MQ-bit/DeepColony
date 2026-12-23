@@ -219,7 +219,7 @@ namespace DeepColony.Game
                 default:
                     // 화염은 MechRig가 그리고, 맞는 자리에 불티만 뿌린다
                     v.fireCooldown = 0.12f;
-                    fx.Sparks(to, 2, 4f, FlameColor);
+                    fx.Sparks(to, 2, 4f * s.Lab.SplashOf(m.type) / s.Config.mechs[(int)m.type].splash, FlameColor);
                     fx.HitMonster(target, t.position, 0.22f);
                     SoundManager.Flame();
                     break;

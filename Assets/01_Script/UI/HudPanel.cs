@@ -121,6 +121,28 @@ namespace DeepColony.Game
             Bind(() => price.EnableInClassList("price-lack", lack()));
         }
 
+        // 광물과 결정 가운데 덜 모인 쪽
+        protected float Saved(float ore, int crystals) => Mathf.Min(St.ore / ore, crystals > 0 ? (float)St.crystals / crystals : 1f);
+
+        /// <summary>단계를 올리는 줄. 배경이 모은 만큼 차고, 살 수 있으면 노랗게 바뀐다. 막힌 까닭(locked)이 있으면 값 대신 그것을 보여 준다.</summary>
+        protected Button UpgradeRow(VisualElement parent, Func<string> name, Func<float> cost, Func<int> crystals, Func<string> buy, Func<string> locked = null)
+        {
+            Button b = null;
+            string Lock() => locked?.Invoke();
+            b = Slot(parent, "upgrade", () =>
+            {
+                string err = buy();
+                Do(err);
+                if (err == null) Pulse(b);
+            }, () => St.HasHq && !S.Over && Lock() == null);
+            Gauge(b, "upgrade-fill", () => Lock() == null ? Saved(cost(), crystals()) : 0f);
+            Text(b, "upgrade-name", () => Lock() ?? name());
+            Price(b, "ore", () => Lock() == null ? cost() : 0f, () => St.ore < cost());
+            Price(b, "crystal", () => Lock() == null ? crystals() : 0f, () => St.crystals < crystals());
+            Bind(() => b.EnableInClassList("affordable", St.HasHq && !S.Over && Lock() == null && Saved(cost(), crystals()) >= 1f));
+            return b;
+        }
+
         protected void Do(string err)
         {
             if (err != null) hud.Reject(err);

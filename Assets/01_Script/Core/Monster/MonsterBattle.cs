@@ -323,11 +323,11 @@ namespace DeepColony.Core
             if (e.type == MonsterType.Nibbler)
             {
                 var contact = ContactOf(e, out bool blocked);
-                if (contact != null) contact.hp -= damage;
+                if (contact != null) contact.hp -= damage * lab.HurtOf(contact);
                 if (blocked) return true;
             }
             if (!(TargetOf(e) is MonsterTarget t)) return false;
-            if (t.mech != null) t.mech.hp -= damage;
+            if (t.mech != null) t.mech.hp -= damage * lab.HurtOf(t.mech);
             else if (t.building != null) t.building.harm += damage;
             else if (t.miner != null) t.miner.harm += damage;
             else state.hp -= damage;

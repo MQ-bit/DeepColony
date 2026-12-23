@@ -39,28 +39,71 @@ namespace DeepColony.Core
             if (!IsOpen(r)) return $"채굴 등급 {config.researchRank[(int)r]}에 열립니다";
             float cost = CostOf(r);
             int crystals = CrystalsOf(r);
-            if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
-            if (state.crystals < crystals) return $"결정 {crystals - state.crystals}개 부족. 결정 정제소가 만듭니다";
-            state.ore -= cost;
-            state.crystals -= crystals;
+            if (Pay(cost, crystals) is string lack) return lack;
             float hqBefore = HqMaxHp;
             state.research[(int)r]++;
             // 늘어난 최대치만큼 지금 체력도 채워 준다
             if (!state.hqLost) state.hp += HqMaxHp - hqBefore;
+            return null;
+        }
+
+        string Pay(float cost, int crystals)
+        {
+            if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
+            if (state.crystals < crystals) return $"결정 {crystals - state.crystals}개 부족. 결정 정제소가 만듭니다";
+            state.ore -= cost;
+            state.crystals -= crystals;
+            return null;
+        }
+
+        /// <summary>이 단계마다 유닛의 특성이 한 번씩 강해진다.</summary>
+        public const int TraitEvery = 3;
+        // 사거리나 범위가 끝없이 늘면 화면 밖까지 닿으므로 특성에만 상한을 둔다
+        public const int MaxTrait = 5;
+        const float MechCostShare = 0.6f, RangeStep = 0.08f, SplashStep = 0.15f, GuardStep = 0.06f, WalkStep = 0.1f;
+        /// <summary>가디언이 둘레의 메카를 지켜 주는 거리.</summary>
+        public const float GuardRadius = 8f;
+
+        static int TraitAt(int level) => Math.Min(MaxTrait, level / TraitEvery);
+        public int LevelOf(MechType t) => state.mechLevel[(int)t];
+        public int TraitOf(MechType t) => TraitAt(LevelOf(t));
+        public int WorkerTrait => TraitAt(LevelOf(Research.Work));
+
+        public float BonusOf(MechType t) => (float)Math.Pow(StepOf(Research.Mech), LevelOf(t));
+        public float CostOf(MechType t) => (float)Math.Round(MechCostShare * config.researchCost * Math.Pow(config.researchCostMul, LevelOf(t)));
+        public int CrystalsOf(MechType t) => Math.Max(0, LevelOf(t) + 1 - config.researchFreeLevels) * config.researchCrystalStep;
+
+        public string BuyMech(MechType t)
+        {
+            if (state.Over) return "게임이 끝났습니다";
+            if (!state.HasHq) return "본부가 부서졌습니다";
+            if (Pay(CostOf(t), CrystalsOf(t)) is string lack) return lack;
+            state.mechLevel[(int)t]++;
+            float max = MaxHpOf(t);
             foreach (var m in state.mechs)
             {
-                float max = MaxHpOf(m.type);
+                if (m.type != t) continue;
                 m.hp += max - m.maxHp;
                 m.maxHp = max;
             }
             return null;
         }
 
+        public float WorkerSpeed => config.workerSpeed * (1f + WalkStep * WorkerTrait);
+        public float DpsOf(MechType t) => config.mechs[(int)t].dps * BonusOf(t);
+        public float RangeOf(MechType t) => config.mechs[(int)t].range * (t == MechType.Kestrel ? 1f + RangeStep * TraitOf(t) : 1f);
+        public float SplashOf(MechType t) => config.mechs[(int)t].splash * (t == MechType.Cinder ? 1f + SplashStep * TraitOf(t) : 1f);
+        public float GuardShare => GuardStep * TraitOf(MechType.Bastion);
+
+        /// <summary>이 메카가 받는 피해의 비율. 가디언이 여럿이어도 한 번만 줄인다.</summary>
+        public float HurtOf(Mech m) => GuardShare > 0f && state.mechs.Exists(g => g.type == MechType.Bastion && g.Active && g.hp > 0f
+            && ColonyMap.Dist(g.x, g.z, m.x, m.z) <= GuardRadius) ? 1f - GuardShare : 1f;
+
         // 1.2배 같은 소수 오차가 체력 표시를 1 올리지 않도록 반올림한다
         public float HqMaxHp => (float)Math.Round(config.hq.hp * BonusOf(Research.Armor));
         public float MaxHpOf(Miner m) => (float)Math.Round(config.Of(m).hp * BonusOf(Research.Armor));
         public float MaxHpOf(Building b) => (float)Math.Round(config.Of(b.type).hp * BonusOf(Research.Armor));
-        public float MaxHpOf(MechType t) => (float)Math.Round(config.mechs[(int)t].hp * BonusOf(Research.Mech));
+        public float MaxHpOf(MechType t) => (float)Math.Round(config.mechs[(int)t].hp * BonusOf(t));
 
         public float GunDps(int level) => DpsOf(config.Of(BuildingType.Gun), level);
 

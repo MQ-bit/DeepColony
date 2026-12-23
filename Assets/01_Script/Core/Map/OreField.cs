@@ -96,7 +96,7 @@ namespace DeepColony.Core
         }
 
         // 매장물이 없는 평지 칸에 구역마다 같은 수를 시드로 뿌린다. 지형처럼 시드에서 다시 만든다
-        int[] rockOrder = new int[0];
+        int[] rockOrder = new int[0], veinOrder = new int[0];
 
         void PlaceRocks()
         {
@@ -133,6 +133,12 @@ namespace DeepColony.Core
             }
             placed.Sort((a, b) => DistOf(a) != DistOf(b) ? DistOf(a).CompareTo(DistOf(b)) : a.CompareTo(b));
             rockOrder = placed.ToArray();
+            var veins = new List<int>();
+            for (int gy = 0; gy < map.GridSide; gy += MinerSize)
+                for (int gx = 0; gx < map.GridSide; gx += MinerSize)
+                    if (DepositAt(gx, gy) == Deposit.Vein) veins.Add(gy * map.GridSide + gx);
+            veins.Sort((a, b) => DistOf(a) != DistOf(b) ? DistOf(a).CompareTo(DistOf(b)) : a.CompareTo(b));
+            veinOrder = veins.ToArray();
         }
 
         public float RockAt(int gx, int gy) => map.InGrid(gx, gy) ? state.rocks[gy * map.GridSide + gx] : 0f;
@@ -152,6 +158,30 @@ namespace DeepColony.Core
         {
             if (CanHarvest(state.firstRock)) yield return state.firstRock;
             foreach (int i in rockOrder) if (i != state.firstRock && CanHarvest(i)) yield return i;
+        }
+
+        /// <summary>채굴기도 시설도 없는 개척한 칸의 광맥(왼쪽 아래 칸 번호). 본부에서 가까운 순이다.</summary>
+        public IEnumerable<int> BareVeins()
+        {
+            foreach (int i in veinOrder)
+            {
+                int gx = i % map.GridSide, gy = i / map.GridSide;
+                if (!state.regions[map.RegionOfCell(gx, gy)].claimed) continue;
+                bool bare = true;
+                for (int k = 0; k < MinerSize * MinerSize; k++) bare &= !map.IsBlocked(i + k % MinerSize + k / MinerSize * map.GridSide);
+                if (bare) yield return i;
+            }
+        }
+
+        /// <summary>노는 로봇이 지금 캐는 칸. 돌이 먼저고, 돌이 없으면 빈 광맥이다. 둘 다 없으면 -1.</summary>
+        public int DigCell
+        {
+            get
+            {
+                foreach (int i in HarvestCells()) return i;
+                foreach (int i in BareVeins()) return i;
+                return -1;
+            }
         }
 
         internal bool CanHarvest(int i) => i >= 0 && state.rocks[i] > 0f && state.regions[map.RegionOfCell(i % map.GridSide, i / map.GridSide)].claimed;

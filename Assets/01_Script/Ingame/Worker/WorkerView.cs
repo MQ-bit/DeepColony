@@ -16,9 +16,9 @@ namespace DeepColony.Game
         readonly WorkerCargo cargo;
         readonly WorkerTransit transit;
 
-        // 돌 옆에는 네 칸뿐이라 셋씩만 보내고, 남는 로봇은 다음 돌로 보낸다
-        const int DiggersPerRock = 3;
-        readonly Dictionary<int, string> rockJobs = new Dictionary<int, string>();
+        // 돌 옆에는 네 칸, 광맥 옆에는 여덟 칸뿐이라 나눠 보내고, 남는 로봇은 다음 자리로 보낸다
+        const int DiggersPerRock = 3, DiggersPerVein = 6;
+        readonly Dictionary<int, string> digJobs = new Dictionary<int, string>();
 
         bool active;
 
@@ -72,7 +72,7 @@ namespace DeepColony.Game
 
         public IEnumerable<Vector3> Positions => roster.Positions;
 
-        // 일의 키는 현장 객체(건설, 채굴기)나 RepairJob, 또는 돌의 칸과 순번이다. 키가 같으면 같은 로봇이 계속 맡는다.
+        // 일의 키는 현장 객체(건설, 채굴기)나 RepairJob, 또는 돌이나 광맥의 칸과 순번이다. 키가 같으면 같은 로봇이 계속 맡는다.
         List<(object key, Vector2Int site, (int w, int h) size)> Jobs()
         {
             var jobs = new List<(object, Vector2Int, (int, int))>();
@@ -85,10 +85,11 @@ namespace DeepColony.Game
                 jobs.Add(r.building != null ? (r, new Vector2Int(r.building.gx, r.building.gy), ColonyMap.SizeOf(r.building.type)) : (r, new Vector2Int(r.miner.gx, r.miner.gy), minerSize));
             int idle = Mathf.Min(s.Crew.IdleCrew, WorkerRoster.MaxBots);
             if (idle == 0) return jobs;
-            foreach (int rock in s.Ore.HarvestCells())
-                for (int i = 0; i < DiggersPerRock; i++)
+            bool rocks = s.Ore.HarvestCell >= 0;
+            foreach (int cell in rocks ? s.Ore.HarvestCells() : s.Ore.BareVeins())
+                for (int i = 0; i < (rocks ? DiggersPerRock : DiggersPerVein); i++)
                 {
-                    jobs.Add((RockJob(rock, i), new Vector2Int(rock % s.Map.GridSide, rock / s.Map.GridSide), (1, 1)));
+                    jobs.Add((DigJob(rocks, cell, i), new Vector2Int(cell % s.Map.GridSide, cell / s.Map.GridSide), rocks ? (1, 1) : minerSize));
                     if (--idle == 0) return jobs;
                 }
             return jobs;
@@ -140,10 +141,10 @@ namespace DeepColony.Game
             }
         }
 
-        string RockJob(int rock, int slot)
+        string DigJob(bool rock, int cell, int slot)
         {
-            int key = rock * DiggersPerRock + slot;
-            if (!rockJobs.TryGetValue(key, out var job)) rockJobs[key] = job = "rock" + key;
+            int key = cell * DiggersPerVein + slot;
+            if (!digJobs.TryGetValue(key, out var job)) digJobs[key] = job = (rock ? WorkerCargo.RockJob : WorkerCargo.VeinJob) + key;
             return job;
         }
     }

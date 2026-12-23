@@ -56,7 +56,7 @@ namespace DeepColony.Game
                 var target = stage.Cell(step.x, step.y);
                 var delta = target - bot.pos;
                 if (delta.sqrMagnitude > 0.0001f) facing = Quaternion.LookRotation(delta);
-                bot.pos = Vector3.MoveTowards(bot.pos, target, s.Config.workerSpeed * bot.pace * dt);
+                bot.pos = Vector3.MoveTowards(bot.pos, target, s.Lab.WorkerSpeed * bot.pace * dt);
                 if (bot.pos == target) bot.cell = bot.route.Dequeue();
             }
             else if (bot.servicing)
@@ -106,7 +106,7 @@ namespace DeepColony.Game
         {
             if (walking == bot.walking) return;
             bot.walking = walking;
-            bot.animator.speed = walking ? s.Config.workerSpeed * bot.pace * 0.54f : 1f;
+            bot.animator.speed = walking ? s.Lab.WorkerSpeed * bot.pace * 0.54f : 1f;
             bot.animator.CrossFadeInFixedTime(walking ? WalkState : IdleState, 0.13f);
         }
 
@@ -116,7 +116,7 @@ namespace DeepColony.Game
             to.y = bot.pos.y;
             var delta = to - bot.pos;
             if (delta.sqrMagnitude > 0.0001f) bot.t.rotation = Quaternion.RotateTowards(bot.t.rotation, Quaternion.LookRotation(delta), 540f * dt);
-            bot.pos = Vector3.MoveTowards(bot.pos, to, s.Config.workerSpeed * bot.pace * dt);
+            bot.pos = Vector3.MoveTowards(bot.pos, to, s.Lab.WorkerSpeed * bot.pace * dt);
             bot.t.position = bot.pos;
             return bot.pos == to;
         }

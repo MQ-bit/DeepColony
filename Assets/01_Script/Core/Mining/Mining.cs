@@ -23,7 +23,15 @@ namespace DeepColony.Core
             this.lab = lab;
         }
 
-        public float RockIncome => ore.HarvestCell >= 0 ? crew.IdleCrew * config.rockRate * lab.BonusOf(Research.Work) * lab.MineGain : 0f;
+        // 채굴기 한 대가 로봇 한 기로 초당 3을 캐므로, 손으로는 그 10분의 1만 캐야 채굴기를 지을 이유가 남는다
+        const float HandShare = 0.5f;
+
+        float DigRate => crew.IdleCrew * config.rockRate * lab.BonusOf(Research.Work) * lab.MineGain;
+
+        public float RockIncome => ore.HarvestCell >= 0 ? DigRate : 0f;
+
+        /// <summary>돌이 다 떨어졌을 때 노는 로봇이 빈 광맥을 손으로 캐서 얻는 초당 광물.</summary>
+        public float HandIncome => ore.HarvestCell < 0 && ore.DigCell >= 0 ? DigRate * HandShare : 0f;
 
         /// <summary>노는 로봇이 이 돌부터 캐게 한다. 다 캐면 다시 가까운 돌로 돌아간다.</summary>
         public string MineFirst(int gx, int gy)
@@ -49,7 +57,7 @@ namespace DeepColony.Core
         {
             get
             {
-                float r = RockIncome;
+                float r = RockIncome + HandIncome;
                 foreach (var m in state.miners) if (m.Active) r += OreRateOf(m);
                 return r;
             }
@@ -76,6 +84,9 @@ namespace DeepColony.Core
         internal void StepRocks(float dt)
         {
             var s = state;
+            float hand = HandIncome * dt;
+            s.ore += hand;
+            s.totalOreMined += hand;
             float gain = lab.MineGain, dig = RockIncome * dt / gain;
             while (dig > 1e-6f)
             {
