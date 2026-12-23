@@ -68,6 +68,21 @@ namespace DeepColony.Core
             }
         }
 
+        /// <summary>지금 돌아가는 정제소와 채굴기가 1분에 만드는 결정. 처치 보상은 넣지 않는다.</summary>
+        public float CrystalsPerMinute
+        {
+            get
+            {
+                float r = 0f, cost = config.Of(BuildingType.Depot).crystalOre;
+                foreach (var b in state.buildings)
+                    if (b.type == BuildingType.Depot && b.Active && state.ore >= cost) r += 60f / RefineTime(b.level);
+                if (state.allOut > 0f) return r;
+                foreach (var m in state.miners)
+                    if (m.Active && (m.crystal || m.level > 1)) r += 60f / config.Of(m).crystalInterval;
+                return r;
+            }
+        }
+
         /// <summary>정제소가 결정 하나를 만드는 시간(초).</summary>
         public float RefineTime(int level) => config.Of(BuildingType.Depot).crystalInterval / level;
 
