@@ -233,18 +233,14 @@
 }
 
 /* 침공 */
+/* 옆 칸들과 같은 어두운 화면. 경보와 전투 때는 양 끝에 경고 띠가 선다 */
 .threat {
-    width: 316px;
+    width: 340px;
     height: 38px;
     margin: 0 10px;
+    padding: 4px 5px;
     flex-direction: row;
     flex-shrink: 0;
-}
-
-/* 경보와 전투 때는 옆 칸들과 같은 어두운 화면이 되고, 양 끝에 경고 띠가 선다 */
-.threat.danger {
-    width: 340px;
-    padding: 4px 5px;
     background-image: url("project://database/Assets/03_Sprite/Hud/frame-screen.png");
 }
 
@@ -255,7 +251,6 @@
 }
 
 .threat-count {
-    display: none;
     min-width: 62px;
     margin: 2px 0 2px 4px;
     padding: 0 6px;
@@ -266,16 +261,12 @@
     border-color: #333c4b;
 }
 
-.danger .threat-count {
-    display: flex;
-}
-
-.threat-count .icon {
-    margin-right: 4px;
-}
-
-.threat-number, .threat-unit {
+.danger .threat-number, .danger .threat-unit, .danger .threat-text {
     color: #ff8a7a;
+}
+
+.calm .threat-number, .calm .threat-unit, .calm .threat-text {
+    color: var(--green);
 }
 
 .threat-number {
@@ -286,8 +277,10 @@
     margin: 8px 0 0 1px;
 }
 
+/* 큰 숫자가 무엇을 세는지 적는 자리라 숫자보다 흐리게 둔다 */
 .threat-text {
-    font-size: 15px;
+    color: var(--dim);
+    font-size: 14px;
 }
 
 .threat-row {
@@ -297,8 +290,8 @@
     justify-content: space-between;
 }
 
-.threat-value {
-    color: var(--dim);
+.threat .gauge-thin {
+    height: 10px;
 }
 
 .hazard {
@@ -308,12 +301,19 @@
     background-repeat: repeat repeat;
 }
 
+/* 띠가 서고 빠질 때 숫자 자리가 밀리지 않게, 평소에도 자리는 잡아 둔다 */
 .threat .hazard {
+    display: flex;
+    visibility: hidden;
     width: 10px;
     border-radius: 3px;
 }
 
-.danger .hazard, .end-hazard {
+.danger .hazard {
+    visibility: visible;
+}
+
+.end-hazard {
     display: flex;
 }
 
@@ -321,19 +321,6 @@
     border-width: 2px;
     border-color: var(--ink);
     border-radius: 3px;
-}
-
-.danger .threat-text {
-    color: #ff8a7a;
-    font-size: 14px;
-}
-
-.danger .threat-value {
-    color: var(--text);
-}
-
-.danger .gauge-thin {
-    height: 10px;
 }
 
 /* 미니맵과 알림 */
