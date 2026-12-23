@@ -200,4 +200,17 @@ public class MonsterTests : SessionTestBase
         Run(0.5f);
         Assert.AreEqual(s.Config.monsterSpeed[(int)ranged] * 0.5f, d - s.Map.DistToHq(alone), 0.1f, "같은 방향에 근접이 없으면 제 속도로 온다");
     }
+
+    [Test]
+    public void MonsterDamage_GrowsWithSurvivedTime()
+    {
+        Assert.AreEqual(1f, s.Battle.DamageGrowth);
+        s.State.survived = 600f;
+        Assert.AreEqual(System.Math.Pow(1.05, 10), s.Battle.DamageGrowth, 0.001);
+        float hp = s.State.hp;
+        var hq = s.Map.HqPos;
+        Monster(MonsterType.Stomper, hq.x + s.Config.hqRadius + 2f, hq.z);
+        Run(1f);
+        Assert.AreEqual(s.Config.monsterDps[(int)MonsterType.Stomper] * 1.63f, hp - s.State.hp, 0.1f);
+    }
 }

@@ -146,6 +146,8 @@ namespace DeepColony.Core
         public float waveHp = 12f;
         /// <summary>1분마다 체력에 곱하는 값.</summary>
         public float waveHpGrowth = 1.25f;
+        /// <summary>1분마다 몬스터 피해에 곱하는 값. 그대로면 끝없이 오르는 내구도 업그레이드를 못 따라가 판이 끝나지 않는다.</summary>
+        public float monsterDamageGrowth = 1.05f;
         /// <summary>전투가 이 시간(초)을 넘기면 적이 남아 있어도 다음 경보가 울린다. 없으면 한 마리를 살려 둬 침공을 멈출 수 있다.</summary>
         public float combatLimit = 90f;
         public int waveCount = 5;

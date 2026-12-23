@@ -126,7 +126,7 @@ namespace DeepColony.Core
                     if (Dist(e.x, e.z, goal.x, goal.z) > stop) continue;
                 }
                 if (s.hqLost) continue;
-                s.hp -= e.damage;
+                s.hp -= e.damage * DamageGrowth;
                 s.lastDamageCause = CauseOf(e);
                 s.enemies.RemoveAt(i);
             }
@@ -216,10 +216,13 @@ namespace DeepColony.Core
             return pace;
         }
 
+        /// <summary>오래 버틸수록 커지는 몬스터 피해 배수.</summary>
+        public float DamageGrowth => (float)Math.Pow(config.monsterDamageGrowth, state.survived / 60f);
+
         // 멈춰 서서 공격 중이면 true
         bool StepMonsterAttack(Enemy e, float dt)
         {
-            float damage = config.monsterDps[(int)e.type] * dt;
+            float damage = config.monsterDps[(int)e.type] * DamageGrowth * dt;
             if (e.type == MonsterType.Nibbler)
             {
                 var contact = ContactOf(e, out bool blocked);
