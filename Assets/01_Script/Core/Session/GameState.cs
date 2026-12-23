@@ -43,7 +43,7 @@ namespace DeepColony.Core
         public List<float> crewQueue = new List<float>();
         public float crewProgress;
         /// <summary>본부 연구 단계. 인덱스 = Research.</summary>
-        public int[] research = new int[4];
+        public int[] research = new int[8];
         /// <summary>끝낸 첫 안내 목표 수. 건물이 부서져도 되돌아가지 않는다.</summary>
         public int goal;
         /// <summary>칸마다 남은 지표 암석 광물. 0이면 돌이 없다.</summary>
@@ -62,6 +62,10 @@ namespace DeepColony.Core
         public float emergencyCooldown;
 
         public float totalOreMined;
+        /// <summary>누적 채굴량으로 오르는 등급. 내려가지 않는다.</summary>
+        public int mineRank;
+        /// <summary>이번 판에서 가장 높았던 초당 광물 수입.</summary>
+        public float bestIncome;
         public string lastDamageCause = "";
         public uint rng = 2463534242u;
         public uint mapSeed;

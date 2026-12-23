@@ -12,7 +12,7 @@ namespace DeepColony.Game
         // 방향 표시의 중심에서 글자 아래까지의 길이
         const float MarkerRoom = 40f;
 
-        readonly VisualElement dragBox, mapPanel;
+        readonly VisualElement dragBox, mapPanel, upgrades;
         readonly VisualElement[] panels;
         readonly Label groundTip;
         readonly (VisualElement box, VisualElement turn, Label text)[] dirMarkers = new (VisualElement, VisualElement, Label)[Dirs.Count];
@@ -21,6 +21,7 @@ namespace DeepColony.Game
         {
             dragBox = hud.Root.Q("dragBox");
             mapPanel = hud.Root.Q("mapPanel");
+            upgrades = hud.Root.Q("upgrades");
             panels = new[] { hud.Root.Q("card"), hud.Root.Q("menu"), hud.Root.Q("combat") };
             groundTip = hud.Root.Q<Label>("groundTip");
             Build(hud.Root.Q("markers"));
@@ -66,6 +67,9 @@ namespace DeepColony.Game
                 var p = hud.ToPanel(sp);
                 if (sp.z < 0f) p = area.size - p;
                 var at = new Vector2(Mathf.Clamp(p.x, 40f, area.width - 40f), Mathf.Clamp(p.y, 130f, area.height - 80f));
+                // 오른쪽 업그레이드 판은 위에서 아래까지 길어서 옆으로 비킨다
+                var side = upgrades.worldBound;
+                if (at.x > side.x - MarkerRoom && at.y < side.yMax + MarkerRoom) at.x = side.x - MarkerRoom;
                 Show(turn, sp.z < 0f || at != p);
                 at.y = ClearOfPanels(at);
                 box.style.translate = new Translate(at.x, at.y);

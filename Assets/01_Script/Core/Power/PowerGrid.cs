@@ -12,18 +12,25 @@ namespace DeepColony.Core
         readonly ColonyMap map;
         readonly Crew crew;
         readonly DayCycle day;
+        readonly ResearchLab lab;
 
-        internal PowerGrid(GameConfig config, GameState state, ColonyMap map, Crew crew, DayCycle day)
+        internal PowerGrid(GameConfig config, GameState state, ColonyMap map, Crew crew, DayCycle day, ResearchLab lab)
         {
             this.config = config;
             this.state = state;
             this.map = map;
             this.crew = crew;
             this.day = day;
+            this.lab = lab;
         }
 
-        public int SolarOf(Building b) => b.type == BuildingType.Solar && b.Active
-            ? (day.IsNight ? config.Of(BuildingType.Solar).solarNight : config.Of(BuildingType.Solar).solarDay) * b.level : 0;
+        public int SolarOf(Building b) => b.type == BuildingType.Solar && b.Active ? SolarPower(b.level, day.IsNight) : 0;
+
+        public int SolarPower(int level, bool night)
+        {
+            var sun = config.Of(BuildingType.Solar);
+            return (int)Math.Round((night ? sun.solarNight : sun.solarDay) * level * lab.BonusOf(Research.Solar), MidpointRounding.AwayFromZero);
+        }
 
         /// <summary>본부 여유 전력과 태양광. 저장소 방전은 뺀다.</summary>
         public int GeneratedPower

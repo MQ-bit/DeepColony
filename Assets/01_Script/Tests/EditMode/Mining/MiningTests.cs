@@ -168,7 +168,7 @@ public class MiningTests : SessionTestBase
         Assert.AreEqual(s.Config.rockOre - 5f * 1.8f, s.State.rocks[first], 0.01f);
 
         s.State.ore = 1000f;
-        s.Config.waveReward = 0f;
+        s.Config.waveReward = s.Config.waveRewardSeconds = 0f;
         int gx = first % s.Map.GridSide, gy = first / s.Map.GridSide;
         Assert.IsNotNull(s.Construction.Build(gx, gy, BuildingType.Gun), "돌이 남은 자리");
         Assert.IsFalse(s.Construction.CanPlaceMinerAt(gx, gy));

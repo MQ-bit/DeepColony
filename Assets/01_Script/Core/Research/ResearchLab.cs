@@ -1,31 +1,42 @@
 using System;
-using System.Collections.Generic;
 
 namespace DeepColony.Core
 {
-    // 본부 연구와, 연구가 곱해진 체력·피해. 사는 즉시 적용되고 단계 상한이 없다
+    // 업그레이드와 채굴 등급, 그 배수가 곱해진 체력·피해. 사는 즉시 적용되고 단계 상한이 없다
     public class ResearchLab
     {
         readonly GameConfig config;
         readonly GameState state;
-        readonly List<string> notices;
 
-        internal ResearchLab(GameConfig config, GameState state, List<string> notices)
+        internal ResearchLab(GameConfig config, GameState state)
         {
             this.config = config;
             this.state = state;
-            this.notices = notices;
         }
 
         public int LevelOf(Research r) => state.research[(int)r];
-        public float BonusOf(Research r) => 1f + config.researchStep * LevelOf(r);
+        public float StepOf(Research r) => 1f + config.researchStep[(int)r];
+        public float BonusOf(Research r) => (float)Math.Pow(StepOf(r), LevelOf(r));
+        public bool IsOpen(Research r) => state.mineRank >= config.researchRank[(int)r];
         public float CostOf(Research r) => (float)Math.Round(config.researchCost * Math.Pow(config.researchCostMul, LevelOf(r)));
         public int CrystalsOf(Research r) => Math.Max(0, LevelOf(r) + 1 - config.researchFreeLevels) * config.researchCrystalStep;
+
+        public float RankBonus => (float)Math.Pow(config.rankBonus, state.mineRank);
+        /// <summary>같은 매장량에서 얻는 광물 배수.</summary>
+        public float MineGain => BonusOf(Research.Mining) * RankBonus;
+        /// <summary>다음 채굴 등급에 필요한 누적 채굴량.</summary>
+        public float NextRankOre => config.rankOre * (float)Math.Pow(config.rankOreMul, state.mineRank);
+
+        internal void StepRank()
+        {
+            while (state.totalOreMined >= NextRankOre) state.mineRank++;
+        }
 
         public string BuyResearch(Research r)
         {
             if (state.Over) return "게임이 끝났습니다";
             if (!state.HasHq) return "본부가 부서졌습니다";
+            if (!IsOpen(r)) return $"채굴 등급 {config.researchRank[(int)r]}에 열립니다";
             float cost = CostOf(r);
             int crystals = CrystalsOf(r);
             if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
@@ -42,7 +53,6 @@ namespace DeepColony.Core
                 m.hp += max - m.maxHp;
                 m.maxHp = max;
             }
-            notices.Add($"{Names.Of(r)} 연구 {LevelOf(r)}단계 완료");
             return null;
         }
 
@@ -54,6 +64,6 @@ namespace DeepColony.Core
 
         public float GunDps(int level) => (level > 1 ? config.Of(BuildingType.Gun).upgradeDps : config.Of(BuildingType.Gun).dps) * BonusOf(Research.Turret);
         public float HqCannonDps => config.hq.dps * BonusOf(Research.Turret);
-        public float EmergencyDamage => config.emergencyDamage * BonusOf(Research.Turret);
+        public float EmergencyDamage => config.emergencyDamage * BonusOf(Research.Barrage);
     }
 }

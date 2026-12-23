@@ -39,16 +39,16 @@ namespace DeepColony.Core
                     State.regions.Add(new Region { x = x, y = y, tier = tier });
                 }
             Map = new ColonyMap(config, State);
-            Lab = new ResearchLab(config, State, Notices);
+            Lab = new ResearchLab(config, State);
             Ore = new OreField(config, State, Map, Lab);
             State.regions[config.startRegion].claimed = true;
             State.crew = config.startCrew;
             if (config.mapSeed != 0) State.rng = unchecked(config.mapSeed * 2654435761u);
             Crew = new Crew(config, State);
             Day = new DayCycle(config, State);
-            Power = new PowerGrid(config, State, Map, Crew, Day);
+            Power = new PowerGrid(config, State, Map, Crew, Day, Lab);
             Factory = new MechFactory(config, State, Notices, Map, Crew, Power, Lab);
-            Construction = new Construction(config, State, Notices, Map, Ore, Crew, Power, Factory);
+            Construction = new Construction(config, State, Notices, Map, Ore, Crew, Power, Factory, Lab);
             Mining = new Mining(config, State, Notices, Map, Ore, Crew, Lab, Construction);
             Invasion = new InvasionClock(config, State, Notices, Map);
             movement = new MechMovement(config, State, Map);
@@ -59,6 +59,9 @@ namespace DeepColony.Core
         }
 
         public bool Over => State.Over;
+
+        /// <summary>지금 침공을 막아 내면 받는 광물.</summary>
+        public float WaveReward => (float)Math.Round((Config.waveReward + Config.waveRewardSeconds * Mining.OreIncome) * Lab.BonusOf(Research.Bounty));
 
         public string Repair()
         {
@@ -120,6 +123,8 @@ namespace DeepColony.Core
                 Notices.Add(State.crewOff > off ? "작업 로봇 완성 — 전력 부족으로 대기" : "작업 로봇 완성");
             }
             Mining.StepMiners(dt);
+            Lab.StepRank();
+            State.bestIncome = Math.Max(State.bestIncome, Mining.OreIncome);
         }
 
         void StepAttack(float dt)
@@ -154,11 +159,12 @@ namespace DeepColony.Core
             if (s.phase == Phase.Combat && cleared)
             {
                 s.defenses++;
-                s.ore += Config.waveReward;
+                float reward = WaveReward;
+                s.ore += reward;
                 s.vibration = 0f;
                 s.phase = Phase.Maintenance;
                 s.phaseTimer = 0f;
-                Notices.Add($"방어 성공! 광물 +{Config.waveReward}");
+                Notices.Add($"방어 성공! 광물 +{reward}");
             }
         }
     }

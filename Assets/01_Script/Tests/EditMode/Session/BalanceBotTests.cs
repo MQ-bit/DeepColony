@@ -31,7 +31,7 @@ public class BalanceBotTests
     [Test, Explicit("몇 분 걸린다. 결과는 프로젝트의 Logs/balance.csv")]
     public void CompareStrategies()
     {
-        var csv = new StringBuilder("plan,seed,ended,survived_min,hq_lost_min,defenses,longest_combat_s,ore_mined,ore_left,crystals_left,guns_built,mechs_built,r_mining,r_turret,r_mech,r_armor\n");
+        var csv = new StringBuilder("plan,seed,ended,survived_min,hq_lost_min,defenses,longest_combat_s,ore_mined,ore_left,crystals_left,guns_built,mechs_built,r_mining,r_turret,r_mech,r_armor,r_work,r_solar,r_barrage,r_bounty,rank,best_income\n");
         var summary = new StringBuilder();
         var plans = (Plan[])Enum.GetValues(typeof(Plan));
         var bots = new Bot[plans.Length * Seeds];
@@ -54,7 +54,7 @@ public class BalanceBotTests
                 csv.AppendLine(string.Join(",", new object[]
                 {
                     plan, seed, bot.S.Over ? 1 : 0, g.survived / 60f, bot.HqLostAt / 60f, g.defenses, bot.LongestCombat, g.totalOreMined, g.ore, g.crystals,
-                    bot.GunsBuilt, bot.MechsQueued, g.research[0], g.research[1], g.research[2], g.research[3]
+                    bot.GunsBuilt, bot.MechsQueued, g.research[0], g.research[1], g.research[2], g.research[3], g.research[4], g.research[5], g.research[6], g.research[7], g.mineRank, g.bestIncome
                 }.Select(v => v is float f ? f.ToString("0.0", CultureInfo.InvariantCulture) : v.ToString())));
             }
             minutes.Sort();
@@ -116,9 +116,8 @@ public class BalanceBotTests
         bool NeedPower()
         {
             int solar = Count(BuildingType.Solar), battery = Count(BuildingType.Battery);
-            var sun = C.Of(BuildingType.Solar);
-            float supply = C.hq.power + solar * sun.solarNight
-                + Math.Min(solar * (sun.solarDay - sun.solarNight) * 0.75f, battery * C.Of(BuildingType.Battery).batteryOutput);
+            float supply = C.hq.power + solar * S.Power.SolarPower(1, true)
+                + Math.Min(solar * (S.Power.SolarPower(1, false) - S.Power.SolarPower(1, true)) * 0.75f, battery * C.Of(BuildingType.Battery).batteryOutput);
             int demand = Math.Max(0, G.crew + G.crewQueue.Count - C.freeCrew) * C.crewPower;
             foreach (var m in G.miners) demand += S.Power.PowerOf(m);
             foreach (var b in G.buildings)
@@ -225,11 +224,12 @@ public class BalanceBotTests
             int units = mech ? G.mechs.Count + G.buildings.Sum(b => b.queue.Count) : Count(BuildingType.Gun);
             float unitCost = mech ? 180f : S.Construction.CostOf(BuildingType.Gun) + 50f;
             // 병력 하나를 더하는 것보다 연구가 광물값을 더 하면 연구를 산다
-            bool Worth(Research r, float force) => G.crystals >= S.Lab.CrystalsOf(r)
-                && C.researchStep / S.Lab.BonusOf(r) * force * unitCost > S.Lab.CostOf(r);
+            bool Worth(Research r, float force) => S.Lab.IsOpen(r) && G.crystals >= S.Lab.CrystalsOf(r)
+                && C.researchStep[(int)r] * force * unitCost > S.Lab.CostOf(r);
             if (S.State.HasHq && units > 0)
             {
-                foreach (var (r, force) in new[] { (mech ? Research.Mech : Research.Turret, (float)units), (Research.Mining, G.miners.Count * 0.7f), (Research.Armor, units * 0.4f) })
+                foreach (var (r, force) in new[] { (mech ? Research.Mech : Research.Turret, (float)units), (Research.Mining, G.miners.Count * 0.7f), (Research.Armor, units * 0.4f),
+                    (Research.Work, S.Crew.IdleCrew * 0.5f), (Research.Solar, Count(BuildingType.Solar) * 0.3f), (Research.Barrage, 2f), (Research.Bounty, S.WaveReward * 5f / unitCost) })
                 {
                     if (!Worth(r, force)) continue;
                     S.Lab.BuyResearch(r);

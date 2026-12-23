@@ -94,7 +94,7 @@ namespace DeepColony.Game
                     effect = EffectOf(t),
                     ore = S.Construction.CostOf(t),
                     power = S.Power.PowerOf(t),
-                    time = C.Of(t).buildTime,
+                    time = C.Of(t).buildTime / S.Lab.BonusOf(Research.Work),
                     w = size.w,
                     h = size.h,
                     fits = () => S.Construction.CanBuildAt(gx, gy, t),
@@ -120,7 +120,7 @@ namespace DeepColony.Game
             var deposit = S.Ore.DepositAt(gx, gy);
             bool crystal = deposit == Deposit.Crystal;
             var stats = crystal ? C.crystalMiner : C.miner;
-            float rate = C.tierRate[St.regions[region].tier] * (deposit == Deposit.Vein ? S.Map.VeinBonus(region) : 1f) * S.Lab.BonusOf(Research.Mining);
+            float rate = C.tierRate[St.regions[region].tier] * (deposit == Deposit.Vein ? S.Map.VeinBonus(region) : 1f) * S.Lab.MineGain;
             return new Plan
             {
                 thumb = "Miner",
@@ -128,7 +128,7 @@ namespace DeepColony.Game
                 ore = stats.ore,
                 power = stats.power,
                 crew = 1,
-                time = stats.buildTime,
+                time = stats.buildTime / S.Lab.BonusOf(Research.Work),
                 effect = crystal ? $"{stats.crystalInterval:0.#}초마다 결정 1개" : $"광물 +{rate:0.#}/초, 진동 +{S.Map.BaseNoise(region):0.##}/초",
                 w = ColonyMap.MinerSize,
                 h = ColonyMap.MinerSize,
@@ -149,14 +149,14 @@ namespace DeepColony.Game
             switch (t)
             {
                 case BuildingType.Gun: return $"초당 {S.Lab.GunDps(1):0.#} 피해, 사거리 {b.range}";
-                case BuildingType.Solar: return $"전력 낮 +{b.solarDay} · 밤 +{b.solarNight}";
+                case BuildingType.Solar: return $"전력 낮 +{S.Power.SolarPower(1, false)} · 밤 +{S.Power.SolarPower(1, true)}";
                 case BuildingType.Battery: return $"남는 전력 {b.batteryCapacity:0} 저장, 부족할 때 +{b.batteryOutput}";
                 case BuildingType.Relay: return $"전력 영역을 반경 {b.powerRange:0}만큼 넓힘";
                 case BuildingType.Cooler: return $"채굴 진동 -{b.noiseCut * 100f:0}%, 침공이 늦게 옴";
                 case BuildingType.Radar: return $"경보 +{b.alarmBonus}초 (한 번만), 침공 방향·먼 적 표시";
                 case BuildingType.RepairBay: return $"메카 생산, 가까운 메카 수리 (+{b.repairHps} HP/초)";
                 case BuildingType.Depot: return $"가까운 채굴기 속도 +{100f * (b.digSpeed - 1f):0}% (한 번만)";
-                case BuildingType.Hq: return $"전력 +{C.hq.power}, 로봇 생산과 연구";
+                case BuildingType.Hq: return $"전력 +{C.hq.power}, 로봇 생산과 업그레이드";
                 default: return $"로봇·메카 인구 상한 +{b.crewCap}";
             }
         }
