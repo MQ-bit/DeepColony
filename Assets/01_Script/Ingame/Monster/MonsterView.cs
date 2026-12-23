@@ -183,6 +183,7 @@ namespace DeepColony.Game
             if (e.type == MonsterType.Nibbler)
             {
                 fx.Sparks(mouth, 3, 4f, TracerColor);
+                SoundManager.Play(Sfx.NibblerAttack);
                 prey ??= s.Battle.ContactOf(e, out _);
                 if (prey != null) fx.HitMech(prey, rig.transform.position, 0.35f);
             }
@@ -193,6 +194,7 @@ namespace DeepColony.Game
                 fx.Sparks(at + Vector3.up * 0.2f, 12, 7f, DustColor);
                 bursts.DustRing(at, 4f, 1.3f, 10);
                 rig.Hold(0.07f);
+                SoundManager.Play(Sfx.StomperAttack);
                 if (prey != null) fx.HitMech(prey, rig.transform.position, 1.3f);
             }
             else if (target.HasValue)
@@ -204,6 +206,7 @@ namespace DeepColony.Game
                 var shot = fx.Shoot(FxKind.Shell, mouth, to, blade ? 18f : 13f, null, blade ? BladeColor : AcidColor, blade ? 0.26f : 0.34f);
                 shot.mech = prey;
                 fx.Sparks(mouth, 3, 3f, blade ? BladeColor : AcidColor);
+                SoundManager.Play(blade ? Sfx.FlapperAttack : Sfx.SpitterAttack);
             }
         }
 
@@ -256,6 +259,7 @@ namespace DeepColony.Game
             var push = lastHitFrom.TryGetValue(e, out var from) ? Away(at, from) : Vector3.zero;
             lastHitFrom.Remove(e);
             rig.Play(MonsterRig.Motion.Death);
+            SoundManager.Play(big ? Sfx.StomperDeath : Sfx.SmallDeath);
             rig.Fling(go.transform.InverseTransformDirection(push));
             var p = at + Vector3.up * Aim[(int)e.type];
             fx.Spawn(FxKind.Flash, p, 0.16f, big ? 3f : 1.3f, FlashColor);

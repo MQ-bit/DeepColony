@@ -54,7 +54,11 @@ namespace DeepColony.Game
         {
             if (!Application.isPlaying) return;
             foreach (var kv in Objects)
-                if (kv.Key.harm >= s.Lab.MaxHpOf(kv.Key) && !s.State.buildings.Contains(kv.Key)) bursts.Collapse(kv.Value.transform.position);
+                if (kv.Key.harm >= s.Lab.MaxHpOf(kv.Key) && !s.State.buildings.Contains(kv.Key))
+                {
+                    bursts.Collapse(kv.Value.transform.position);
+                    SoundManager.Play(Sfx.Collapse);
+                }
         }
 
         /// <summary>rearranged는 시설이 늘거나 줄었는지.</summary>
@@ -116,6 +120,7 @@ namespace DeepColony.Game
                     var muzzle = head.position + head.forward * 1.3f + Vector3.up * 0.3f;
                     fx.Shoot(FxKind.Tracer, muzzle, to, FxPool.TracerSpeed, target, TracerColor, 1f);
                     fx.Spawn(FxKind.Flash, muzzle, 0.05f, 0.45f, FlashColor);
+                    SoundManager.Play(Sfx.Gun);
                 }
             }
             gunCooldown[b] = cd;

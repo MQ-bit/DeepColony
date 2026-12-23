@@ -37,7 +37,11 @@ namespace DeepColony.Game
         {
             if (!Application.isPlaying) return;
             foreach (var kv in Objects)
-                if (kv.Key.harm >= s.Lab.MaxHpOf(kv.Key) && !s.State.miners.Contains(kv.Key)) bursts.Collapse(kv.Value.transform.position);
+                if (kv.Key.harm >= s.Lab.MaxHpOf(kv.Key) && !s.State.miners.Contains(kv.Key))
+                {
+                    bursts.Collapse(kv.Value.transform.position);
+                    SoundManager.Play(Sfx.Collapse);
+                }
         }
 
         public void Sync()
