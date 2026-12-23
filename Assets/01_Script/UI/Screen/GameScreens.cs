@@ -12,8 +12,9 @@ namespace DeepColony.Game
         readonly VisualElement pauseScreen, endScreen;
         readonly Label endStats, endTip;
         readonly SettingsScreen settings;
+        readonly RankingScreen ranking;
         string tip;
-        // 한 번 눌러 확인을 기다리는 버튼의 이름
+        // 한 번 눌러 확인을 기다리는 버튼의 아이콘
         string asking;
 
         public GameScreens(GameHud hud) : base(hud)
@@ -23,24 +24,32 @@ namespace DeepColony.Game
             endStats = hud.Root.Q<Label>("endStats");
             endTip = hud.Root.Q<Label>("endTip");
             settings = new SettingsScreen(hud.Root);
+            ranking = new RankingScreen(hud.Root);
             var pause = hud.Root.Q("pauseActions");
             Act(pause, "play", () => "계속하기 (P)", () => Game.SetPaused(false)).AddToClassList("main");
             Act(pause, "gear", () => "설정", settings.Open);
-            Leave(pause, "turret", "새 게임", Game.NewGame);
-            Leave(pause, "hq", "시작 화면으로", ToTitle);
+            Leave(pause, "turret", () => "새 게임", () => "이 판을 버릴까요?", Game.NewGame);
+            Leave(pause, "hq", () => CanSave ? "저장하고 나가기" : "시작 화면으로", () => RunSave.Exists ? "경보 때로 돌아갑니다.\n나갈까요?" : "이 판을 버릴까요?", ToTitle, () => CanSave);
             var end = hud.Root.Q("endActions");
             Act(end, "play", () => "새 게임", Game.NewGame).AddToClassList("main");
+            Act(end, "shield", () => "랭킹", ranking.Open);
             Act(end, "hq", () => "시작 화면으로", ToTitle);
         }
 
-        static void ToTitle() => SceneManager.LoadScene("LoginScene");
+        bool CanSave => Account.AccessToken != null && St.Quiet && !S.Over;
 
-        // 진행한 판이 사라지므로 한 번 더 묻는다
-        void Leave(VisualElement parent, string icon, string text, System.Action leave) =>
-            Act(parent, icon, () => asking == text ? "이 판을 버릴까요?" : text, () =>
+        void ToTitle()
+        {
+            if (CanSave) RunSave.Save(St);
+            SceneManager.LoadScene("LoginScene");
+        }
+
+        // 진행한 판이 사라지면 한 번 더 묻는다
+        void Leave(VisualElement parent, string icon, System.Func<string> text, System.Func<string> question, System.Action leave, System.Func<bool> safe = null) =>
+            Act(parent, icon, () => asking == icon ? question() : text(), () =>
             {
-                if (asking == text) leave();
-                else asking = text;
+                if (asking == icon || (safe != null && safe())) leave();
+                else asking = icon;
             });
 
         /// <summary>끝난 뒤에는 건물이 하나도 없어서, 본부가 맞을 때의 기지를 보고 조언을 정해 둔다.</summary>

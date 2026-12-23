@@ -44,7 +44,8 @@ namespace DeepColony.Game
             this.bursts = bursts;
             this.monsters = monsters;
             fx.HitHq = Hit;
-            Build();
+            // 본부를 잃은 판을 이어 하면 처음부터 없다
+            if (!s.State.hqLost) Build();
         }
 
         void Build()
