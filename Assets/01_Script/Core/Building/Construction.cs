@@ -155,21 +155,22 @@ namespace DeepColony.Core
         }
 
         public static bool CanUpgrade(BuildingType t) => t is BuildingType.Gun or BuildingType.Mortar or BuildingType.Laser or BuildingType.Solar or BuildingType.Depot;
+        public float UpgradeOreOf(Building b) => config.Of(b.type).upgradeOre * b.level;
 
         public string UpgradeBuilding(Building b)
         {
             if (state.Over) return "게임이 끝났습니다";
             if (!CanUpgrade(b.type)) return "강화할 수 없는 시설입니다";
-            if (b.level > 1) return "이미 강화했습니다";
+            if (b.level >= b.MaxLevel) return "이미 강화했습니다";
             if (!b.Built) return "건설 중입니다";
-            float cost = config.Of(b.type).upgradeOre;
+            float cost = UpgradeOreOf(b);
             int crystals = config.Of(b.type).upgradeCrystal;
             if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
             if (state.crystals < crystals) return $"결정 {crystals - state.crystals}개 부족";
             state.ore -= cost;
             state.crystals -= crystals;
             b.spent += cost;
-            b.level = 2;
+            b.level++;
             b.enabled = false;
             b.starved = false;
             b.build = config.Of(b.type).buildTime;

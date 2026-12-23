@@ -182,4 +182,60 @@ public class MiningTests : SessionTestBase
         Assert.AreEqual(stats.crystalInterval / 2f, s.Mining.RefineTime(2));
         Assert.IsNull(s.Construction.UpgradeBuilding(b));
     }
+
+    [Test]
+    public void Refinery_UpgradesSeveralLevels_EachFasterAndDearer_WhileOthersStopAtOne()
+    {
+        s.Config.hq.power = 99;
+        s.State.ore = 50000f;
+        BuildAndFinish(0, 0, BuildingType.Depot);
+        var depot = s.State.buildings[0];
+        var stats = s.Config.Of(BuildingType.Depot);
+        for (int level = 2; level <= Building.DepotMaxLevel; level++)
+        {
+            Assert.AreEqual(stats.upgradeOre * (level - 1), s.Construction.UpgradeOreOf(depot), $"{level}단계 값");
+            float before = s.State.ore;
+            Assert.IsNull(s.Construction.UpgradeBuilding(depot), $"{level}단계");
+            Assert.AreEqual(stats.upgradeOre * (level - 1), before - s.State.ore, 0.01f, $"{level}단계에 낸 광물");
+            FinishSites();
+            Assert.IsTrue(depot.Built);
+            Assert.AreEqual(level, depot.level);
+            Assert.AreEqual(stats.power + (level - 1) * stats.upgradePower, s.Power.PowerOf(depot));
+        }
+        Assert.Greater(Building.DepotMaxLevel, 2);
+        Assert.AreEqual(stats.crystalInterval / Building.DepotMaxLevel, s.Mining.RefineTime(depot.level));
+        Assert.AreEqual("이미 강화했습니다", s.Construction.UpgradeBuilding(depot));
+
+        BuildAndFinish(4, 0, BuildingType.Solar);
+        var solar = s.Map.BuildingAt(Gx(4), Gy(0));
+        Assert.IsNull(s.Construction.UpgradeBuilding(solar));
+        FinishSites();
+        Assert.AreEqual("이미 강화했습니다", s.Construction.UpgradeBuilding(solar), "다른 시설은 한 단계뿐이다");
+    }
+
+    [Test]
+    public void CrystalsPerMinute_CountsWhatIsMakingCrystalsNow()
+    {
+        s.Config.hq.power = 99;
+        s.State.ore = 5000f;
+        Assert.AreEqual(0f, s.Mining.CrystalsPerMinute);
+        BuildAndFinish(0, 0, BuildingType.Depot);
+        var depot = s.State.buildings[0];
+        var stats = s.Config.Of(BuildingType.Depot);
+        Assert.AreEqual(60f / stats.crystalInterval, s.Mining.CrystalsPerMinute, 0.01f);
+
+        var (gx, gy) = s.Ore.DepositsIn(Start, Deposit.Vein)[0];
+        s.Construction.PlaceMiner(gx, gy);
+        FinishSites();
+        Assert.AreEqual(60f / stats.crystalInterval, s.Mining.CrystalsPerMinute, 0.01f, "강화하지 않은 채굴기는 결정을 캐지 않는다");
+        Assert.IsNull(s.Construction.UpgradeMiner(s.Map.MinerAt(gx, gy)));
+        FinishSites();
+        Assert.AreEqual(60f / stats.crystalInterval + 60f / s.Config.miner.crystalInterval, s.Mining.CrystalsPerMinute, 0.01f);
+
+        s.State.ore = stats.crystalOre - 1f;
+        Assert.AreEqual(60f / s.Config.miner.crystalInterval, s.Mining.CrystalsPerMinute, 0.01f, "광물이 모자라 기다리는 정제소는 세지 않는다");
+        s.State.ore = 5000f;
+        Assert.IsNull(s.Construction.SetBuildingEnabled(depot, false));
+        Assert.AreEqual(60f / s.Config.miner.crystalInterval, s.Mining.CrystalsPerMinute, 0.01f, "꺼진 정제소는 세지 않는다");
+    }
 }

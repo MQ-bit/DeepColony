@@ -137,6 +137,12 @@
     flex-shrink: 0;
 }
 
+/* 후반의 큰 숫자에서도 가운데 침공 띠를 덮지 않게 왼쪽 칸은 좁게 둔다 */
+#resources .cell {
+    margin-right: 3px;
+    padding: 0 6px 0 4px;
+}
+
 .bar-right .cell {
     margin-right: 0;
     margin-left: 5px;
@@ -147,7 +153,7 @@
 }
 
 .cell-text {
-    font-size: 17px;
+    font-size: 16px;
     white-space: nowrap;
 }
 
@@ -212,9 +218,9 @@
 .income {
     /* 가운데서 커지면 왼쪽 광물 숫자를 덮는다 */
     transform-origin: left;
-    margin-left: 6px;
+    margin-left: 4px;
     color: var(--green);
-    font-size: 16px;
+    font-size: 13px;
     white-space: nowrap;
 }
 
