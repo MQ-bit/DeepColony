@@ -301,7 +301,7 @@ namespace DeepColony.Game
         void Flame(Unit v, Vector3 to, float splash)
         {
             bool busy = fx.Live > FxPool.BusyFx || air.FlameCount > FlameLimit;
-            float thick = 1f + 0.6f * stage.Heat;
+            float thick = 1f + 0.2f * stage.Heat;
             for (int i = 0; v.rig != null && i < v.rig.effects.Length; i++)
             {
                 var nozzle = v.rig.effects[i];
@@ -318,10 +318,12 @@ namespace DeepColony.Game
                     air.Flame(nozzle.position + velocity * Random.Range(0f, FlameBeat), velocity, thick * Random.Range(1f, 1.6f), life, Color.Lerp(FlameCore, FlameEdge, Random.value));
                 }
             }
-            for (int n = 0; n < (busy ? 1 : 3); n++)
+            // 진하면 불 속의 작은 적이 보이지 않는다
+            var thin = new Color(1f, 1f, 1f, 0.6f);
+            for (int n = 0; n < (busy ? 1 : 2); n++)
             {
                 var outward = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * (splash * Random.Range(0.6f, 1.1f) / SpreadTime);
-                air.Flame(to, outward + Vector3.up, thick * splash * Random.Range(0.3f, 0.5f), SpreadTime, Color.Lerp(FlameCore, FlameEdge, Random.value));
+                air.Flame(to, outward + Vector3.up, thick * splash * Random.Range(0.3f, 0.5f), SpreadTime, thin * Color.Lerp(FlameCore, FlameEdge, Random.value));
             }
         }
 

@@ -71,7 +71,8 @@ namespace DeepColony.Game
             if (hqView == null || sinceHit < HitRest) return;
             sinceHit = 0f;
             shove.Kick(Away(stage.Hq, from) * (HitReach * power));
-            Tint(body.gameObject, HurtColor);
+            // 본부는 화면을 크게 차지해 유닛만큼 붉히면 화면이 번쩍이는 것처럼 보인다
+            Tint(body.gameObject, Color.Lerp(Color.white, HurtColor, 0.4f));
         }
 
         /// <summary>맞아 밀리고 붉어진 본부를 되돌린다.</summary>
