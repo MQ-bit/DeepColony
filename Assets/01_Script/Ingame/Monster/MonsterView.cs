@@ -38,6 +38,10 @@ namespace DeepColony.Game
         float behind, seenTime;
         readonly Dictionary<Enemy, Vector3> lastHitFrom = new Dictionary<Enemy, Vector3>();
         readonly Dictionary<Enemy, float> enemyFlash = new Dictionary<Enemy, float>();
+        // 폭발 불빛이 걷힐 때까지 켜 두어야 맞은 것이 보인다
+        const float BlastFlash = 0.2f;
+        // 박격포 여러 문이 같은 틱에 터지면 밀림이 쌓여 튀므로, 가장 센 것만 모았다가 Sync에서 한 번 적용한다
+        readonly Dictionary<Enemy, Vector3> blown = new Dictionary<Enemy, Vector3>();
 
         // 본부 벽으로 몸을 던지는 중인 몬스터. 규칙에서는 이미 사라졌다
         const float RamTime = 0.22f;
@@ -58,6 +62,12 @@ namespace DeepColony.Game
         {
             RetireDead();
             FlyRams();
+            foreach (var (e, push) in blown)
+            {
+                enemyFlash[e] = BlastFlash;
+                Hit(e, enemyObjs[e].transform.position - push, push.magnitude);
+            }
+            blown.Clear();
             behind = Mathf.Clamp(behind + s.State.time - seenTime - Time.deltaTime, 0f, s.Config.tick);
             seenTime = s.State.time;
             SpreadOut();
@@ -246,6 +256,21 @@ namespace DeepColony.Game
             if (go.TryGetComponent<MonsterRig>(out var rig)) rig.Knock(go.transform.InverseTransformDirection(Away(go.transform.position, from)) * power);
         }
 
+        /// <summary>폭발에 휘말린 적을 바깥으로 날린다. 다음 Sync 전에 불러야 방금 죽은 적도 날아간다. shell은 지상만 맞히는 박격포탄이다.</summary>
+        public void Blast(Vector3 at, float radius, bool shell)
+        {
+            foreach (var (e, go) in enemyObjs)
+            {
+                if (shell && Flies(e)) continue;
+                // 포탄은 틱 안에서 터지고 살아남은 적은 그 틱에 한 걸음 더 걷는다
+                float since = shell && e.hp > 0f ? s.Config.tick : 0f;
+                if (ColonyMap.Dist(e.x - e.vx * since, e.z - e.vz * since, at.x, at.z) > radius) continue;
+                var foot = go.transform.position;
+                var push = Away(foot, at) * (2f + 0.25f * Mathf.Max(0f, radius - ColonyMap.Dist(foot.x, foot.z, at.x, at.z)));
+                if (!blown.TryGetValue(e, out var other) || push.sqrMagnitude > other.sqrMagnitude) blown[e] = push;
+            }
+        }
+
         void FlashOnHit(Enemy e, GameObject go, MonsterRig rig)
         {
             if (!enemyFlash.TryGetValue(e, out float t)) return;
@@ -291,6 +316,7 @@ namespace DeepColony.Game
         void Ram(Enemy e, GameObject go)
         {
             lastHitFrom.Remove(e);
+            blown.Remove(e);
             SoundManager.Play(Sfx.SmallDeath);
             var from = go.transform.position;
             go.transform.rotation = Quaternion.LookRotation(Away(stage.Hq, from) + Vector3.up);
@@ -320,16 +346,21 @@ namespace DeepColony.Game
         {
             var at = go.transform.position;
             bool big = e.type == MonsterType.Stomper, acid = e.type == MonsterType.Spitter;
-            var push = lastHitFrom.TryGetValue(e, out var from) ? Away(at, from) : Vector3.zero;
+            bool blasted = blown.Remove(e, out var push);
+            if (!blasted && lastHitFrom.TryGetValue(e, out var from)) push = Away(at, from);
             lastHitFrom.Remove(e);
             rig.Play(MonsterRig.Motion.Death);
             SoundManager.Play(big ? Sfx.StomperDeath : Sfx.SmallDeath);
-            rig.Fling(go.transform.InverseTransformDirection(push));
+            var fly = push * MonsterRig.FlingReach[(int)e.type];
+            // 멀리 날면 언덕 속에 묻히거나 허공에 멈춘다
+            if (blasted) fly.y = stage.TopAt(at + fly) - at.y;
+            // Direction으로 바꾸면 정예는 커진 배율만큼 더 멀리 날아간다
+            rig.Fling(go.transform.InverseTransformVector(fly), blasted);
             var p = at + Vector3.up * Aim[(int)e.type];
             fx.Spawn(FxKind.Flash, p, 0.16f, big ? 3f : 1.3f, FlashColor);
             fx.Sparks(p, big ? 24 : 8, big ? 9f : 6f, acid ? AcidColor : GooColor, push * (big ? 2f : 4f));
             fx.Sparks(p, 6 * s.Config.monsterCrystals[(int)e.type], 5f, CrystalColor);
-            if (!Flies(e)) bursts.Splat(at + push * 0.5f, big ? 5f : 3f, big ? 2.6f : 1.1f, acid ? AcidPuddle : PuddleColor);
+            if (!Flies(e)) bursts.Splat(at + push.normalized * 0.5f, big ? 5f : 3f, big ? 2.6f : 1.1f, acid ? AcidPuddle : PuddleColor);
             if (big) bursts.DustRing(at, 5f, 1.8f, 12);
         }
     }

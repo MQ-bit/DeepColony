@@ -189,8 +189,7 @@ namespace DeepColony.Game
                 }
                 flying.RemoveAt(i);
                 bursts.MissileBlast(at, splash);
-                foreach (var e in s.State.enemies)
-                    if (!MonsterView.Flies(e) && ColonyMap.Dist(e.x, e.z, shell.x, shell.z) <= splash) fx.HitMonster(e, at, 1.3f);
+                monsters.Blast(at, splash, true);
                 // 긴급 사격이 게임에서 가장 큰 폭발로 남게 줄인다
                 SoundManager.Play(Sfx.Emergency, 0.45f);
             }

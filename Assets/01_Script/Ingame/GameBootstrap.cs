@@ -221,6 +221,7 @@ namespace DeepColony.Game
             else
             {
                 View.Bursts.Explosion(point);
+                View.Monsters.Blast(point, Session.Config.emergencyRadius, false);
                 SoundManager.Play(Sfx.Emergency);
             }
             AimingFire = false;

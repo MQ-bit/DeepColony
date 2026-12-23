@@ -23,7 +23,7 @@ namespace DeepColony.Game
         static readonly float[] Reach = { 0.24f, 0.14f, 0.3f, 0.3f };
         // 맞았을 때 밀리는 정도와 죽을 때 날아가는 거리
         static readonly float[] Lightness = { 1f, 0.6f, 0.2f, 0.9f };
-        static readonly float[] FlingReach = { 1.7f, 1f, 0.3f, 1.4f };
+        public static readonly float[] FlingReach = { 1.7f, 1f, 0.3f, 1.4f };
         const float StrikeAt = 0.55f;
         public const float DeathTime = 1.5f;
 
@@ -40,6 +40,7 @@ namespace DeepColony.Game
         bool struck, strike;
         Spring knock;
         Vector3 fling;
+        float lift;
         float hold;
         int steps;
 
@@ -77,8 +78,12 @@ namespace DeepColony.Game
         /// <summary>이 개체의 동작만 잠깐 멈춰 충격을 강조한다.</summary>
         public void Hold(float seconds) => hold = Mathf.Max(hold, seconds);
 
-        /// <summary>죽으면서 이 방향(로컬)으로 날아간다.</summary>
-        public void Fling(Vector3 direction) => fling = direction * FlingReach[(int)kind];
+        /// <summary>죽으면서 travel(로컬)만큼 날아간다. blasted면 멀리 갈수록 높이 솟는다.</summary>
+        public void Fling(Vector3 travel, bool blasted)
+        {
+            fling = travel;
+            lift = blasted ? 0.5f * new Vector2(travel.x, travel.z).magnitude : 0f;
+        }
 
         /// <summary>발을 디딘 순간 한 번만 true.</summary>
         public bool TakeStep()
@@ -180,8 +185,11 @@ namespace DeepColony.Game
             }
             if (kind == MonsterType.Flapper) Crash(elapsed / DeathTime);
             else Topple(elapsed / DeathTime);
-            float fly = 1f - Mathf.Clamp01(elapsed / 0.55f);
-            pivot.localPosition += fling * (1f - fly * fly);
+            float air = Mathf.Clamp01(elapsed / (0.55f + 0.15f * lift)), rest = 1f - air;
+            pivot.localPosition += fling * (1f - rest * rest) + Vector3.up * (4f * lift * air * rest);
+            // Flapper는 Crash에서 이미 돌며 떨어진다
+            if (lift > 1f && kind != MonsterType.Flapper)
+                pivot.RotateAround(pivot.TransformPoint(Vector3.up * (0.5f * height)), transform.TransformDirection(Vector3.Cross(Vector3.up, fling)), 360f * air);
         }
 
         // arms가 날개다. 날개를 내리칠 때 몸이 떠오르고, 나아갈 때는 앞으로 기운다
