@@ -15,7 +15,7 @@
   - `feature/building-fx`: 시설 작동·화재 연출, 시야와 레이더에 잡힌 적만 나오는 미니맵
   - `feature/mech-assembly`: 엔지니어가 메카 공장으로 들어가 메카로 나오는 연출
   - `feature/ui-hud`: UI Toolkit으로 새로 만든 HUD
-- EditMode 테스트는 182개다. 그중 균형 확인용 1개는 직접 골라야 돌아간다.
+- EditMode 테스트는 201개다. 그중 균형 확인용 1개는 직접 골라야 돌아간다.
 - 그 전까지의 내용은 플레이 모드에서도 생산, 이동, 교전, 파괴, HUD, 엔지니어 건설을 화면으로 확인했다.
 
 ## 2. 이어서 작업하는 법
@@ -47,7 +47,7 @@ cd DeepColony
 | `Core/Mech/` | `MechFactory` 생산 대기열, `MechSquad` 명령·표적·사격, `MechMovement` 길찾기(A*. 몬스터는 `ColonyMap`의 길 지도를 함께 쓴다)와 걷기 |
 | `Core/Research/ResearchLab.cs` | 업그레이드의 가격과 배수, 채굴 등급. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
 | `Assets/07_Data/Mech/*.asset` (`Ingame/Mech/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
-| `Assets/07_Data/Building/*.asset` (`Ingame/Building/HqSpec.cs`, `BuildingSpec.cs`, `Ingame/Mining/MinerSpec.cs`) | 본부, 채굴기 두 종, 건물 9종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `ColonyMap.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
+| `Assets/07_Data/Building/*.asset` (`Ingame/Building/HqSpec.cs`, `BuildingSpec.cs`, `Ingame/Mining/MinerSpec.cs`) | 본부, 채굴기 두 종, 건물 11종의 비용·전력·체력·효과. 메카 스펙과 같은 방식으로 쓴다. 건물에 없는 능력은 0이다. 크기와 이름은 모델에 묶여 있어 `ColonyMap.SizeOf`, `NameOf`에 있다. `GameConfig`의 같은 값은 테스트가 쓴다 |
 | `Ingame/GameBootstrap.cs`, `Ingame/CameraRig.cs` | 게임을 시작하는 곳. 선택 입력을 받고 `Session.Tick`과 `View.Sync`를 부른다. 카메라 이동·확대와 그 수치는 `CameraRig`에 있다 |
 | `Ingame/World/WorldView.cs` | 상태를 읽어 화면에 그리기만 한다. 아래 표시 클래스들을 만들고 매 프레임 정해진 순서로 갱신한다. 입력과 HUD는 `View.Mechs`, `View.Stage`처럼 골라 부른다 |
 | `Ingame/World/` (그 밖) | `ViewStage` 격자 좌표를 화면 위치로, `ViewKit`·`ViewPaint` 모델 놓기와 색 입히기 도우미, `Sky` 낮밤 조명과 안개, `MarkerView` 선택·사거리·침공 방향 표시 |
@@ -126,7 +126,7 @@ cd DeepColony
   - 전력 저장소는 남는 전력을 160까지 모아 두고, 모자랄 때 초당 3까지 채운다.
   - 부족해서 꺼진 시설은 여유가 생기면 저절로 켜진다. 저장소 전력으로는 저장소가 25% 넘게 찼을 때만 켠다.
 - **건설 (SCV 방식)**
-  - 돌을 캐던 엔지니어 한 기가 현장으로 걸어가 짓는다. 건물마다 3.6~9.3초가 걸린다.
+  - 돌을 캐던 엔지니어 한 기가 현장으로 걸어가 짓는다. 건물마다 3.6~9.3초가 걸리고, 추가 본부는 14.2초다.
   - 놀고 있는 엔지니어가 없으면 현장은 기다린다. 채굴기를 세우면 엔지니어가 빠져나온다.
   - 엔지니어가 모자라면 먼저 주문한 현장부터 맡는다. 강화도 주문한 순서를 따른다.
   - 엔지니어를 기다리는 현장에서 "먼저 짓기"를 누르면 다음에 손이 비는 엔지니어가 거기부터 짓는다. 이미 짓고 있는 엔지니어는 빼 오지 않는다.
@@ -134,7 +134,7 @@ cd DeepColony
 - **메카**
   - 메카 공장(`RepairBay`)에서 버튼으로 생산한다. 걸 때 광물과 엔지니어가 바로 빠지고, 대기열은 3기까지다.
   - 파괴되면 거기에 탔던 엔지니어도 잃는다.
-  - 메카를 고르고 해체를 누르면 가까운 켜진 메카 공장으로 걸어가, 수리 범위에 들어서면 엔지니어로 돌아온다. 엔지니어는 전부, 광물과 결정은 절반을 돌려준다. 가는 동안 다른 명령을 내리면 취소된다.
+  - 메카를 고르고 해체를 누르면 가까운 켜진 메카 공장으로 걸어가, 수리 범위에 들어서면 엔지니어로 돌아온다. 엔지니어는 전부, 광물과 결정은 절반을 돌려준다(결정은 소수를 버려 3개면 1개). 가는 동안 다른 명령을 내리면 취소된다.
   - 가까이 있는 메카는 공장이 초당 4씩 고친다. 본부는 고치지 않는다. 본부 체력은 수리 버튼과 내구도 연구로만 오른다.
 
 | 메카 | 광물 | 엔지니어 | 생산 | HP | 초당 피해 | 사거리 | 특징 |

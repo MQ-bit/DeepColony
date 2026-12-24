@@ -21,7 +21,7 @@ namespace DeepColony.Game
         bool signingUp, busy, discarding;
 
         // 게임에서 시작 화면으로 돌아왔으면 다시 로그인하지 않는다
-        static bool LoggedIn => Account.AccessToken != null && GameData.Tables != null;
+        static bool LoggedIn => Account.AccessToken != null && GameData.Tables != null && RunSave.Loaded;
 
         void OnEnable()
         {
