@@ -241,7 +241,7 @@ namespace DeepColony.Game
             float full = b.charge / s.Config.Of(BuildingType.Laser).chargeCapacity * BuildingModels.Coils;
             int lit = 0;
             for (int i = 0; i < BuildingModels.Coils; i++) if (full > i + 0.05f && !b.drained) lit |= 1 << i;
-            var glow = PowerColor * 2f;
+            var glow = PowerColor * Mathf.Lerp(4.6f, 2f, Mathf.Round(Sky.Daylight * 10f) / 10f);
             if (look.charge.lamps == lit && look.charge.lit == glow) return;
             look.charge = (lit, glow);
             int coil = 0;

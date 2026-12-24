@@ -10,22 +10,26 @@ namespace DeepColony.Game
     // 광맥과 결정맥, 로봇이 캐는 돌, 파낸 흙더미
     public class OreView
     {
+        static readonly Color VeinHalo = new Color(CrystalColor.r, CrystalColor.g, CrystalColor.b, 0.13f);
+
         readonly GameSession s;
         readonly ArtSet art;
         readonly ViewStage stage;
         readonly FxPool fx;
+        readonly AirFx air;
         readonly Bursts bursts;
 
         readonly List<(int gx, int gy, GameObject go, bool crystal)> depositObjs = new List<(int, int, GameObject, bool)>();
         readonly Dictionary<int, (GameObject go, Vector3 scale)> harvestRocks = new Dictionary<int, (GameObject, Vector3)>();
         readonly Dictionary<Miner, GameObject> spoilObjs = new Dictionary<Miner, GameObject>();
 
-        public OreView(ViewStage stage, FxPool fx, Bursts bursts)
+        public OreView(ViewStage stage, FxPool fx, AirFx air, Bursts bursts)
         {
             this.stage = stage;
             s = stage.Session;
             art = stage.Art;
             this.fx = fx;
+            this.air = air;
             this.bursts = bursts;
             BuildDeposits();
             BuildHarvestRocks();
@@ -58,6 +62,8 @@ namespace DeepColony.Game
                         if (art.depositMaterial != null)
                             foreach (var mr in go.GetComponentsInChildren<MeshRenderer>()) mr.sharedMaterial = art.depositMaterial;
                         Recolor(go, crystal ? CrystalTint : OreTint);
+                        if (crystal)
+                            foreach (var mr in go.GetComponentsInChildren<MeshRenderer>()) mr.sharedMaterial.SetColor("_EmissionColor", CrystalGlow);
                     }
                     depositObjs.Add((gx, gy, holder, crystal));
                 }
@@ -107,16 +113,22 @@ namespace DeepColony.Game
 
         public void SyncDeposits()
         {
+            foreach (var (gx, gy, go, _) in depositObjs) go.SetActive(s.Map.MinerAt(gx, gy) == null);
+        }
+
+        // 칸마다 한 곳뿐인 결정맥은 멀리서도 눈에 띄어야 개척할 이유가 된다
+        public void ShineVeins()
+        {
+            if (!Application.isPlaying) return;
             foreach (var (gx, gy, go, crystal) in depositObjs)
             {
-                bool free = s.Map.MinerAt(gx, gy) == null;
-                go.SetActive(free);
-                // 칸마다 한 곳뿐인 결정맥은 멀리서도 눈에 띄어야 개척할 이유가 된다
-                if (!free || !crystal || !Application.isPlaying) continue;
-                var top = stage.AreaCenter(gx, gy, ColonyMap.MinerSize, ColonyMap.MinerSize) + Vector3.up * 1.6f;
+                if (!crystal || !go.activeSelf) continue;
                 float seed = gx * 0.37f + gy * 0.11f;
-                if (Every(0.6f, seed)) fx.Sparks(top, 3, 2.5f, CrystalColor);
-                if (Every(2.4f, seed)) fx.Spawn(FxKind.Flash, top, 0.5f, 2.2f, CrystalColor);
+                bool spark = Every(0.6f, seed), glow = Every(0.9f, seed);
+                if (!spark && !glow || !go.GetComponentInChildren<Renderer>().isVisible) continue;
+                var top = stage.AreaCenter(gx, gy, ColonyMap.MinerSize, ColonyMap.MinerSize) + Vector3.up * 1.6f;
+                if (spark) fx.Sparks(top, 2, 2.5f, CrystalColor);
+                if (glow) air.Glow(top + Vector3.up, Vector3.zero, 8f, 2.4f, VeinHalo);
             }
         }
 

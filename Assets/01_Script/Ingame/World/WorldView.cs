@@ -49,7 +49,7 @@ namespace DeepColony.Game
             var air = new AirFx(stage);
             var bursts = Bursts = new Bursts(stage, fx, air);
             var wrecks = new Wrecks();
-            ore = new OreView(stage, fx, bursts);
+            ore = new OreView(stage, fx, air, bursts);
             var monsters = Monsters = new MonsterView(stage, fx, bursts, wrecks);
 
             hq = new HqView(stage, fx, bursts, monsters);
@@ -103,6 +103,7 @@ namespace DeepColony.Game
             miners.Sync();
             scaffold.Clear(site => site is Building b ? buildings.Objects.ContainsKey(b) : miners.Objects.ContainsKey((Miner)site));
             ore.SyncSpoil();
+            ore.ShineVeins();
 
             Monsters.Sync();
             Mechs.Sync();

@@ -25,5 +25,6 @@ namespace DeepColony.Game
         public static readonly Color HazeColor = new Color(0.74f, 0.47f, 0.34f);
         public static readonly Color OreTint = new Color(1.7f, 1.25f, 0.32f);
         public static readonly Color CrystalTint = new Color(1.25f, 0.6f, 1.5f);
+        public static readonly Color CrystalGlow = new Color(0.13f, 0.02f, 0.4f);
     }
 }
