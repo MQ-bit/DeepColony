@@ -54,7 +54,7 @@
         <ui:VisualElement class="hazard" />
         <ui:VisualElement name="threatCounter" class="threat-count">
           <ui:Label name="threatCount" class="threat-number" />
-          <ui:Label name="threatUnit" class="threat-unit" />
+          <ui:Label name="threatUnit" text="초" class="threat-unit" />
         </ui:VisualElement>
         <ui:VisualElement class="threat-body">
           <ui:VisualElement class="threat-row">

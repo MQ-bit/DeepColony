@@ -280,6 +280,13 @@
     font-size: 26px;
 }
 
+.threat-count .icon {
+    width: 22px;
+    height: 22px;
+    margin-right: 5px;
+    -unity-background-image-tint-color: #ff8a7a;
+}
+
 .threat-unit {
     margin: 8px 0 0 1px;
 }
@@ -427,7 +434,7 @@
 
 /* 위협 막대 아래에 서랍처럼 붙는다. 닫혀도 목표 줄은 제자리로 돌아간다 */
 .wave {
-    height: 40px;
+    height: 46px;
     margin: -11px 0 6px 0;
     padding: 5px 8px 0 8px;
     flex-direction: row;
@@ -453,7 +460,7 @@
 
 /* 붉은 칸이 이미 상자라서 안쪽 상자는 그리지 않는다 */
 .wave .stat {
-    height: 26px;
+    height: 34px;
     margin: 0;
     padding: 0 8px;
     flex-shrink: 0;
@@ -465,32 +472,54 @@
     background-color: rgba(255, 255, 255, 0.12);
 }
 
-.wave .stat-name {
-    color: var(--text);
-    font-size: 13px;
-}
-
-.wave .stat-value {
-    font-size: 16px;
-}
-
 .wave .thumb {
-    width: 30px;
-    height: 30px;
-    margin: -2px 6px -2px -2px;
+    width: 34px;
+    height: 34px;
+    margin: -4px 5px -4px -4px;
+}
+
+.wave-total {
+    height: 28px;
+    margin-right: 4px;
+    padding: 0 10px 0 8px;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    border-right-width: 2px;
+    border-color: rgba(255, 106, 85, 0.35);
+}
+
+.wave-count {
+    margin-right: 6px;
+    font-size: 21px;
+}
+
+.wave-total .wave-count {
+    margin-right: 1px;
+    color: #ff8a7a;
+}
+
+.wave-unit {
+    margin-top: 5px;
+    color: #ff8a7a;
+    font-size: 12px;
+}
+
+.wave-name {
+    font-size: 13px;
 }
 
 /* 이름보다 흐리게 두되, 무엇이 다른지는 읽혀야 한다 */
 .wave-trait {
-    margin-left: 6px;
+    margin-top: -1px;
     color: #ffb0a4;
+    font-size: 11px;
     -unity-font: var(--body-font);
-    font-size: 12px;
 }
 
 /* 적이 한 단계 강해진 침공 */
 .wave .wave-stage, .wave .wave-stage:hover {
-    height: 22px;
+    height: 28px;
     margin: 0 4px;
     background-color: var(--red);
 }
