@@ -11,6 +11,7 @@ namespace DeepColony.Game
     public class LoginScreen : MonoBehaviour
     {
         const string GameScene = "SampleScene";
+        const int RetryMs = 10000;
 
         TextField email, password, nickname;
         Label message, notice;
@@ -65,6 +66,8 @@ namespace DeepColony.Game
                 ShowMenu(true);
             };
             root.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
+            // 게임 안에서는 AutoSave가 다시 보내지만, 보내지 못한 채 여기로 나오면 다시 보낼 곳이 없다
+            root.schedule.Execute(RunSave.Flush).Every(RetryMs);
             SetMode(false);
             ShowMenu(true);
             var cover = root.Q("cover");
