@@ -416,7 +416,11 @@ namespace DeepColony.Game
                 Thumb(make, t.ToString());
                 Text(make, "item-name", () => Names.Of(t));
                 Prices(make, m.ore, m.crystal, 0, m.crew);
-                Tip(make, () => $"{MechInfo[(int)t]}\nHP {S.Lab.MaxHpOf(t):0} · 초당 피해 {S.Lab.DpsOf(t):0.#} · 사거리 {S.Lab.RangeOf(t):0.#}{(m.power > 0 ? $" · 전력 {m.power}" : "")} · {m.buildTime:0.#}초");
+                Tip(make, () => MechInfo[(int)t], () => new[]
+                {
+                    Fact("체력", $"{S.Lab.MaxHpOf(t):0}"), Fact("피해", $"{S.Lab.DpsOf(t):0.#}/초"), Fact("사거리", $"{S.Lab.RangeOf(t):0.#}"),
+                    Fact("전력", m.power > 0 ? $"{m.power}" : null, "cost"), Fact("만드는 시간", $"{m.buildTime:0.#}초"),
+                });
             }
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.Factory.CancelMech(b, i));
             var sortie = Box(actions, "sortie");
@@ -460,7 +464,8 @@ namespace DeepColony.Game
             float cost = S.Crew.WorkerCost;
             var worker = Act(actions, "crew", () => $"엔지니어 생산  <color=#a3adc8>{S.Crew.CrewTotal}/{S.Crew.CrewCap}기</color>", () => Do(S.Crew.QueueWorker()), can);
             Prices(worker, cost);
-            Tip(worker, () => $"한 기에 {C.crewTime:0.#}초. {C.freeCrew}기를 넘으면 한 기마다 전력 {C.crewPower}을 씁니다");
+            Tip(worker, () => "캐고, 짓고, 고치는 일꾼입니다. 무료 충전을 넘는 엔지니어는 한 기마다 전력을 씁니다",
+                () => new[] { Fact("만드는 시간", $"{C.crewTime:0.#}초"), Fact("무료 충전", $"{C.freeCrew}기까지", "gain"), Fact("넘으면 한 기마다 전력", $"{C.crewPower}", "cost") });
             Queue(St.crewQueue.Count, _ => null, () => St.crewProgress / C.crewTime, i => S.Crew.CancelWorker(i));
         }
 

@@ -83,6 +83,9 @@
       <ui:VisualElement name="endActions" class="overlay-actions end-actions" />
     </ui:VisualElement>
 
-    <ui:Label name="tooltip" class="tooltip hidden" picking-mode="Ignore" />
+    <ui:VisualElement name="tooltip" class="tooltip hidden" picking-mode="Ignore">
+      <ui:Label name="tooltipText" class="tooltip-text" picking-mode="Ignore" />
+      <ui:VisualElement name="tooltipStats" class="stats tooltip-stats" picking-mode="Ignore" />
+    </ui:VisualElement>
   </ui:VisualElement>
 </ui:UXML>

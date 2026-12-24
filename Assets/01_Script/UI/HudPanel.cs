@@ -102,6 +102,12 @@ namespace DeepColony.Game
         /// <summary>besides를 주면 말풍선을 그 왼쪽에 띄워 아랫줄을 가리지 않는다.</summary>
         protected void Tip(VisualElement e, Func<string> text, VisualElement besides = null) => hud.Tooltip.Attach(e, text, besides);
 
+        /// <summary>설명 글 아래에 수치 칸(Fact)을 붙인 말풍선.</summary>
+        protected void Tip(VisualElement e, Func<string> text, Func<(string, string, string)[]> facts, VisualElement besides = null) => hud.Tooltip.Attach(e, text, besides, facts);
+
+        /// <summary>말풍선의 수치 한 칸. tone은 얻는 값이면 gain, 드는 값이면 cost, 귀한 것이면 rare. value가 null이면 감춘다.</summary>
+        protected static (string, string, string) Fact(string name, string value, string tone = "plain") => (name, value, tone);
+
         protected void Prices(VisualElement parent, float ore, int crystal = 0, int power = 0, int crew = 0)
         {
             var row = Box(parent, "prices");

@@ -523,6 +523,15 @@
 
 .stat-value {
     font-size: 14px;
+    -unity-font: var(--title-font);
+}
+
+.tooltip-text {
+    white-space: normal;
+}
+
+.tooltip-stats {
+    margin-top: 5px;
 }
 
 .stat-value.gain {
