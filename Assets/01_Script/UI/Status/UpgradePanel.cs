@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DeepColony.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -11,8 +12,14 @@ namespace DeepColony.Game
         // 유닛 업그레이드는 UnitPanel에 있다
         static readonly Research[] All = Array.FindAll((Research[])Enum.GetValues(typeof(Research)), r => r != Research.Mech && r != Research.Work);
 
+        const long GlowMs = 3000;
+
+        readonly Dictionary<Research, VisualElement> rows = new Dictionary<Research, VisualElement>();
+        VisualElement rank;
         Research? cheapest;
         bool folded;
+        GameSession seen;
+        int shownRank;
 
         public UpgradePanel(GameHud hud) : base(hud) => Build(hud.Root.Q("upgrades"));
 
@@ -23,11 +30,34 @@ namespace DeepColony.Game
             foreach (var r in All)
                 if (CanBuy(r) && (cheapest == null || S.Lab.CostOf(r) < S.Lab.CostOf(cheapest.Value))) cheapest = r;
             base.Refresh();
+            if (seen == S && St.mineRank > shownRank) AnnounceRank();
+            seen = S;
+            shownRank = St.mineRank;
+        }
+
+        void AnnounceRank()
+        {
+            var facts = new List<string> { $"광물 {Times(S.Lab.RankBonus)}" };
+            Glow(rank);
+            foreach (Research r in Enum.GetValues(typeof(Research)))
+            {
+                if (C.researchRank[(int)r] <= shownRank || C.researchRank[(int)r] > St.mineRank) continue;
+                facts.Add($"새 업그레이드: {Names.Of(r)}");
+                if (rows.TryGetValue(r, out var row)) Glow(row);
+            }
+            hud.Toast(new Notice(NoticeKind.Boost, $"채굴 등급 {St.mineRank} 달성!", facts.ToArray()));
+        }
+
+        static void Glow(VisualElement e)
+        {
+            e.AddToClassList("glow");
+            Pulse(e);
+            e.schedule.Execute(() => e.RemoveFromClassList("glow")).StartingIn(GlowMs);
         }
 
         void Build(VisualElement panel)
         {
-            var rank = Slot(panel, "upgrade rank", () => folded = !folded);
+            rank = Slot(panel, "upgrade rank", () => folded = !folded);
             Gauge(rank, "upgrade-fill", () => St.totalOreMined / S.Lab.NextRankOre);
             Text(rank, "upgrade-name rank-title", () => $"채굴 등급 {St.mineRank}");
             Text(rank, "upgrade-effect", () => Times(S.Lab.RankBonus));
@@ -47,6 +77,7 @@ namespace DeepColony.Game
         void Row(VisualElement list, Research r, VisualElement panel)
         {
             var b = UpgradeRow(list, () => $"{Names.Of(r)} <color=#a3adc8>{S.Lab.LevelOf(r)}</color>", () => S.Lab.CostOf(r), () => S.Lab.CrystalsOf(r), () => Buy(r));
+            rows[r] = b;
             Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
             Tip(b, () => About(r), () => new[] { Fact("대상", r == Research.Turret ? "모든 포탑과 본부 포" : null), Fact("효과", $"{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.NextBonusOf(r))}", "gain"), Now(r) }, panel);

@@ -1,6 +1,6 @@
 namespace DeepColony.Core
 {
-    public enum NoticeKind { Info, Alarm, Loss, Muster, Defended, Claim, Day, Night, Crew, Mech, Crystal, AllOut, Salvage, Boost, Blocked }
+    public enum NoticeKind { Info, Loss, Muster, Defended, Claim, Day, Night, Crew, Mech, Crystal, AllOut, Salvage, Boost, Blocked }
 
     // 화면에 잠깐 띄울 알림. title은 무슨 일인지, facts는 곁들일 수치나 짧은 사실이다
     public readonly struct Notice

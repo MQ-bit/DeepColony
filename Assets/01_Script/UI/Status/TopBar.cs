@@ -9,14 +9,15 @@ namespace DeepColony.Game
     // 위쪽의 자원, 본부 체력, 시계와 침공 막대
     public class TopBar : HudPanel
     {
-        readonly VisualElement threat, threatFill, threatCounter, toasts;
+        readonly VisualElement threat, threatFill, threatCounter, wave;
         readonly Label threatText, threatValue, threatCount, threatUnit;
+        (GameSession game, int number) shownWave;
 
         public TopBar(GameHud hud) : base(hud)
         {
             threat = hud.Root.Q("threat");
             threatFill = hud.Root.Q("threatFill");
-            toasts = hud.Root.Q("toasts");
+            wave = hud.Root.Q("wave");
             threatText = hud.Root.Q<Label>("threatText");
             threatValue = hud.Root.Q<Label>("threatValue");
             threatCounter = hud.Root.Q("threatCounter");
@@ -129,7 +130,7 @@ namespace DeepColony.Game
             base.Refresh();
             threat.EnableInClassList("danger", Threatened);
             threat.EnableInClassList("calm", St.phase == Phase.Maintenance);
-            toasts.EnableInClassList("toasts-low", Threatened);
+            DrawWave();
             int enemies = St.enemies.Count + St.spawnQueue.Count;
             // 막대는 글자가 말하는 것을 따라간다: 진동이 차오르고, 경보와 정비는 남은 시간이, 전투는 남은 적이 줄어든다
             float fill = Mathf.Clamp01(St.phase switch
@@ -170,6 +171,20 @@ namespace DeepColony.Game
                 Phase.Maintenance => next,
                 _ => ""
             };
+        }
+
+        // 방향과 마리 수는 막대에 있으므로, 경보 동안 그 아래에 무엇이 오는지만 붙인다
+        void DrawWave()
+        {
+            bool alarm = St.phase == Phase.Alarm;
+            wave.EnableInClassList("wave-off", !alarm);
+            if (!alarm || shownWave == (S, St.waveNumber)) return;
+            shownWave = (S, St.waveNumber);
+            wave.Clear();
+            int stage = Evolution.StageOf(St.waveNumber);
+            if (stage > Evolution.StageOf(St.waveNumber - 1)) Box(wave, "stat wave-stage").Add(new Label($"적 강화: {Evolution.NameOf(stage)}") { pickingMode = PickingMode.Ignore });
+            NoticeStack.Facts(wave, S.Invasion.WaveFacts());
+            Pulse(threat);
         }
 
         // 시간 안에 다 잡지 못하면 다음 무리가 겹쳐 온다. 절반이 지나면 남은 시간을 보여 준다.

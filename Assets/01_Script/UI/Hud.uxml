@@ -22,8 +22,8 @@
     <ui:VisualElement name="log" class="log" picking-mode="Ignore" />
 
     <ui:VisualElement class="center-column" picking-mode="Ignore">
+      <ui:VisualElement name="wave" class="wave wave-off" picking-mode="Ignore" />
       <ui:Label name="goal" class="goal hidden" picking-mode="Ignore" />
-      <ui:VisualElement name="toasts" class="toasts" picking-mode="Ignore" />
     </ui:VisualElement>
 
     <ui:VisualElement name="upgrades" class="metal upgrades" />
@@ -39,7 +39,7 @@
     <ui:Label name="hint" class="hint" picking-mode="Ignore" />
     <ui:VisualElement name="markers" class="fill" picking-mode="Ignore" />
 
-    <ui:Label name="rankUp" class="rank-up hidden" picking-mode="Ignore" />
+    <ui:Label name="banner" class="banner hidden" picking-mode="Ignore" />
 
     <ui:VisualElement name="pauseScreen" class="fill overlay hidden">
       <ui:Label text="일시정지" class="overlay-title" />

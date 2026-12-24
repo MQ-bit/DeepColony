@@ -94,7 +94,7 @@ public class InvasionTests : SessionTestBase
         Assert.AreEqual(count, s.State.enemies.Count + s.State.spawnQueue.Count);
         Assert.AreEqual(hp, s.State.enemies[0].maxHp, hp * 0.001f, "첫 마리는 러너라 배율이 1이다");
         Assert.AreEqual(hp / 12f, s.Invasion.HpScale, hp / 12f * 0.001f);
-        Assert.IsTrue(s.Notices.Exists(n => n.ToString().StartsWith("경보!") && n.ToString().Contains($"적 체력 ×{hp / 12f:0.#}")), "경보가 적이 얼마나 세졌는지 알린다");
+        Assert.AreEqual(hp > 12f, s.Invasion.WaveFacts().Contains($"적 체력 ×{hp / 12f:0.#}"), "적이 세졌을 때만 얼마나 세졌는지 알린다");
     }
 
     [Test]

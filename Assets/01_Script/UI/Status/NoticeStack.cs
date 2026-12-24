@@ -4,16 +4,17 @@ using UnityEngine.UIElements;
 
 namespace DeepColony.Game
 {
-    // 잠깐 떴다 사라지는 알림 묶음. 꼭 볼 것은 가운데에 크게, 나머지는 미니맵 아래에 작은 줄로 쌓는다
+    // 미니맵 아래에 잠깐 쌓였다 사라지는 소식
     public class NoticeStack : HudPanel
     {
         // 글이 길수록 오래 띄운다
-        const long MsPerLetter = 30, LeaveMs = 220;
+        const long Ms = 3000, MsPerLetter = 30, LeaveMs = 220;
+        const int Max = 3;
 
         // 인덱스 = NoticeKind
         static readonly (string icon, string tone)[] Looks =
         {
-            ("alert", "info"), ("skull", "danger"), ("alert", "danger"), ("wave", "warn"), ("shield", "good"), ("hq", "good"), ("sun", "info"), ("moon", "info"),
+            ("alert", "info"), ("alert", "danger"), ("wave", "warn"), ("shield", "good"), ("hq", "good"), ("sun", "info"), ("moon", "info"),
             ("crew", "info"), ("crew", "info"), ("crystal", "rare"), ("turret", "warn"), ("ore", "good"), ("upgrade", "good"), ("close", "blocked")
         };
 
@@ -27,28 +28,15 @@ namespace DeepColony.Game
         }
 
         readonly VisualElement layer;
-        readonly bool small;
-        readonly int max;
-        readonly long ms;
         readonly List<Shown> shown = new List<Shown>();
 
-        public static NoticeStack Center(GameHud hud) => new NoticeStack(hud, "toasts", false, 2, 1500);
-
-        public static NoticeStack Log(GameHud hud) => new NoticeStack(hud, "log", true, 3, 3000);
-
-        NoticeStack(GameHud hud, string layer, bool small, int max, long ms) : base(hud)
-        {
-            this.layer = hud.Root.Q(layer);
-            this.small = small;
-            this.max = max;
-            this.ms = ms;
-        }
+        public NoticeStack(GameHud hud) : base(hud) => layer = hud.Root.Q("log");
 
         public static (string icon, string tone) LookOf(NoticeKind kind) => Looks[(int)kind];
 
         public void Add(Notice notice)
         {
-            long stay = ms + MsPerLetter * notice.ToString().Length;
+            long stay = Ms + MsPerLetter * notice.ToString().Length;
             var same = shown.Find(x => x.notice.title == notice.title);
             if (same != null)
             {
@@ -60,13 +48,13 @@ namespace DeepColony.Game
                 return;
             }
             var next = new Shown { notice = notice };
-            if (shown.Count >= max)
+            if (shown.Count >= Max)
             {
-                // 경보와 파괴는 예사 알림에 밀려나지 않는다
+                // 파괴는 예사 알림에 밀려나지 않는다
                 var old = shown.Find(x => !x.Danger) ?? (next.Danger ? shown[0] : null);
                 if (old != null) Leave(old);
             }
-            next.box = Box(layer, $"toast toast-{LookOf(notice.kind).tone} toast-off" + (small ? " toast-small" : ""));
+            next.box = Box(layer, $"toast toast-small toast-{LookOf(notice.kind).tone} toast-off");
             Fill(next);
             shown.Add(next);
             next.box.schedule.Execute(() => next.box.RemoveFromClassList("toast-off")).StartingIn(20);
@@ -100,8 +88,13 @@ namespace DeepColony.Game
             Word(head, "toast-title", notice.title);
             if (times > 1) Word(head, "toast-times", $"×{times}");
             if (notice.facts.Length == 0) return;
-            var row = Box(body, "stats toast-facts");
-            foreach (var fact in notice.facts)
+            Facts(Box(body, "stats toast-facts"), notice.facts);
+        }
+
+        /// <summary>"광물 +110" 같은 사실을 하나씩 칩으로 늘어놓는다.</summary>
+        public static void Facts(VisualElement row, IEnumerable<string> facts)
+        {
+            foreach (var fact in facts)
             {
                 var chip = Box(row, "stat");
                 // "광물 +110"처럼 숫자로 끝나면 숫자를 도드라지게 한다

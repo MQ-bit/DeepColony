@@ -120,7 +120,7 @@ namespace DeepColony.Core
                     SpawnDue(s.phaseTimer + 1e-3f);
                     if (s.phaseTimer >= config.combatLimit && s.spawnQueue.Count == 0 && s.enemies.Count > 0)
                     {
-                        notices.Add(new Notice(NoticeKind.Loss, "다음 무리가 겹쳐 옵니다", $"{config.combatLimit:0}초 안에 다 못 잡음", "정비 시간과 방어 보상 없음"));
+                        notices.Add(new Notice(NoticeKind.Muster, "다음 무리가 겹쳐 옵니다", $"{config.combatLimit:0}초 안에 다 못 잡음", "정비 시간과 방어 보상 없음"));
                         StartAlarm();
                     }
                     break;
@@ -205,7 +205,6 @@ namespace DeepColony.Core
             s.waveSize = Math.Min(config.waveCountMax, config.waveCount + (int)(minutes * config.waveCountPerMinute));
             s.waveHp = config.waveHp * (float)Math.Pow(config.waveHpGrowth, minutes);
             foreach (var m in s.miners) m.alarmActive = 0f;
-            notices.Add(new Notice(NoticeKind.Alarm, $"경보! {Dirs.Text(s.waveDirs)}쪽에서 {s.waveSize}마리 접근", WaveFacts()));
         }
 
         void StartCombat()
@@ -240,17 +239,20 @@ namespace DeepColony.Core
         int CountInWave(MonsterType type) => state.waveNumber < config.waveShareFrom[(int)type] ? 0
             : (int)(state.waveSize * config.waveShare[(int)type] + 0.5f);
 
-        string[] WaveFacts()
+        /// <summary>이번 무리의 종류별 마리 수와, 처음보다 세졌으면 그 배수.</summary>
+        public List<string> WaveFacts()
         {
             int spitters = CountInWave(MonsterType.Spitter), stompers = CountInWave(MonsterType.Stomper), flappers = CountInWave(MonsterType.Flapper);
             int elites = Evolution.ElitesIn(state.waveSize, Evolution.StageOf(state.waveNumber));
             var facts = new List<string>();
+            int runners = state.waveSize - spitters - stompers - flappers;
+            if (runners > 0) facts.Add($"{Names.Of(MonsterType.Nibbler)} {runners}");
             if (flappers > 0) facts.Add($"{Names.Of(MonsterType.Flapper)} {flappers}");
             if (spitters > 0) facts.Add($"{Names.Of(MonsterType.Spitter)} {spitters}");
             if (stompers > 0) facts.Add($"{Names.Of(MonsterType.Stomper)} {stompers}");
             if (elites > 0) facts.Add($"정예 {elites}");
-            facts.Add($"적 체력 ×{HpScale:0.#}");
-            return facts.ToArray();
+            if (HpScale >= 1.05f) facts.Add($"적 체력 ×{HpScale:0.#}");
+            return facts;
         }
     }
 }

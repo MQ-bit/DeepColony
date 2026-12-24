@@ -206,7 +206,7 @@
 }
 
 /* 값이 오른 순간 잠깐 커졌다가 돌아온다 */
-.income, .upgrade, .rank-up {
+.income, .upgrade, .threat {
     transition-property: scale;
     transition-duration: 0.2s;
 }
@@ -228,18 +228,14 @@
     scale: 1.2 1.2;
 }
 
-.rank-up.pulse {
+.banner.pulse, .threat.pulse {
     scale: 1.12 1.12;
 }
 
 /* 띠가 가운데로 접히며 닫힌다 */
-.rank-up.rank-up-off {
+.banner.banner-off {
     opacity: 0;
     scale: 1 0;
-}
-
-.rank-up.rank-up-bad {
-    border-color: var(--red);
 }
 
 /* 침공 */
@@ -429,11 +425,50 @@
     font-size: 16px;
 }
 
-.toasts {
-    margin-top: 40px;
-    transition-property: margin-top;
-    transition-duration: 0.2s;
+/* 위협 막대 아래에 서랍처럼 붙는다. 닫혀도 목표 줄은 제자리로 돌아간다 */
+.wave {
+    height: 34px;
+    margin: -11px 0 6px 0;
+    padding: 4px 6px 0 10px;
+    flex-direction: row;
     align-items: center;
+    overflow: hidden;
+    border-width: 3px;
+    border-top-width: 0;
+    border-color: var(--red);
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    background-color: rgba(62, 22, 24, 0.95);
+    transition-property: height, margin-bottom, opacity;
+    transition-duration: 0.2s;
+}
+
+.wave.wave-off {
+    height: 0;
+    margin-bottom: 11px;
+    padding: 0;
+    border-width: 0;
+    opacity: 0;
+}
+
+.wave .stat {
+    margin-bottom: 0;
+    flex-shrink: 0;
+}
+
+.wave .stat-name {
+    color: var(--text);
+    font-size: 13px;
+}
+
+.wave .stat-value {
+    font-size: 16px;
+}
+
+.wave .wave-stage {
+    border-color: var(--red);
+    background-color: var(--red);
+    font-size: 14px;
 }
 
 .toast {
@@ -869,10 +904,6 @@
 }
 
 /* 위로 옮긴 방향 표시가 침공 알림 글과 겹치지 않게 한다 */
-.toasts-low {
-    margin-top: 100px;
-}
-
 .units {
     flex-direction: row;
     /* 네 칸이 다 뜨면 왼쪽 선택 카드에 걸린다 */
@@ -1039,8 +1070,16 @@
     background-color: rgba(255, 210, 60, 0.15);
 }
 
-.ready {
+.ready, .glow {
     background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot-on.png");
+}
+
+.glow .upgrade-fill {
+    background-color: rgba(255, 210, 60, 0.3);
+}
+
+.glow .rank-title, .glow .upgrade-effect {
+    color: var(--text);
 }
 
 .upgrade-next {
@@ -1050,20 +1089,21 @@
     -unity-text-align: middle-center;
 }
 
-.rank-up {
+.banner {
     position: absolute;
-    left: 0;
-    right: 0;
-    /* 알림이 다 차도 닿지 않는 높이 */
-    top: 42%;
+    /* 양옆의 미니맵과 업그레이드 판을 비킨다 */
+    left: 240px;
+    right: 240px;
+    /* 본부와 전투를 가리지 않는 높이 */
+    top: 20%;
     padding: 9px 0 11px 0;
     border-top-width: 3px;
     border-bottom-width: 3px;
-    border-color: var(--yellow);
+    border-color: var(--red);
     background-color: rgba(20, 21, 26, 0.8);
     transition-property: scale, opacity;
     transition-duration: 0.2s;
-    color: var(--yellow);
+    color: #ff6a5a;
     font-size: 30px;
     -unity-text-align: middle-center;
     text-shadow: 2px 2px 0 var(--ink);
@@ -1222,7 +1262,7 @@
     justify-content: center;
 }
 
-.covered .toasts, .covered .log, .covered .rank-up {
+.covered .log, .covered .banner {
     display: none;
 }
 

@@ -11,6 +11,8 @@ namespace DeepColony.Game
     {
         // 방향 표시의 중심에서 글자 아래까지의 길이
         const float MarkerRoom = 40f;
+        // 경보 때 내려온 목표 줄에 닿지 않는 높이
+        const float TopRoom = 150f;
 
         readonly VisualElement dragBox, mapPanel, upgrades;
         readonly VisualElement[] panels;
@@ -66,7 +68,7 @@ namespace DeepColony.Game
                 var sp = cam.WorldToScreenPoint(Game.View.Stage.SpawnCenter(i) + Vector3.up);
                 var p = hud.ToPanel(sp);
                 if (sp.z < 0f) p = area.size - p;
-                var at = new Vector2(Mathf.Clamp(p.x, 40f, area.width - 40f), Mathf.Clamp(p.y, 130f, area.height - 80f));
+                var at = new Vector2(Mathf.Clamp(p.x, 40f, area.width - 40f), Mathf.Clamp(p.y, TopRoom, area.height - 80f));
                 at = ClearOfPanels(at);
                 // 오른쪽 업그레이드 판은 길어서 옆으로 비킨다
                 var side = upgrades.worldBound;

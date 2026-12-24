@@ -8,7 +8,7 @@ namespace DeepColony.Game
     // 배치는 Hud.uxml, 모양은 Hud.tss에 있다. 여기서는 묶음들을 만들고 갱신 때를 정한다
     public class GameHud : MonoBehaviour
     {
-        const long RankUpMs = 1800;
+        const long BannerMs = 3000;
         // 매 프레임 글자를 새로 만들면 웹 빌드에서 GC가 잦아진다
         const float RefreshSeconds = 0.1f;
 
@@ -16,10 +16,10 @@ namespace DeepColony.Game
         public VisualElement Root { get; private set; }
         public HudTooltip Tooltip { get; private set; }
 
-        VisualElement map, toasts, log;
-        Label goal, hint, rankUp;
+        VisualElement map, log;
+        Label goal, hint, banner;
         readonly MiniMap miniMap = new MiniMap();
-        NoticeStack center, news;
+        NoticeStack news;
         RejectTip reject;
         TopBar topBar;
         AlertPanel alerts;
@@ -34,8 +34,8 @@ namespace DeepColony.Game
         GameScreens screens;
 
         GameSession shown;
-        int shownRank, shownStage;
-        IVisualElementScheduledItem hideRankUp;
+        int shownStage;
+        IVisualElementScheduledItem hideBanner;
         float nextRefresh, lastHp, hurtUntil;
 
         GameSession S => Game.Session;
@@ -52,15 +52,13 @@ namespace DeepColony.Game
             doc.visualTreeAsset = layout;
             Root = doc.rootVisualElement.Q("hud");
             map = Root.Q("map");
-            toasts = Root.Q("toasts");
             log = Root.Q("log");
-            center = NoticeStack.Center(this);
-            news = NoticeStack.Log(this);
+            news = new NoticeStack(this);
             reject = new RejectTip(this);
             goal = Root.Q<Label>("goal");
             hint = Root.Q<Label>("hint");
-            rankUp = Root.Q<Label>("rankUp");
-            hideRankUp = rankUp.schedule.Execute(() => rankUp.AddToClassList("rank-up-off"));
+            banner = Root.Q<Label>("banner");
+            hideBanner = banner.schedule.Execute(() => banner.AddToClassList("banner-off"));
             Tooltip = new HudTooltip(Root);
         }
 
@@ -81,7 +79,7 @@ namespace DeepColony.Game
             screens = new GameScreens(this);
         }
 
-        /// <summary>벌어진 자리가 있으면 그곳에, 꼭 봐야 하면 가운데에, 나머지는 미니맵 아래에 띄운다.</summary>
+        /// <summary>벌어진 자리가 있으면 그곳에, 본부가 부서지면 가운데에, 나머지는 미니맵 아래에 띄운다.</summary>
         public void Toast(Notice notice)
         {
             if (notice.at != null)
@@ -91,7 +89,8 @@ namespace DeepColony.Game
                 if (!seen && notice.kind != NoticeKind.Crystal) news.Add(notice);
                 return;
             }
-            (notice.kind is NoticeKind.Alarm or NoticeKind.Loss ? center : news).Add(notice);
+            if (notice.kind == NoticeKind.Loss) ShowBanner(notice);
+            else news.Add(notice);
         }
 
         /// <summary>명령이 거절된 이유를 알린다.</summary>
@@ -101,30 +100,20 @@ namespace DeepColony.Game
             SoundManager.Play(Sfx.Fail);
         }
 
-        void AnnounceRank()
-        {
-            shownRank = St.mineRank;
-            string opened = "";
-            foreach (Research r in Enum.GetValues(typeof(Research)))
-                if (S.Config.researchRank[(int)r] == shownRank) opened += $"\n<size=17><color=#ffffff>새 업그레이드: {Names.Of(r)}</color></size>";
-            rankUp.text = $"채굴 등급 {shownRank}!  광물 ×{S.Config.rankBonus}{opened}";
-            ShowBanner(false);
-        }
-
         void AnnounceStage()
         {
             shownStage = Evolution.StageOf(St.waveNumber);
-            rankUp.text = $"<color=#ff6a5a>적 무리가 강해졌습니다: {Evolution.NameOf(shownStage)}</color>\n<size=17><color=#ffffff>크고 단단한 정예가 {100f * Evolution.EliteShare(shownStage):0}% 섞여 옵니다</color></size>";
-            ShowBanner(true);
+            news.Add(new Notice(NoticeKind.Muster, $"적 무리 강화: {Evolution.NameOf(shownStage)}", $"크고 단단한 정예 {100f * Evolution.EliteShare(shownStage):0}%"));
         }
 
-        void ShowBanner(bool bad)
+        void ShowBanner(Notice notice)
         {
-            rankUp.EnableInClassList("rank-up-bad", bad);
-            rankUp.RemoveFromClassList("hidden");
-            rankUp.RemoveFromClassList("rank-up-off");
-            HudPanel.Pulse(rankUp);
-            hideRankUp.ExecuteLater(RankUpMs);
+            // 그다음 어떻게 되는지는 바로 위 목표 줄이 말한다
+            banner.text = notice.title;
+            banner.RemoveFromClassList("hidden");
+            banner.RemoveFromClassList("banner-off");
+            HudPanel.Pulse(banner);
+            hideBanner.ExecuteLater(BannerMs);
         }
 
         public bool Back() => screens != null && screens.Back();
@@ -142,12 +131,10 @@ namespace DeepColony.Game
             {
                 shown = S;
                 lastHp = St.hp;
-                shownRank = St.mineRank;
                 shownStage = Evolution.StageOf(St.waveNumber);
                 hurtUntil = 0f;
-                center.Clear();
                 news.Clear();
-                rankUp.AddToClassList("hidden");
+                banner.AddToClassList("hidden");
                 menu.Forget();
                 card.Forget();
             }
@@ -157,7 +144,6 @@ namespace DeepColony.Game
                 screens.RememberTip();
             }
             lastHp = St.hp;
-            if (St.mineRank > shownRank) AnnounceRank();
             if (Evolution.StageOf(St.waveNumber) > shownStage) AnnounceStage();
 
             popups.Draw();
@@ -178,15 +164,15 @@ namespace DeepColony.Game
             units.Refresh();
             Tooltip.Refresh();
             map.style.backgroundImage = miniMap.Paint(Game);
-            goal.EnableInClassList("hidden", S.Goals.GoalText == null || S.Over);
-            goal.text = $"<color=#ffc82e>목표 {St.goal + 1}/{Goals.GoalCount}</color>   {S.Goals.GoalText}";
+            bool ruined = !St.HasHq;
+            goal.EnableInClassList("hidden", !ruined && S.Goals.GoalText == null || S.Over);
+            goal.text = ruined ? "<color=#ff6a5a>본부 파괴</color>   남은 건물이 모두 부서지면 끝납니다" : $"<color=#ffc82e>목표 {St.goal + 1}/{Goals.GoalCount}</color>   {S.Goals.GoalText}";
             hint.text = Game.AimingFire ? "궤도 폭격: 지상의 목표 지점을 클릭 (우클릭 취소)"
                 : "좌클릭 선택  ·  드래그 메카 선택  ·  메카 선택 후 우클릭 이동·적 공격  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부  ·  F 배속  ·  P 일시정지  ·  M 소리 끄기";
             hint.EnableInClassList("hint-aim", Game.AimingFire);
             // 끝 화면이 반투명이라 남은 알림이 제목 뒤로 비친다
-            toasts.EnableInClassList("hidden", S.Over);
             log.EnableInClassList("hidden", S.Over);
-            if (S.Over) rankUp.AddToClassList("hidden");
+            if (S.Over) banner.AddToClassList("hidden");
             screens.Refresh();
         }
 
