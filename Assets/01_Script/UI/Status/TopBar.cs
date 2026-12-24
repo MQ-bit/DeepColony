@@ -18,7 +18,7 @@ namespace DeepColony.Game
             ("공중", "절벽과 시설 위로 곧장 날아옵니다\n박격포로는 맞히지 못합니다", "일부는 전력 시설을 노립니다", "레인저, 기관포"),
         };
 
-        readonly VisualElement threat, threatFill, threatCounter, wave;
+        readonly VisualElement threat, threatFill, threatCounter, threatSkull, wave;
         readonly Label threatText, threatValue, threatCount, threatUnit;
         (GameSession game, int number) shownWave;
 
@@ -30,6 +30,7 @@ namespace DeepColony.Game
             threatText = hud.Root.Q<Label>("threatText");
             threatValue = hud.Root.Q<Label>("threatValue");
             threatCounter = hud.Root.Q("threatCounter");
+            threatCounter.Insert(0, threatSkull = Icon(threatCounter, "skull"));
             threatCount = hud.Root.Q<Label>("threatCount");
             threatUnit = hud.Root.Q<Label>("threatUnit");
             Build();
@@ -162,7 +163,8 @@ namespace DeepColony.Game
                 Phase.Combat => $"{enemies}",
                 _ => $"{Mathf.CeilToInt(S.Invasion.PhaseRemaining)}"
             };
-            threatUnit.text = St.phase == Phase.Combat ? "마리" : "초";
+            Show(threatSkull, St.phase == Phase.Combat);
+            Show(threatUnit, St.phase != Phase.Combat);
             threatText.text = St.phase switch
             {
                 Phase.Mining => counting ? "경보까지" : "경보 대기",
@@ -175,14 +177,14 @@ namespace DeepColony.Game
             threatValue.text = St.phase switch
             {
                 Phase.Mining => next,
-                Phase.Alarm => $"{Dirs.Text(St.waveDirs)}쪽 · {St.waveSize}마리",
+                Phase.Alarm => $"{Dirs.Text(St.waveDirs)}쪽",
                 Phase.Combat => CombatNote(),
                 Phase.Maintenance => next,
                 _ => ""
             };
         }
 
-        // 방향과 마리 수는 막대에 있으므로, 경보 동안 그 아래에 무엇이 오는지만 붙인다
+        // 방향은 막대에 있으므로, 경보 동안 그 아래에 몇 마리가 무엇으로 오는지만 붙인다
         void DrawWave()
         {
             bool alarm = St.phase == Phase.Alarm;
@@ -191,6 +193,9 @@ namespace DeepColony.Game
             shownWave = (S, St.waveNumber);
             wave.Clear();
             int stage = Evolution.StageOf(St.waveNumber);
+            var total = Box(wave, "wave-total");
+            Put(total, "wave-count", $"{St.waveSize}");
+            Put(total, "wave-unit", "마리");
             // 러너는 늘 섞여 오므로, 따로 대비할 적이 없을 때만 보인다
             if (S.Invasion.CountInWave(MonsterType.Nibbler) == St.waveSize) Foe(MonsterType.Nibbler);
             else foreach (var t in new[] { MonsterType.Flapper, MonsterType.Spitter, MonsterType.Stomper }) Foe(t);
@@ -217,14 +222,19 @@ namespace DeepColony.Game
         VisualElement WaveChip(string name, int count, string trait)
         {
             var chip = Box(wave, "stat");
-            foreach (var (text, style) in new[] { (name, "stat-name"), ($"{count}", "stat-value"), (trait, "wave-trait") })
-            {
-                if (text == "") continue;
-                var label = new Label(text) { pickingMode = PickingMode.Ignore };
-                label.AddToClassList(style);
-                chip.Add(label);
-            }
+            // 한 종류뿐이면 앞의 전체 수와 같은 숫자다
+            if (count < St.waveSize) Put(chip, "wave-count", $"{count}");
+            var names = Box(chip, "");
+            Put(names, "wave-name", name);
+            if (trait != "") Put(names, "wave-trait", trait);
             return chip;
+        }
+
+        static void Put(VisualElement parent, string style, string text)
+        {
+            var label = new Label(text) { pickingMode = PickingMode.Ignore };
+            label.AddToClassList(style);
+            parent.Add(label);
         }
 
         // 시간 안에 다 잡지 못하면 다음 무리가 겹쳐 온다. 절반이 지나면 남은 시간을 보여 준다.

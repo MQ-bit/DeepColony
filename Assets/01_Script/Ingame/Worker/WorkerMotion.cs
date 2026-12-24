@@ -30,7 +30,7 @@ namespace DeepColony.Game
 
         public void Step(WorkerBot bot, float dt)
         {
-            if (bot.route.Count > 0 && !paths.Standable(bot.route.Peek()))
+            if (bot.route.Count > 0 && !paths.CanStep(bot.cell, bot.route.Peek()))
             {
                 bot.route.Clear();
                 bot.planned = false;
