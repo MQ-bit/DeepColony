@@ -210,7 +210,7 @@ public class MechTests : SessionTestBase
         Assert.AreEqual(-13f, e.z, 0.001f, "막힌 정찰병은 제자리");
         Assert.AreEqual(s.Config.mechs[1].hp - 3f * s.Config.monsterDps[0], bastion.hp, 0.01f);
         int crew = s.State.crew;
-        bastion.hp = 1f;
+        bastion.hp = 0.25f;
         Run(1f);
         Assert.IsFalse(s.State.mechs.Contains(bastion));
         Assert.AreEqual(crew, s.State.crew, "파괴된 메카의 인원은 돌아오지 않는다");

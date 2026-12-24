@@ -248,12 +248,12 @@ public class MonsterTests : SessionTestBase
     {
         Assert.AreEqual(1f, s.Battle.DamageGrowth);
         s.State.survived = 600f;
-        Assert.AreEqual(System.Math.Pow(1.05, 10), s.Battle.DamageGrowth, 0.001);
+        Assert.AreEqual(System.Math.Pow(1.06, 10), s.Battle.DamageGrowth, 0.001);
         float hp = s.State.hp;
         var hq = s.Map.HqPos;
         Monster(MonsterType.Stomper, hq.x + s.Config.hqRadius + 2f, hq.z);
         Run(1f);
-        Assert.AreEqual(s.Config.monsterDps[(int)MonsterType.Stomper] * 1.63f, hp - s.State.hp, 0.1f);
+        Assert.AreEqual(s.Config.monsterDps[(int)MonsterType.Stomper] * 1.79f, hp - s.State.hp, 0.1f);
     }
 
     [Test]

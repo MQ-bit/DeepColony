@@ -48,7 +48,9 @@ public class HqTests : SessionTestBase
             BuildAndFinish(5, 5, BuildingType.Relay);
             LoseHq();
             Monster(t, 2.5f, 12f);
-            Run(60f);
+            // 다음 무리가 거들지 않고 이 한 마리가 둘 다 부술 만큼 돌린다
+            s.Config.combatLimit = 1000f;
+            Run(45f + 2f * s.Config.Of(BuildingType.Relay).hp / s.Config.monsterDps[(int)t]);
             Assert.IsTrue(s.Over, $"{t}");
             StringAssert.Contains(Names.Of(t), s.State.lastDamageCause);
         }

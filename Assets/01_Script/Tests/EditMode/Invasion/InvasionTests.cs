@@ -63,7 +63,9 @@ public class InvasionTests : SessionTestBase
         s.State.vibration = 100f;
         Run(15.1f);
         Assert.AreEqual(Phase.Combat, s.State.phase);
-        Assert.AreEqual(5 + 1, s.State.spawnQueue.Count + s.State.enemies.Count);
+        // 짓는 동안 흐른 시간만큼 이미 한 마리 늘었다
+        Assert.AreEqual(9, s.State.waveSize);
+        Assert.AreEqual(9 + 1, s.State.spawnQueue.Count + s.State.enemies.Count);
     }
 
     [Test]
@@ -81,10 +83,10 @@ public class InvasionTests : SessionTestBase
         Assert.AreEqual(10f, s.State.survived, 0.01f, "채굴기가 아닌 시설을 주문해도 돈다");
     }
 
-    [TestCase(0f, 5, 12f)]
-    [TestCase(300f, 10, 44.56f)]
-    [TestCase(600f, 15, 165.43f)]
-    [TestCase(1800f, 20, 31439.95f)]
+    [TestCase(0f, 8, 3.5f)]
+    [TestCase(300f, 43, 13f)]
+    [TestCase(600f, 78, 48.25f)]
+    [TestCase(1800f, 80, 9169.99f)]
     public void Waves_GrowWithSurvivedTime_CountIsCapped(float survived, int count, float hp)
     {
         s.State.survived = survived;
@@ -93,7 +95,7 @@ public class InvasionTests : SessionTestBase
         Assert.AreEqual(Phase.Combat, s.State.phase);
         Assert.AreEqual(count, s.State.enemies.Count + s.State.spawnQueue.Count);
         Assert.AreEqual(hp, s.State.enemies[0].maxHp, hp * 0.001f, "첫 마리는 러너라 배율이 1이다");
-        Assert.AreEqual(hp / 12f, s.Invasion.HpScale, hp / 12f * 0.001f);
+        Assert.AreEqual(hp / 3.5f, s.Invasion.HpScale, hp / 3.5f * 0.001f);
     }
 
     [Test]
@@ -215,11 +217,11 @@ public class InvasionTests : SessionTestBase
         var q = new System.Collections.Generic.List<(MonsterType type, float hp)>();
         foreach (var e in s.State.enemies) q.Add((e.type, e.maxHp));
         foreach (var p in s.State.spawnQueue) q.Add((p.type, p.hp));
-        Assert.AreEqual(10, q.Count);
-        for (int i = 0; i < 4; i++) Assert.AreEqual((MonsterType.Nibbler, hp), q[i]);
-        for (int i = 4; i < 6; i++) Assert.AreEqual((MonsterType.Flapper, hp * 0.9f), q[i]);
-        for (int i = 6; i < 9; i++) Assert.AreEqual((MonsterType.Spitter, hp * 1.25f), q[i]);
-        Assert.AreEqual((MonsterType.Stomper, hp * 5f), q[9]);
+        Assert.AreEqual(43, q.Count);
+        for (int i = 0; i < 37; i++) Assert.AreEqual((MonsterType.Nibbler, hp), q[i]);
+        for (int i = 37; i < 39; i++) Assert.AreEqual((MonsterType.Flapper, hp * 2.5f), q[i]);
+        for (int i = 39; i < 42; i++) Assert.AreEqual((MonsterType.Spitter, hp * 3f), q[i]);
+        Assert.AreEqual((MonsterType.Stomper, hp * 12f), q[42]);
         foreach (MonsterType t in System.Enum.GetValues(typeof(MonsterType)))
             Assert.AreEqual(q.FindAll(x => x.type == t).Count, s.Invasion.CountInWave(t), "경보가 알리는 수와 실제로 오는 수가 같다");
     }

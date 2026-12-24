@@ -127,9 +127,9 @@ namespace DeepColony.Core
         public float waveRewardSeconds = 20f;
 
         // 몬스터. 인덱스 = MonsterType (Nibbler, Spitter, Stomper, Flapper). 체력은 침공 체력에 곱한다
-        public float[] monsterHpMul = { 1f, 1.25f, 5f, 0.9f };
+        public float[] monsterHpMul = { 1f, 3f, 12f, 2.5f };
         public float[] monsterSpeed = { 2f, 1.6f, 1.2f, 2.4f };
-        public float[] monsterDps = { 2f, 3f, 8f, 2.5f };
+        public float[] monsterDps = { 0.5f, 3f, 8f, 2.5f };
         public float[] monsterRange = { 1.2f, 7f, 2.8f, 4f };
         /// <summary>잡으면 남기는 결정.</summary>
         public int[] monsterCrystals = { 0, 1, 2, 1 };
@@ -144,25 +144,25 @@ namespace DeepColony.Core
         public float spawnMargin = 5f;
         public float approachSpeed = 8f;
         public float spawnSpread = 10f;
-        public int scoutDamage = 5;
-        public float spawnInterval = 1.5f;
+        public int scoutDamage = 1;
+        public float spawnInterval = 0.2f;
         // 침공은 GameState.survived(침공 시계가 돈 시간)가 길수록 세진다. 시계는 첫 건설 주문이나 clockGrace초에 돌기 시작한다
         public float clockGrace = 60f;
-        public float waveHp = 12f;
+        public float waveHp = 3.5f;
         /// <summary>1분마다 체력에 곱하는 값.</summary>
         public float waveHpGrowth = 1.3f;
         /// <summary>1분마다 몬스터 피해에 곱하는 값. 그대로면 끝없이 오르는 내구도 업그레이드를 못 따라가 판이 끝나지 않는다.</summary>
-        public float monsterDamageGrowth = 1.05f;
+        public float monsterDamageGrowth = 1.06f;
         /// <summary>전투가 이 시간(초)을 넘기면 적이 남아 있어도 다음 경보가 울린다. 없으면 한 마리를 살려 둬 침공을 멈출 수 있다.</summary>
         public float combatLimit = 90f;
-        public int waveCount = 5;
-        public float waveCountPerMinute = 1f;
+        public int waveCount = 8;
+        public float waveCountPerMinute = 7f;
         // 웹 빌드에서 적이 끝없이 늘어 느려지지 않게 막는다. 채굴 소음으로 느는 몬스터는 따로 더한다
-        public int waveCountMax = 20;
+        public int waveCountMax = 80;
         /// <summary>침공 방향이 셋, 넷으로 느는 시각(초).</summary>
         public float[] waveDirTimes = { 480f, 720f };
         // 인덱스 = MonsterType. waveShareFrom차 침공부터 이 비율만큼 섞이고 나머지는 Nibbler
-        public float[] waveShare = { 0f, 0.3f, 0.1f, 0.2f };
+        public float[] waveShare = { 0f, 0.07f, 0.02f, 0.05f };
         public int[] waveShareFrom = { 1, 2, 3, 3 };
 
         public int disasterFromDefense = 2;
