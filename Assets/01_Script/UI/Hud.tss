@@ -727,7 +727,7 @@
 .card {
     position: absolute;
     left: 8px;
-    bottom: 26px;
+    bottom: 32px;
     width: 348px;
     padding: 9px 10px 11px 10px;
 }
@@ -962,7 +962,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 26px;
+    bottom: 32px;
     align-items: center;
 }
 
@@ -1002,6 +1002,27 @@
     top: 7px;
     width: 30px;
     height: 30px;
+}
+
+.pips {
+    position: absolute;
+    right: 8px;
+    top: 9px;
+    flex-direction: row;
+}
+
+.pip {
+    width: 6px;
+    height: 6px;
+    margin-left: 1px;
+    border-width: 1px;
+    border-color: var(--ink);
+    border-radius: 3px;
+    background-color: rgba(20, 21, 26, 0.45);
+}
+
+.pip.on {
+    background-color: var(--yellow);
 }
 
 .tabs {
@@ -1231,7 +1252,7 @@
 .combat {
     position: absolute;
     right: 8px;
-    bottom: 26px;
+    bottom: 32px;
     width: 214px;
     padding: 6px 10px 11px 10px;
 }
@@ -1268,37 +1289,39 @@
     bottom: -6px;
 }
 
-/* 아래쪽 판들이 26px 위에서 시작하므로 그보다 높아지면 겹친다 */
+/* 아래쪽 판들이 32px 위에서 시작하므로 그보다 높아지면 겹친다 */
 .hints {
-    height: 30px;
-    padding: 2px 0 6px 0;
+    height: 36px;
+    padding: 2px 0 7px 0;
     flex-direction: row;
     align-items: center;
     justify-content: center;
 }
 
 .hint {
-    margin: 0 7px;
+    margin: 0 10px;
     flex-direction: row;
     align-items: center;
 }
 
 .hint .icon {
-    margin: 0 -2px;
+    width: 18px;
+    height: 18px;
+    margin: 0 -1px;
 }
 
 .key-cap {
-    min-width: 18px;
-    height: 18px;
-    margin-right: 1px;
-    padding: 0 5px 2px 5px;
+    min-width: 16px;
+    height: 16px;
+    margin-right: 2px;
+    padding: 0 4px 1px 4px;
     background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot.png");
     -unity-slice-left: 24;
     -unity-slice-right: 24;
     -unity-slice-top: 24;
     -unity-slice-bottom: 24;
-    -unity-slice-scale: 0.2px;
-    font-size: 13px;
+    -unity-slice-scale: 0.16px;
+    font-size: 11px;
     -unity-text-align: middle-center;
 }
 
