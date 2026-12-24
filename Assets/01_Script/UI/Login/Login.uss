@@ -47,6 +47,14 @@
     color: var(--text);
 }
 
+.title-notice {
+    margin-bottom: 12px;
+    font-size: 14px;
+    -unity-font: var(--body-font);
+    text-shadow: 1px 1px 0 var(--ink);
+    color: var(--amber);
+}
+
 .title-button {
     width: 260px;
     height: 46px;
