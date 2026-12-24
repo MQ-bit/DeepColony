@@ -9,7 +9,7 @@ namespace DeepColony.Core
     {
         public readonly GameConfig Config;
         public readonly GameState State;
-        public readonly List<string> Notices = new List<string>();
+        public readonly List<Notice> Notices = new List<Notice>();
 
         public ColonyMap Map { get; }
         public ResearchLab Lab { get; }
@@ -105,8 +105,8 @@ namespace DeepColony.Core
             // 짓지 않고 기다리면 침공 없이 돌을 다 캘 수 있어서 시계를 늦어도 이때 돌린다
             if (s.time >= Config.clockGrace) s.envClockStarted = true;
             if (s.envClockStarted) s.survived += dt;
-            if (Day.IsNight != wasNight) Notices.Add(Day.IsNight ? "밤이 되었습니다 — 태양광 출력 감소" : "해가 떴습니다 — 태양광 출력 회복");
-            else if (!Day.IsNight && beforeWarn && s.time % Day.CycleLength >= warnAt) Notices.Add($"{Config.nightWarn:0}초 뒤 밤이 됩니다");
+            if (Day.IsNight != wasNight) Notices.Add(Day.IsNight ? new Notice(NoticeKind.Night, "밤이 되었습니다", "태양광 출력 감소") : new Notice(NoticeKind.Day, "해가 떴습니다", "태양광 출력 회복"));
+            else if (!Day.IsNight && beforeWarn && s.time % Day.CycleLength >= warnAt) Notices.Add(new Notice(NoticeKind.Night, $"{Config.nightWarn:0}초 뒤 밤이 됩니다"));
             s.repairCooldown = Math.Max(0f, s.repairCooldown - dt);
             s.emergencyCooldown = Math.Max(0f, s.emergencyCooldown - dt);
             s.allOut = Math.Max(0f, s.allOut - dt);
@@ -140,7 +140,7 @@ namespace DeepColony.Core
             {
                 int off = State.crewOff;
                 Power.SettleWorkers();
-                Notices.Add(State.crewOff > off ? "엔지니어 완성 — 전력 부족으로 대기" : "엔지니어 완성");
+                Notices.Add(State.crewOff > off ? new Notice(NoticeKind.Crew, "엔지니어 완성", "전력 부족으로 대기") : new Notice(NoticeKind.Crew, "엔지니어 완성"));
             }
             Mining.StepMiners(dt);
             Mining.StepRefineries(dt);
@@ -164,7 +164,7 @@ namespace DeepColony.Core
             State.hqLost = true;
             if (!State.HasHq) Crew.RefundCrewQueue();
             Map.BuildRoutes();
-            if (AnyStanding) Notices.Add("본부 파괴! 남은 건물이 모두 부서지면 끝납니다");
+            if (AnyStanding) Notices.Add(new Notice(NoticeKind.Loss, "본부 파괴!", "남은 건물이 모두 부서지면 끝납니다"));
         }
 
         void StepOutcome()
@@ -185,11 +185,13 @@ namespace DeepColony.Core
                 s.vibration = 0f;
                 s.phase = Phase.Maintenance;
                 s.phaseTimer = 0f;
-                Notices.Add($"방어 성공! 광물 +{reward}");
+                Notices.Add(new Notice(NoticeKind.Defended, "방어 성공!", $"광물 +{reward}"));
                 for (int tier = 1; tier < Config.claimDefenses.Length; tier++)
                     if (s.defenses == Config.claimDefenses[tier])
-                        Notices.Add($"등급 {tier + 1} 칸을 개척할 수 있습니다 — 채굴기가 시작 칸의 {Config.tierRate[tier] / Config.tierRate[0]:0.#}배를 캡니다" +
-                            (tier >= Config.crystalMinTier ? ", 제노 결정맥에 채굴기를 짓고 깊이 파면 결정을 빨리 캡니다" : ""));
+                    {
+                        string title = $"등급 {tier + 1} 칸을 개척할 수 있습니다", rate = $"채굴량 ×{Config.tierRate[tier] / Config.tierRate[0]:0.#}";
+                        Notices.Add(tier >= Config.crystalMinTier ? new Notice(NoticeKind.Claim, title, rate, "제노 결정맥에서 결정을 빨리 캡니다") : new Notice(NoticeKind.Claim, title, rate));
+                    }
             }
         }
     }

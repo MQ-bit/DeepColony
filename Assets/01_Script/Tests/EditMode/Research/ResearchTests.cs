@@ -218,8 +218,8 @@ public class ResearchTests : SessionTestBase
         BuildAndFinish(0, 2, BuildingType.Depot);
         Run(0.1f);
         Assert.IsNull(s.Goals.GoalText);
-        Assert.AreEqual(1, s.Notices.FindAll(n => n.Contains("오래 버티세요")).Count);
+        Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("오래 버티세요")).Count);
         Run(1f);
-        Assert.AreEqual(1, s.Notices.FindAll(n => n.Contains("오래 버티세요")).Count, "마지막 알림은 한 번만");
+        Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("오래 버티세요")).Count, "마지막 알림은 한 번만");
     }
 }

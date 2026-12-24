@@ -20,7 +20,7 @@ namespace DeepColony.Core
 
         readonly GameConfig config;
         readonly GameState state;
-        readonly List<string> notices;
+        readonly List<Notice> notices;
         readonly ColonyMap map;
         readonly ResearchLab lab;
 
@@ -29,7 +29,7 @@ namespace DeepColony.Core
         int[] flank, siege;
         int plannedLayout = -1, plannedWave = -1, noticedWave = -1;
 
-        internal Swarm(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab)
+        internal Swarm(GameConfig config, GameState state, List<Notice> notices, ColonyMap map, ResearchLab lab)
         {
             this.config = config;
             this.state = state;
@@ -107,7 +107,7 @@ namespace DeepColony.Core
                 if (e.hp < e.maxHp || e.waited >= MusterTime) charge[e.dir] = true;
                 if (noticedWave == state.waveNumber) continue;
                 noticedWave = state.waveNumber;
-                notices.Add($"적이 {Dirs.Names[e.dir]}쪽에 모이고 있습니다");
+                notices.Add(new Notice(NoticeKind.Muster, $"적이 {Dirs.Names[e.dir]}쪽에 모이고 있습니다"));
             }
             foreach (var e in state.enemies)
             {

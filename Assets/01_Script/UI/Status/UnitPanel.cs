@@ -54,8 +54,8 @@ namespace DeepColony.Game
             string err = S.Lab.BuyMech(t);
             if (err != null) return err;
             bool broke = S.Lab.LevelOf(t) % ResearchLab.BreakEvery == 0, joined = S.Lab.SquadBonus > squad;
-            if (broke) S.Notices.Add($"{Names.Of(t)} 돌파! 피해 ×{ResearchLab.BreakStep}");
-            if (joined) S.Notices.Add($"혼성 편대! 모든 메카 피해 ×{ResearchLab.SquadStep}");
+            if (broke) S.Notices.Add(new Notice(NoticeKind.Boost, $"{Names.Of(t)} 돌파!", $"피해 ×{ResearchLab.BreakStep}"));
+            if (joined) S.Notices.Add(new Notice(NoticeKind.Boost, "혼성 편대!", $"모든 메카 피해 ×{ResearchLab.SquadStep}"));
             SoundManager.Play(broke || joined ? Sfx.Breakthrough : Sfx.Upgrade);
             return null;
         }

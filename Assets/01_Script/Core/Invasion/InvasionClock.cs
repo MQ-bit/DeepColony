@@ -8,10 +8,10 @@ namespace DeepColony.Core
     {
         readonly GameConfig config;
         readonly GameState state;
-        readonly List<string> notices;
+        readonly List<Notice> notices;
         readonly ColonyMap map;
 
-        internal InvasionClock(GameConfig config, GameState state, List<string> notices, ColonyMap map)
+        internal InvasionClock(GameConfig config, GameState state, List<Notice> notices, ColonyMap map)
         {
             this.config = config;
             this.state = state;
@@ -120,7 +120,7 @@ namespace DeepColony.Core
                     SpawnDue(s.phaseTimer + 1e-3f);
                     if (s.phaseTimer >= config.combatLimit && s.spawnQueue.Count == 0 && s.enemies.Count > 0)
                     {
-                        notices.Add($"{config.combatLimit:0}초 안에 다 잡지 못해 다음 무리가 겹쳐 옵니다 — 정비 시간과 방어 보상 없음");
+                        notices.Add(new Notice(NoticeKind.Loss, "다음 무리가 겹쳐 옵니다", $"{config.combatLimit:0}초 안에 다 못 잡음", "정비 시간과 방어 보상 없음"));
                         StartAlarm();
                     }
                     break;
@@ -205,7 +205,7 @@ namespace DeepColony.Core
             s.waveSize = Math.Min(config.waveCountMax, config.waveCount + (int)(minutes * config.waveCountPerMinute));
             s.waveHp = config.waveHp * (float)Math.Pow(config.waveHpGrowth, minutes);
             foreach (var m in s.miners) m.alarmActive = 0f;
-            notices.Add($"경보! {Dirs.Text(s.waveDirs)}쪽에서 {s.waveSize}마리 접근{WaveMix()} · 적 체력 ×{HpScale:0.#}");
+            notices.Add(new Notice(NoticeKind.Alarm, $"경보! {Dirs.Text(s.waveDirs)}쪽에서 {s.waveSize}마리 접근", WaveFacts()));
         }
 
         void StartCombat()
@@ -222,7 +222,7 @@ namespace DeepColony.Core
                     s.waveDirs[i % s.waveDirs.Length], s.waveHp, i * config.spawnInterval, Evolution.IsElite(i, total, elites));
             s.phase = Phase.Combat;
             s.phaseTimer = 0f;
-            if (extra > 0) notices.Add($"채굴 소음으로 {Names.Of(MonsterType.Nibbler)} {extra}마리 추가");
+            if (extra > 0) notices.Add(new Notice(NoticeKind.Muster, "채굴 소음에 적이 더 몰려옵니다", $"{Names.Of(MonsterType.Nibbler)} +{extra}"));
         }
 
         // 느린 놈이 떼보다 먼저 나와 길에서 추월당하지 않게 뒤에서부터 채운다
@@ -240,14 +240,17 @@ namespace DeepColony.Core
         int CountInWave(MonsterType type) => state.waveNumber < config.waveShareFrom[(int)type] ? 0
             : (int)(state.waveSize * config.waveShare[(int)type] + 0.5f);
 
-        string WaveMix()
+        string[] WaveFacts()
         {
             int spitters = CountInWave(MonsterType.Spitter), stompers = CountInWave(MonsterType.Stomper), flappers = CountInWave(MonsterType.Flapper);
             int elites = Evolution.ElitesIn(state.waveSize, Evolution.StageOf(state.waveNumber));
-            return (flappers > 0 ? $" · {Names.Of(MonsterType.Flapper)} {flappers}" : "") +
-                (spitters > 0 ? $" · {Names.Of(MonsterType.Spitter)} {spitters}" : "") +
-                (stompers > 0 ? $" · {Names.Of(MonsterType.Stomper)} {stompers}" : "") +
-                (elites > 0 ? $" · 정예 {elites}" : "");
+            var facts = new List<string>();
+            if (flappers > 0) facts.Add($"{Names.Of(MonsterType.Flapper)} {flappers}");
+            if (spitters > 0) facts.Add($"{Names.Of(MonsterType.Spitter)} {spitters}");
+            if (stompers > 0) facts.Add($"{Names.Of(MonsterType.Stomper)} {stompers}");
+            if (elites > 0) facts.Add($"정예 {elites}");
+            facts.Add($"적 체력 ×{HpScale:0.#}");
+            return facts.ToArray();
         }
     }
 }

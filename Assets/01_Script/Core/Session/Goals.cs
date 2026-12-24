@@ -8,10 +8,10 @@ namespace DeepColony.Core
     {
         readonly GameConfig config;
         readonly GameState state;
-        readonly List<string> notices;
+        readonly List<Notice> notices;
         readonly Crew crew;
 
-        internal Goals(GameConfig config, GameState state, List<string> notices, Crew crew)
+        internal Goals(GameConfig config, GameState state, List<Notice> notices, Crew crew)
         {
             this.config = config;
             this.state = state;
@@ -43,7 +43,7 @@ namespace DeepColony.Core
         {
             if (state.goal >= Steps.Length) return;
             while (state.goal < Steps.Length && Steps[state.goal].done(this)) state.goal++;
-            if (state.goal == Steps.Length) notices.Add("이제 오래 버티세요. 생존 시간이 기록입니다");
+            if (state.goal == Steps.Length) notices.Add(new Notice(NoticeKind.Info, "이제 오래 버티세요", "생존 시간이 기록입니다"));
         }
     }
 }

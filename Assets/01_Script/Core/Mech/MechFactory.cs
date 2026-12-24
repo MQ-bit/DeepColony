@@ -9,13 +9,13 @@ namespace DeepColony.Core
     {
         readonly GameConfig config;
         readonly GameState state;
-        readonly List<string> notices;
+        readonly List<Notice> notices;
         readonly ColonyMap map;
         readonly Crew crew;
         readonly PowerGrid power;
         readonly ResearchLab lab;
 
-        internal MechFactory(GameConfig config, GameState state, List<string> notices, ColonyMap map, Crew crew, PowerGrid power, ResearchLab lab)
+        internal MechFactory(GameConfig config, GameState state, List<Notice> notices, ColonyMap map, Crew crew, PowerGrid power, ResearchLab lab)
         {
             this.config = config;
             this.state = state;
@@ -132,7 +132,7 @@ namespace DeepColony.Core
                 state.mechs.Add(m);
                 m.enabled = power.PowerCommitted() <= power.PowerSupply;
                 m.starved = !m.enabled;
-                notices.Add(m.enabled ? $"{Names.Of(t)} 출격" : $"{Names.Of(t)} 출격 — 전력 부족으로 대기");
+                notices.Add(m.enabled ? new Notice(NoticeKind.Mech, $"{Names.Of(t)} 출격") : new Notice(NoticeKind.Mech, $"{Names.Of(t)} 출격", "전력 부족으로 대기"));
             }
             foreach (var m in state.mechs)
             {

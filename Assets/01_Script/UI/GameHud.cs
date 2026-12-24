@@ -8,10 +8,7 @@ namespace DeepColony.Game
     // 배치는 Hud.uxml, 모양은 Hud.tss에 있다. 여기서는 묶음들을 만들고 갱신 때를 정한다
     public class GameHud : MonoBehaviour
     {
-        // 알림은 글이 길수록 오래 띄운다
-        const long ToastMs = 1400, ToastMsPerLetter = 30;
         const long RankUpMs = 1800;
-        const int MaxToasts = 2;
         // 매 프레임 글자를 새로 만들면 웹 빌드에서 GC가 잦아진다
         const float RefreshSeconds = 0.1f;
 
@@ -22,6 +19,7 @@ namespace DeepColony.Game
         VisualElement map, toasts;
         Label goal, hint, rankUp;
         readonly MiniMap miniMap = new MiniMap();
+        NoticeStack notices;
         TopBar topBar;
         AlertPanel alerts;
         CombatPanel combat;
@@ -54,6 +52,7 @@ namespace DeepColony.Game
             Root = doc.rootVisualElement.Q("hud");
             map = Root.Q("map");
             toasts = Root.Q("toasts");
+            notices = new NoticeStack(this);
             goal = Root.Q<Label>("goal");
             hint = Root.Q<Label>("hint");
             rankUp = Root.Q<Label>("rankUp");
@@ -78,21 +77,12 @@ namespace DeepColony.Game
             screens = new GameScreens(this);
         }
 
-        public void Toast(string text)
-        {
-            for (int i = toasts.childCount - 1; i >= 0; i--)
-                if (((Label)toasts[i]).text == text) toasts.RemoveAt(i);
-            var label = new Label(text) { pickingMode = PickingMode.Ignore };
-            label.AddToClassList("toast");
-            toasts.Add(label);
-            if (toasts.childCount > MaxToasts) toasts.RemoveAt(0);
-            label.schedule.Execute(label.RemoveFromHierarchy).StartingIn(ToastMs + ToastMsPerLetter * text.Length);
-        }
+        public void Toast(Notice notice) => notices.Add(notice);
 
         /// <summary>명령이 거절된 이유를 알린다.</summary>
         public void Reject(string reason)
         {
-            Toast(reason);
+            Toast(new Notice(NoticeKind.Blocked, reason));
             SoundManager.Play(Sfx.Fail);
         }
 
@@ -103,18 +93,19 @@ namespace DeepColony.Game
             foreach (Research r in Enum.GetValues(typeof(Research)))
                 if (S.Config.researchRank[(int)r] == shownRank) opened += $"\n<size=17><color=#ffffff>새 업그레이드: {Names.Of(r)}</color></size>";
             rankUp.text = $"채굴 등급 {shownRank}!  광물 ×{S.Config.rankBonus}{opened}";
-            ShowBanner();
+            ShowBanner(false);
         }
 
         void AnnounceStage()
         {
             shownStage = Evolution.StageOf(St.waveNumber);
             rankUp.text = $"<color=#ff6a5a>적 무리가 강해졌습니다: {Evolution.NameOf(shownStage)}</color>\n<size=17><color=#ffffff>크고 단단한 정예가 {100f * Evolution.EliteShare(shownStage):0}% 섞여 옵니다</color></size>";
-            ShowBanner();
+            ShowBanner(true);
         }
 
-        void ShowBanner()
+        void ShowBanner(bool bad)
         {
+            rankUp.EnableInClassList("rank-up-bad", bad);
             rankUp.RemoveFromClassList("hidden");
             HudPanel.Pulse(rankUp);
             hideRankUp.ExecuteLater(RankUpMs);
@@ -138,7 +129,7 @@ namespace DeepColony.Game
                 shownRank = St.mineRank;
                 shownStage = Evolution.StageOf(St.waveNumber);
                 hurtUntil = 0f;
-                toasts.Clear();
+                notices.Clear();
                 rankUp.AddToClassList("hidden");
                 menu.Forget();
                 card.Forget();

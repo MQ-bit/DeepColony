@@ -38,7 +38,7 @@ public class MechTests : SessionTestBase
         Assert.IsTrue(s.Map.BuildingAt(mx, my) == null && !s.Map.IsReservedCell(mx, my), "시설·본부 밖 빈 칸에서 나온다");
         var c = s.Map.BuildingCenter(bay);
         Assert.Less(ColonyMap.Dist(m.x, m.z, c.x, c.z), 6f, "메카 공장 바로 옆");
-        Assert.Contains("레인저 출격", s.Notices);
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "레인저 출격"));
         Assert.AreEqual(2, s.Power.PowerUsed, "메카 공장만 쓴다");
     }
 
@@ -64,7 +64,7 @@ public class MechTests : SessionTestBase
         Assert.AreEqual(crew + stats.crew, s.State.crew);
         Assert.AreEqual(total, s.Crew.CrewTotal, "메카에 탄 엔지니어도 상한에 들어 있었으므로 전체 수는 그대로다");
         Assert.AreEqual(crystals + stats.crystal / 2, s.State.crystals);
-        Assert.IsFalse(s.Notices.Exists(n => n.Contains("파괴")), "해체는 파괴로 알리지 않는다");
+        Assert.IsFalse(s.Notices.Exists(n => n.ToString().Contains("파괴")), "해체는 파괴로 알리지 않는다");
     }
 
     [Test]
@@ -98,7 +98,7 @@ public class MechTests : SessionTestBase
         Run(0.2f);
         Assert.IsFalse(m.dismantling || m.moving);
         Assert.IsTrue(s.State.mechs.Contains(m));
-        Assert.IsTrue(s.Notices.Exists(n => n.Contains("해체 취소")));
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString().Contains("해체 취소")));
     }
 
     [Test]
@@ -126,7 +126,7 @@ public class MechTests : SessionTestBase
         Run(2f);
         Assert.IsTrue(s.State.mechs.Contains(m));
         Assert.IsFalse(m.dismantling);
-        Assert.IsTrue(s.Notices.Exists(notice => notice.Contains("길이 없습니다")));
+        Assert.IsTrue(s.Notices.Exists(notice => notice.ToString().Contains("길이 없습니다")));
     }
 
     [Test]
@@ -214,7 +214,7 @@ public class MechTests : SessionTestBase
         Run(1f);
         Assert.IsFalse(s.State.mechs.Contains(bastion));
         Assert.AreEqual(crew, s.State.crew, "파괴된 메카의 인원은 돌아오지 않는다");
-        Assert.Contains("가디언 파괴 — 엔지니어 2기 손실", s.Notices);
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "가디언 파괴 — 잃은 엔지니어 2기"));
         Run(1f);
         Assert.Greater(e.z, -13f, "막던 메카가 사라지면 다시 움직인다");
     }
