@@ -189,7 +189,7 @@ namespace DeepColony.Core
                 for (int tier = 1; tier < Config.claimDefenses.Length; tier++)
                     if (s.defenses == Config.claimDefenses[tier])
                         Notices.Add($"등급 {tier + 1} 칸을 개척할 수 있습니다 — 채굴기가 시작 칸의 {Config.tierRate[tier] / Config.tierRate[0]:0.#}배를 캡니다" +
-                            (tier >= Config.crystalMinTier ? ", 제노 결정맥은 광물 없이 결정을 캡니다" : ""));
+                            (tier >= Config.crystalMinTier ? ", 제노 결정맥에 채굴기를 짓고 깊이 파면 결정을 빨리 캡니다" : ""));
             }
         }
     }

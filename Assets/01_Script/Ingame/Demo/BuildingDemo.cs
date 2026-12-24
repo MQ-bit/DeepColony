@@ -74,7 +74,7 @@ namespace DeepColony.Game
             }
             labels.Add(("본부", view.Stage.Hq));
             labels.Add(("채굴기 (광맥)", view.Stage.AreaCenter(Ox + 12, Oy + 4, 2, 2)));
-            labels.Add(("결정 채굴기", view.Stage.AreaCenter(Ox + 14, Oy + 8, 2, 2)));
+            labels.Add(("결정맥 위 채굴기", view.Stage.AreaCenter(Ox + 14, Oy + 8, 2, 2)));
             labels.Add(("채굴기 · 트럭", view.Stage.AreaCenter(Ox + 19, Oy + 6, 2, 2)));
             labels.Add(("광맥", view.Stage.AreaCenter(Ox + 2, Oy + 12, 2, 2)));
 

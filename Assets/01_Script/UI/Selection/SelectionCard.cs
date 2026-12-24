@@ -12,7 +12,7 @@ namespace DeepColony.Game
         readonly BuildMenu menu;
         readonly SquadCard squad;
         readonly VisualElement card;
-        VisualElement lines, actions;
+        VisualElement lines, statRow, actions;
         // 이 값이 달라질 때만 요소를 다시 만들고, 그 사이에는 글자와 막대만 고친다
         string cardShape;
         Selection seen;
@@ -62,6 +62,7 @@ namespace DeepColony.Game
             cardShape = shape;
             Show(card, shape != "");
             card.EnableInClassList("card-squad", seen.kind == SelKind.Mech);
+            card.EnableInClassList("card-rare", cell && S.Ore.DepositAt(gx, gy) == Deposit.Crystal);
             Rebuild(card, () =>
             {
                 switch (seen.kind)
@@ -71,7 +72,7 @@ namespace DeepColony.Game
                     case SelKind.Mech: squad.Build(card); break;
                     case SelKind.Cell when miner != null: MinerCard(miner); break;
                     case SelKind.Cell when building != null: BuildingCard(building); break;
-                    case SelKind.Cell when menu.Hovered != null: PlanCard(menu.Hovered); break;
+                    case SelKind.Cell when menu.Hovered != null: PlanCard(menu.Hovered, gx, gy); break;
                     case SelKind.Cell: GroundCard(gx, gy, ground); break;
                 }
             });
@@ -89,10 +90,24 @@ namespace DeepColony.Game
             var body = Box(card, "screen card-body");
             if (thumb != null) Thumb(body, thumb);
             lines = Box(body, "card-lines");
+            statRow = null;
             actions = Box(card, "card-actions");
         }
 
-        void Line(Func<string> text) => Text(lines, "line", text);
+        Label Line(Func<string> text) => Text(lines, "line", text);
+
+        // 카드 맨 위에 두는 한 줄. 무엇을 하는 것인지부터 읽히게 한다
+        void Role(string text) => Text(lines, "line role", () => text);
+
+        /// <summary>수치 한 칸. tone은 얻는 값이면 gain, 드는 값이면 cost.</summary>
+        VisualElement Stat(string name, Func<string> value, string tone = "plain")
+        {
+            statRow ??= Box(lines, "stats");
+            var stat = Box(statRow, "stat");
+            Text(stat, "stat-name", () => name);
+            Text(stat, "stat-value " + tone, value);
+            return stat;
+        }
 
         void Queue(int count, Func<int, string> thumb, Func<float> progress, Action<int> cancel)
         {
@@ -134,10 +149,22 @@ namespace DeepColony.Game
 
         // ───── 선택한 것마다의 카드 ─────
 
-        void PlanCard(BuildMenu.Plan p)
+        void PlanCard(BuildMenu.Plan p, int gx, int gy)
         {
             Card(p.thumb, () => p.name, () => $"<color=#a3adc8>{p.w}×{p.h}칸, {p.time:0.#}초</color>");
-            Line(() => p.effect);
+            if (p.type is BuildingType type)
+            {
+                Role(RoleOf(type));
+                BuildingStats(type, 1, null);
+            }
+            else
+            {
+                bool crystal = S.Ore.DepositAt(gx, gy) == Deposit.Crystal;
+                Role(MinerRole(crystal));
+                Stat("얻는 것", () => YieldText(gx, gy), "gain");
+                Stat("진동", () => $"+{S.Map.BaseNoise(S.Map.RegionOfCell(gx, gy)):0.##}/초", "cost");
+                if (crystal) DeepCrystal();
+            }
             Line(() => p.rocks() ? "<color=#ff5544>진하게 표시한 돌을 먼저 캐야 합니다</color>" : !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p));
             Line(() => Powered(p) ? "" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
         }
@@ -159,21 +186,34 @@ namespace DeepColony.Game
             {
                 bool rock = S.Ore.RockAt(gx, gy) > 0f;
                 Card(null, () => rock ? "페라이트" : "암반 대지");
-                if (rock) Line(() => $"남은 광물 {S.Ore.RockAt(gx, gy) * S.Lab.MineGain:0}");
-                Line(() => rock ? "노는 엔지니어가 다 캐면 이 자리에 지을 수 있습니다" : "위에는 지을 수 없습니다");
+                Role(rock ? "캐면 광물이 나오는 돌입니다. 노는 엔지니어가 다 캐면 이 자리에 지을 수 있습니다" : "위에는 지을 수 없습니다");
                 if (!rock) return;
+                Stat("남은 광물", () => $"{S.Ore.RockAt(gx, gy) * S.Lab.MineGain:0}", "gain");
                 bool Digging() => S.Ore.HarvestCell == gy * S.Map.GridSide + gx;
                 Act(actions, "ore", () => Digging() ? "캐는 중" : "먼저 캐기", () => Do(S.Mining.MineFirst(gx, gy)), () => !Digging());
                 return;
             }
             int region = S.Map.RegionOfCell(gx, gy);
             var deposit = S.Ore.DepositAt(gx, gy);
-            Card(null, () => deposit == Deposit.Vein ? "황금 페라이트" : deposit == Deposit.Crystal ? "제노 결정맥" : "빈 자리",
+            Card(null, () => deposit == Deposit.Vein ? "황금 페라이트" : deposit == Deposit.Crystal ? $"<color={Rare}>제노 결정맥</color>" : "빈 자리",
                 () => $"<color=#a3adc8>칸 {RegionName(region)}</color>");
-            if (deposit == Deposit.Vein) Line(() => $"채굴기 생산 ×{S.Map.VeinBonus(region)}. 다른 시설은 못 짓습니다");
-            if (deposit == Deposit.Crystal) Line(() => "결정 채굴기만 지을 수 있습니다");
-            Line(() => CanMineAround(gx, gy) ? $"채굴기를 놓으면 {YieldText(gx, gy)}" : "채굴기를 놓으려면 2×2칸이 비어야 합니다");
-            Line(() => S.Power.HasPowerAt(gx, gy, 1, 1) ? $"남은 전력 {S.Power.PowerSupply - S.Power.PowerCommitted()}" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
+            Role(deposit == Deposit.Vein ? "채굴기가 광물을 더 많이 캐는 광맥입니다. 다른 시설은 못 짓습니다"
+                : deposit == Deposit.Crystal ? "칸마다 한 곳뿐인 귀한 땅입니다. 채굴기를 짓고 깊이 파면 결정을 빨리 캡니다"
+                : "시설을 지을 수 있는 빈 땅입니다");
+            if (deposit == Deposit.Vein) Stat("채굴기 생산", () => $"×{S.Map.VeinBonus(region)}", "gain");
+            if (deposit == Deposit.Crystal) DeepCrystal();
+            var gain = Stat("채굴기를 놓으면", () => YieldText(gx, gy), "gain");
+            var left = Stat("남은 전력", () => $"{S.Power.PowerSupply - S.Power.PowerCommitted()}");
+            var noRoom = Line(() => "<color=#ffa838>채굴기를 놓으려면 2×2칸이 비어야 합니다</color>");
+            var noPower = Line(() => "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
+            Bind(() =>
+            {
+                bool room = CanMineAround(gx, gy), power = S.Power.HasPowerAt(gx, gy, 1, 1);
+                Show(gain, room);
+                Show(noRoom, !room);
+                Show(left, power);
+                Show(noPower, !power);
+            });
         }
 
         string RegionName(int region)
@@ -186,17 +226,23 @@ namespace DeepColony.Game
         {
             var r = St.regions[region];
             Card(null, () => $"칸 {RegionName(region)}", () => $"<color=#a3adc8>등급 {r.tier + 1}</color>");
-            Line(() => S.Map.LandscapeOf(region) switch
+            var land = S.Map.LandscapeOf(region);
+            Role(land switch
             {
-                Landscape.Plain => "평원 · 넓은 건설 부지",
-                Landscape.Ridge => $"암릉 · 채굴 진동 {C.ridgeNoiseScale:0%}",
-                Landscape.OreBelt => $"황금 페라이트 지대 · 광맥 생산 ×{S.Map.VeinBonus(region)}",
-                Landscape.Wreck => $"추락선 · 개척 시 광물 +{S.Map.Salvage(region)}",
-                _ => "착륙지"
+                Landscape.Plain => "넓은 건설 부지가 있는 평원입니다",
+                Landscape.Ridge => "암릉입니다. 채굴 진동이 다른 칸과 다릅니다",
+                Landscape.OreBelt => "황금 페라이트가 많은 지대입니다",
+                Landscape.Wreck => "추락선이 있습니다. 개척하면 광물을 얻습니다",
+                _ => "처음 내린 착륙지입니다"
             });
-            string crystal = r.tier >= C.crystalMinTier ? " · 제노 결정맥 1" : "";
+            if (land == Landscape.Ridge) Stat("채굴 진동", () => $"{C.ridgeNoiseScale:0%}", "cost");
+            if (land == Landscape.OreBelt) Stat("광맥 생산", () => $"×{S.Map.VeinBonus(region)}", "gain");
+            if (land == Landscape.Wreck) Stat("개척 시 광물", () => $"+{S.Map.Salvage(region)}", "gain");
             int veins = S.Ore.DepositsIn(region, Deposit.Vein).Count;
-            Line(() => $"황금 페라이트 {veins}{crystal} · 채굴 {C.tierRate[r.tier]}/초 · 진동 {S.Map.BaseNoise(region):0.##}/초");
+            Stat("황금 페라이트", () => $"{veins}곳");
+            if (r.tier >= C.crystalMinTier) Stat("제노 결정맥", () => "1곳", "rare");
+            Stat("채굴", () => $"{C.tierRate[r.tier]}/초", "gain");
+            Stat("진동", () => $"{S.Map.BaseNoise(region):0.##}/초", "cost");
             if (!S.Map.IsClaimable(region))
             {
                 Line(() => "개척한 칸과 붙어 있어야 개척할 수 있습니다");
@@ -217,15 +263,17 @@ namespace DeepColony.Game
 
         void MinerCard(Miner m)
         {
-            Card("Miner", () => m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}", () => m.Built ? RunState(m.linked, m.Active) : SiteState(m.builder, m.walk, m.build));
+            Card("Miner", () => $"채굴기 Lv{m.level}", () => m.Built ? RunState(m.linked, m.Active) : SiteState(m.builder, m.walk, m.build));
+            Role(MinerRole(m.crystal));
             Gauge(lines, "", () => 1f - m.harm / S.Lab.MaxHpOf(m), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(m) - m.harm)}/{S.Lab.MaxHpOf(m):0}");
-            if (m.crystal) Line(() => $"결정 {C.crystalMiner.crystalInterval:0.#}초마다 1개");
-            else Line(() => $"{(m.onVein ? "황금 페라이트 · " : "")}광물 +{Rate(S.Mining.OreRateOf(m))}/초");
-            if (m.level > 1) Line(() => $"결정 {C.miner.crystalInterval:0}초마다 1개");
-            Line(() => $"진동 {S.Invasion.NoiseOf(m):0.#}/초 · 전력 {S.Power.PowerOf(m)}");
-            if (!m.crystal && m.level == 1)
+            Stat(m.onVein ? "광물 (황금 페라이트)" : "광물", () => $"+{Rate(S.Mining.OreRateOf(m))}/초", "gain");
+            if (m.level > 1) Stat(m.crystal ? "결정 (제노 결정맥)" : "결정", () => $"{C.CrystalIntervalOf(m):0.#}초마다 1개", m.crystal ? "rare" : "gain");
+            else if (m.crystal) DeepCrystal();
+            Stat("진동", () => $"{S.Invasion.NoiseOf(m):0.#}/초", "cost");
+            Stat("전력", () => $"{S.Power.PowerOf(m)}", "cost");
+            if (m.level == 1)
             {
-                var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul}, 진동 ×{C.miner.upgradeNoiseMul}</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
+                var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul}, 진동 ×{C.miner.upgradeNoiseMul}, 결정 {C.CrystalIntervalOf(m):0.#}초마다</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
                 Prices(dig, C.miner.upgradeOre, 0, C.miner.upgradePower);
             }
             BuildFirst(() => !m.Built && !m.builder, () => m.order, () => S.Construction.BuildFirst(m));
@@ -237,18 +285,9 @@ namespace DeepColony.Game
             var stats = C.Of(b.type);
             bool levels = Construction.CanUpgrade(b.type);
             Card(b.type.ToString(), () => Names.Of(b.type) + (levels ? $" Lv{b.level}" : ""), () => b.Built ? RunState(b.linked, b.Active) : SiteState(b.builder, b.walk, b.build));
+            Role(RoleOf(b.type));
             Gauge(lines, "", () => 1f - b.harm / S.Lab.MaxHpOf(b), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(b) - b.harm)}/{S.Lab.MaxHpOf(b):0}");
-            Line(() => b.type switch
-            {
-                BuildingType.Gun => $"초당 {S.Lab.GunDps(b.level):0.#} 피해 · 사거리 {stats.range}",
-                BuildingType.Mortar => $"{stats.reload:0.#}초마다 반경 {stats.splash:0.#}에 {S.Lab.ShellDamage(b.level):0.#} 피해\n사거리 {stats.minRange:0.#}~{stats.range}, 나는 적은 못 맞힘",
-                BuildingType.Laser => $"한 마리에 초당 {S.Lab.LaserDps(b.level):0.#} 피해, 사거리 {stats.range}\n남는 전력으로 충전하고, 쏘면 초당 {stats.chargeUse:0.#}씩 씀",
-                BuildingType.Solar => $"지금 전력 +{S.Power.SolarOf(b)} (낮 +{S.Power.SolarPower(b.level, false)} · 밤 +{S.Power.SolarPower(b.level, true)})",
-                BuildingType.Battery => $"저장 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0} (저장소 전체) · 부족할 때 +{stats.batteryOutput}",
-                BuildingType.Cooler => $"{menu.EffectOf(b.type)} (모두 합쳐 -{100f * (1f - S.Invasion.NoiseLeft):0}%)",
-                BuildingType.Depot => $"광물 {stats.crystalOre:0}으로 결정 1개, {S.Mining.RefineTime(b.level):0.#}초마다",
-                _ => menu.EffectOf(b.type)
-            });
+            BuildingStats(b.type, b.level, b);
             if (b.type == BuildingType.Depot)
             {
                 Gauge(lines, "gauge-thin", () => b.produce / S.Mining.RefineTime(b.level));
@@ -259,7 +298,6 @@ namespace DeepColony.Game
                 Gauge(lines, "", () => b.charge / stats.chargeCapacity, () => $"충전 {Mathf.FloorToInt(b.charge)}/{stats.chargeCapacity:0}");
                 Line(() => b.Active && b.charge < stats.chargeCapacity && S.Power.GeneratedPower <= S.Power.PowerUsed ? "<color=#ffa838>남는 전력이 없어 충전하지 못함</color>" : "");
             }
-            if (S.Power.PowerOf(b) > 0) Line(() => $"전력 {S.Power.PowerOf(b)}");
             if (b.level < b.MaxLevel)
             {
                 var up = Act(actions, "upgrade", () => $"강화\n<size=11><color=#a3adc8>{UpgradeText(b)}</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
@@ -270,6 +308,89 @@ namespace DeepColony.Game
             string crystals = S.Construction.CrystalRefundOf(b) > 0 ? $", 결정 {S.Construction.CrystalRefundOf(b)}" : "";
             BuildFirst(() => !b.Built && !b.builder, () => b.order, () => S.Construction.BuildFirst(b));
             SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{Mathf.FloorToInt(b.spent / 2f)}{crystals}", () => S.Construction.DemolishBuilding(b));
+        }
+
+        const string Rare = "#d078ff";
+
+        static string MinerRole(bool crystal) => crystal
+            ? "엔지니어 한 기가 붙어 광물을 캡니다. 제노 결정맥 위라서 깊이 파면 결정을 빨리 캡니다"
+            : "엔지니어 한 기가 붙어 광물을 캡니다. 깊이 파면 결정도 조금씩 나옵니다";
+
+        // 결정맥 위에서 깊이 팠을 때 얻는 것을 보통 땅과 견주어 보여 준다
+        void DeepCrystal() => Stat("깊이 파면 결정", () => $"{C.crystalMiner.crystalInterval:0.#}초마다 1개 <size=11><color=#a3adc8>(보통 땅 {C.miner.crystalInterval:0.#}초)</color></size>", "rare");
+
+        static string RoleOf(BuildingType t) => t switch
+        {
+            BuildingType.Gun => "다가오는 적을 쏘는 기본 포탑입니다",
+            BuildingType.Mortar => "멀리 모인 적 떼에 포탄을 떨어뜨립니다. 가까운 적과 나는 적은 못 맞힙니다",
+            BuildingType.Laser => "남는 전력을 모아 두었다가 한 마리에 몰아서 쏩니다",
+            BuildingType.Solar => "전력을 만듭니다. 밤에는 덜 나옵니다",
+            BuildingType.Battery => "남는 전력을 모아 두었다가 모자랄 때 내보냅니다",
+            BuildingType.Relay => "전력 영역을 넓혀 먼 시설까지 전력을 보냅니다",
+            BuildingType.Cooler => "채굴 진동을 줄여 침공을 늦춥니다",
+            BuildingType.Radar => "침공 방향과 먼 적을 보여 줍니다. 경보도 더 일찍 울리는데, 이 시간은 한 대만 쳐 줍니다",
+            BuildingType.RepairBay => "메카를 만들고, 가까이 온 메카를 수리합니다",
+            BuildingType.Depot => "광물을 결정으로 바꿉니다",
+            BuildingType.Hq => "전력을 만들고, 엔지니어 생산과 업그레이드를 맡습니다",
+            _ => "엔지니어와 메카의 인구 상한을 늘립니다"
+        };
+
+        // b가 null이면 아직 짓지 않은 것이라 지금 상태에 딸린 칸은 뺀다
+        void BuildingStats(BuildingType t, int level, Building b)
+        {
+            var s = C.Of(t);
+            switch (t)
+            {
+                case BuildingType.Gun:
+                    Stat("피해", () => $"{S.Lab.GunDps(level):0.#}/초");
+                    Stat("사거리", () => $"{s.range}");
+                    break;
+                case BuildingType.Mortar:
+                    Stat("피해", () => $"{S.Lab.ShellDamage(level):0.#}");
+                    Stat("발사", () => $"{s.reload:0.#}초마다");
+                    Stat("폭발 반경", () => $"{s.splash:0.#}");
+                    Stat("사거리", () => $"{s.minRange:0.#}~{s.range}");
+                    break;
+                case BuildingType.Laser:
+                    Stat("피해", () => $"{S.Lab.LaserDps(level):0.#}/초");
+                    Stat("사거리", () => $"{s.range}");
+                    Stat("쏠 때 충전", () => $"-{s.chargeUse:0.#}/초", "cost");
+                    break;
+                case BuildingType.Solar:
+                    if (b != null) Stat("지금 전력", () => $"+{S.Power.SolarOf(b)}", "gain");
+                    Stat("낮", () => $"+{S.Power.SolarPower(level, false)}", "gain");
+                    Stat("밤", () => $"+{S.Power.SolarPower(level, true)}", "gain");
+                    break;
+                case BuildingType.Battery:
+                    if (b != null) Stat("저장 (저장소 전체)", () => $"{Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0}");
+                    else Stat("저장", () => $"{s.batteryCapacity:0}", "gain");
+                    Stat("부족할 때", () => $"+{s.batteryOutput}", "gain");
+                    break;
+                case BuildingType.Relay:
+                    Stat("전력 반경", () => $"{s.powerRange:0}");
+                    break;
+                case BuildingType.Cooler:
+                    Stat("채굴 진동", () => $"-{s.noiseCut * 100f:0}%", "gain");
+                    if (b != null) Stat("모두 합쳐", () => $"-{100f * (1f - S.Invasion.NoiseLeft):0}%", "gain");
+                    break;
+                case BuildingType.Radar:
+                    Stat("경보", () => $"+{s.alarmBonus}초", "gain");
+                    break;
+                case BuildingType.RepairBay:
+                    Stat("메카 수리", () => $"+{s.repairHps} HP/초", "gain");
+                    break;
+                case BuildingType.Depot:
+                    Stat("결정 1개에", () => $"광물 {s.crystalOre:0}", "cost");
+                    Stat("만드는 시간", () => $"{S.Mining.RefineTime(level):0.#}초");
+                    break;
+                case BuildingType.Hq:
+                    Stat("전력", () => $"+{C.hq.power}", "gain");
+                    break;
+                default:
+                    Stat("인구 상한", () => $"+{s.crewCap}", "gain");
+                    break;
+            }
+            if (b != null && S.Power.PowerOf(b) > 0) Stat("전력", () => $"{S.Power.PowerOf(b)}", "cost");
         }
 
         string UpgradeText(Building b) => b.type switch
@@ -313,9 +434,11 @@ namespace DeepColony.Game
                 Line(() => "남은 건물이 모두 부서지면 게임이 끝납니다");
                 return;
             }
+            Role("기지의 중심입니다. 엔지니어를 만들고, 다가오는 적을 포로 쏩니다");
             Gauge(lines, "", () => St.hp / S.Lab.HqMaxHp, () => $"{Mathf.CeilToInt(St.hp)}/{S.Lab.HqMaxHp}");
-            Line(() => $"본부 포 초당 {S.Lab.HqCannonDps:0.#} 피해 · 사거리 {C.hq.range}");
-            Line(() => $"엔지니어 {C.freeCrew}기까지는 본부가 충전합니다");
+            Stat("본부 포", () => $"{S.Lab.HqCannonDps:0.#}/초");
+            Stat("사거리", () => $"{C.hq.range}");
+            Stat("무료 충전", () => $"엔지니어 {C.freeCrew}기", "gain");
 
             var repair = Act(actions, "repair", () => St.repairCooldown > 0f ? $"수리 +{C.repairHp}  <color=#a3adc8>{Mathf.CeilToInt(St.repairCooldown)}초 뒤</color>" : $"수리 +{C.repairHp}", Repair);
             Prices(repair, C.repairCost);

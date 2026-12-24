@@ -118,7 +118,7 @@ namespace DeepColony.Core
 
         // 1.2배 같은 소수 오차가 체력 표시를 1 올리지 않도록 반올림한다
         public float HqMaxHp => (float)Math.Round(config.hq.hp * BonusOf(Research.Armor));
-        public float MaxHpOf(Miner m) => (float)Math.Round(config.Of(m).hp * BonusOf(Research.Armor));
+        public float MaxHpOf(Miner m) => (float)Math.Round(config.miner.hp * BonusOf(Research.Armor));
         public float MaxHpOf(Building b) => (float)Math.Round(config.Of(b.type).hp * BonusOf(Research.Armor));
         public float MaxHpOf(MechType t) => (float)Math.Round(config.mechs[(int)t].hp * BonusOf(t));
 

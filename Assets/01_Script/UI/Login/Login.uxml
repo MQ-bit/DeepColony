@@ -5,7 +5,7 @@
     <ui:VisualElement picking-mode="Ignore" class="title-shade" />
     <ui:VisualElement class="title-side">
       <ui:VisualElement class="title-logo" />
-      <ui:Label text="땅을 파서 기지를 키우고, 몰려오는 괴물에게서 끝까지 버티세요" class="title-line" />
+      <ui:Label text="Dig deeper. Hold out longer." class="title-line" />
       <ui:Label name="notice" text="게임이 업데이트되어 저장한 판을 이어 갈 수 없습니다.&#10;새 판으로 시작합니다." class="title-notice hidden" />
       <ui:Button name="start" text="게임 시작" class="slot main title-button title-start" />
       <ui:Button name="fresh" text="새 게임" class="slot title-button hidden" />

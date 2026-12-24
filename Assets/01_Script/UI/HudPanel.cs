@@ -177,7 +177,6 @@ namespace DeepColony.Game
         }
 
         /// <summary>이 칸에 채굴기를 놓으면 얻는 것.</summary>
-        protected string YieldText(int gx, int gy) =>
-            S.Ore.DepositAt(gx, gy) == Deposit.Crystal ? $"{C.crystalMiner.crystalInterval:0.#}초마다 결정 1개" : $"광물 +{Rate(S.Mining.OreRateAt(gx, gy))}/초";
+        protected string YieldText(int gx, int gy) => $"광물 +{Rate(S.Mining.OreRateAt(gx, gy))}/초";
     }
 }

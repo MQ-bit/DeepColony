@@ -49,7 +49,7 @@ namespace DeepColony.Game
             if (St.allOut > 0f) return;
             foreach (var m in St.miners)
             {
-                if (!m.Active || m.crystal) continue;
+                if (!m.Active) continue;
                 var label = new Label($"+{Rate(S.Mining.OreRateOf(m) * Every)}") { pickingMode = PickingMode.Ignore };
                 label.AddToClassList("popup");
                 label.style.opacity = 0f;

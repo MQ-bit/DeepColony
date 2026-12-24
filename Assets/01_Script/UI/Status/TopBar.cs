@@ -36,7 +36,7 @@ namespace DeepColony.Game
                 if (now > shown + 0.05f) Pulse(income);
                 shown = now;
             });
-            var crystal = Cell(left, "crystal", () => $"{St.crystals}", () => $"결정 {St.crystals} · 1분에 +{S.Mining.CrystalsPerMinute:0.#}\n스피터·브루트·글라이더를 잡거나 제노 결정맥에서 얻고, 결정 정제소가 광물로 만듭니다");
+            var crystal = Cell(left, "crystal", () => $"{St.crystals}", () => $"결정 {St.crystals} · 1분에 +{S.Mining.CrystalsPerMinute:0.#}\n스피터·브루트·글라이더를 잡거나 깊이 판 채굴기에서 얻고, 결정 정제소가 광물로 만듭니다\n제노 결정맥 위의 채굴기는 훨씬 빨리 캡니다");
             Text(crystal, "income", () => S.Mining.CrystalsPerMinute > 0f ? $"+{S.Mining.CrystalsPerMinute:0.#}/분" : "");
             // 돌 캐는 엔지니어는 남는 전력을 끝까지 쓰므로, 그것까지 세면 늘 꽉 찬 것처럼 보인다
             Cell(left, "power", () => $"{S.Power.PowerCommitted()}/{S.Power.PowerSupply}", PowerTip, () => S.Power.PowerCommitted() >= S.Power.PowerSupply);

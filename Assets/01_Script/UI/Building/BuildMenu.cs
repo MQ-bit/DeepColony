@@ -19,7 +19,7 @@ namespace DeepColony.Game
         // 건설 메뉴의 한 칸
         public sealed class Plan
         {
-            public string thumb, name, effect;
+            public string thumb, name;
             public float ore, time;
             public int power, crew, w, h;
             /// <summary>채굴기면 null.</summary>
@@ -95,7 +95,6 @@ namespace DeepColony.Game
                 {
                     thumb = t.ToString(),
                     name = Names.Of(t),
-                    effect = EffectOf(t),
                     ore = S.Construction.CostOf(t),
                     power = S.Power.PowerOf(t),
                     time = C.Of(t).buildTime / S.Lab.BonusOf(Research.Work),
@@ -124,19 +123,15 @@ namespace DeepColony.Game
 
         Plan MinerPlan(int gx, int gy)
         {
-            int region = S.Map.RegionOfCell(gx, gy);
-            var deposit = S.Ore.DepositAt(gx, gy);
-            bool crystal = deposit == Deposit.Crystal;
-            var stats = crystal ? C.crystalMiner : C.miner;
+            var stats = C.miner;
             return new Plan
             {
                 thumb = "Miner",
-                name = crystal ? "결정 채굴기" : "채굴기",
+                name = "채굴기",
                 ore = stats.ore,
                 power = stats.power,
                 crew = 1,
                 time = stats.buildTime / S.Lab.BonusOf(Research.Work),
-                effect = YieldText(gx, gy) + (crystal ? "" : $", 진동 +{S.Map.BaseNoise(region):0.##}/초"),
                 w = ColonyMap.MinerSize,
                 h = ColonyMap.MinerSize
             };
@@ -148,26 +143,6 @@ namespace DeepColony.Game
             if (Hovered == null) return;
             var (x, y) = Hovered.spot();
             Game.View.Markers.PreviewArea(x, y, Hovered.w, Hovered.h, Hovered.fits());
-        }
-
-        public string EffectOf(BuildingType t)
-        {
-            var b = C.Of(t);
-            switch (t)
-            {
-                case BuildingType.Gun: return $"초당 {S.Lab.GunDps(1):0.#} 피해, 사거리 {b.range}";
-                case BuildingType.Mortar: return $"{b.reload:0.#}초마다 떼에 {S.Lab.ShellDamage(1):0.#} 피해, 사거리 {b.minRange:0.#}~{b.range}. 나는 적은 못 맞힘";
-                case BuildingType.Laser: return $"남는 전력을 모아 한 마리에 초당 {S.Lab.LaserDps(1):0.#} 피해, 사거리 {b.range}";
-                case BuildingType.Solar: return $"전력 낮 +{S.Power.SolarPower(1, false)} · 밤 +{S.Power.SolarPower(1, true)}";
-                case BuildingType.Battery: return $"남는 전력 {b.batteryCapacity:0} 저장, 부족할 때 +{b.batteryOutput}";
-                case BuildingType.Relay: return $"전력 영역을 반경 {b.powerRange:0}만큼 넓힘";
-                case BuildingType.Cooler: return $"채굴 진동 -{b.noiseCut * 100f:0}%, 침공이 늦게 옴";
-                case BuildingType.Radar: return $"경보 +{b.alarmBonus}초 (한 번만), 침공 방향·먼 적 표시";
-                case BuildingType.RepairBay: return $"메카 생산, 가까운 메카 수리 (+{b.repairHps} HP/초)";
-                case BuildingType.Depot: return $"광물 {b.crystalOre:0}으로 결정 1개, {S.Mining.RefineTime(1):0.#}초마다";
-                case BuildingType.Hq: return $"전력 +{C.hq.power}, 엔지니어 생산과 업그레이드";
-                default: return $"엔지니어, 메카 인구 상한 +{b.crewCap}";
-            }
         }
     }
 }

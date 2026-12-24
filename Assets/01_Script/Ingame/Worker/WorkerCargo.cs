@@ -48,8 +48,25 @@ namespace DeepColony.Game
         // 돌을 캐는 로봇과 채굴기를 맡은 로봇이 캔 것을 나른다
         public static bool Digs(WorkerBot bot) => bot.job is string || (bot.job is Miner m && m.Built);
 
+        /// <summary>현장에 닿아 짓고 있는 로봇.</summary>
+        public static bool Builds(WorkerBot bot) =>
+            bot.job is Miner m ? !m.Built && m.builder && m.walk <= 0f : bot.job is Building b && !b.Built && b.builder && b.walk <= 0f;
+
+        /// <summary>드릴 끝으로 현장을 지진다. 두 박자 지지고 한 박자 쉬며, 몸이 앞으로 쏠리는 만큼을 돌려준다.</summary>
+        public Vector3 Weld(WorkerBot bot, Vector3 look)
+        {
+            float seed = bot.t.GetInstanceID() * 0.07f;
+            if (Mathf.Repeat(Time.time + seed, 1.5f) > 1f) return Vector3.zero;
+            var ahead = look.normalized;
+            var tip = (bot.auger ? bot.auger.position : bot.t.position + Vector3.up * 0.6f) + ahead * 0.5f;
+            if (Every(0.12f, seed)) fx.Sparks(tip, 2, 4f, FlashColor);
+            if (Every(0.36f, seed)) fx.Spawn(FxKind.Flash, tip, 0.12f, 0.9f, WeldColor);
+            if (Every(0.9f, seed)) bursts.Puff(bot.t.position + Vector3.up * 0.2f, 0.7f);
+            return ahead * (0.06f + 0.06f * Mathf.Sin(Time.time * 18f));
+        }
+
         static (Color chip, Color tint) OreOf(WorkerBot bot) =>
-            bot.job is string dig && dig.StartsWith(VeinJob) ? (OreChip, OreTint) : !(bot.job is Miner m) ? (StoneChip, StoneTint) : m.crystal ? (CrystalColor, CrystalTint) : (OreChip, OreTint);
+            bot.job is string dig && dig.StartsWith(VeinJob) ? (OreChip, OreTint) : !(bot.job is Miner m) ? (StoneChip, StoneTint) : m.crystal && m.level > 1 ? (CrystalColor, CrystalTint) : (OreChip, OreTint);
 
         // 본부 정면에서만 받는다. 아무 벽이나 받으면 바로 옆 돌은 나르는 모습 없이 던져 넣게 된다
         public (Vector2Int site, (int w, int h) size) DropSite()
