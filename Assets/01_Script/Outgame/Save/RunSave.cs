@@ -18,6 +18,8 @@ namespace DeepColony.Game
         static float best;
         static bool sending;
 
+        /// <summary>서버의 저장을 받아 봤는지. 받지 못한 채 새 판을 열면 새 판이 서버의 판을 덮어쓴다.</summary>
+        public static bool Loaded { get; private set; }
         public static bool Exists => latest != null;
         /// <summary>이어 할 판의 생존 시간.</summary>
         public static float Survived { get; private set; }
@@ -38,6 +40,7 @@ namespace DeepColony.Game
             var state = Read(body);
             latest = state == null ? null : body;
             Survived = state?.survived ?? 0f;
+            Loaded = true;
             return null;
         }
 
