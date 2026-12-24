@@ -77,7 +77,7 @@ namespace DeepColony.Game
             if (!s.State.hqLost || hqView == null) return;
             Kill(hqView);
             hqView = null;
-            SoundManager.Play(Sfx.HqDown);
+            SoundManager.Play(Sfx.Alarm);
             float side = ColonyMap.HqSize * s.Config.cellSize * 0.35f;
             for (int i = 0; i < 5; i++) bursts.Collapse(stage.Hq + (i == 4 ? Vector3.up * 2f : Quaternion.Euler(0f, i * 90f + 45f, 0f) * Vector3.forward * side));
         }
