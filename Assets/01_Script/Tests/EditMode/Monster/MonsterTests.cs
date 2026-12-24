@@ -68,7 +68,7 @@ public class MonsterTests : SessionTestBase
         Monster(MonsterType.Stomper, 26f, 0f, 5f);
         Assert.IsNull(s.Battle.EmergencyFire(25f, 0f));
         Assert.AreEqual(1 + 2, s.State.crystals, "스피터 1, 브루트 2, 러너는 없음");
-        Assert.Contains("브루트 처치 — 결정 +2", s.Notices);
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "브루트 처치 — 결정 +2"));
         Spawn(MechType.Kestrel, 12f, 0f);
         Monster(MonsterType.Spitter, 18f, 0f, 1f);
         Run(0.5f);
@@ -110,7 +110,7 @@ public class MonsterTests : SessionTestBase
         Assert.AreEqual(z, e.z, 0.001f, "쏘는 동안 멈춘다");
         Run(26f);
         Assert.IsFalse(s.State.buildings.Contains(solar));
-        Assert.Contains("태양광 패널 파괴", s.Notices);
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "태양광 패널 파괴"));
         Assert.Less(s.State.ore, income + 29f * 3f * s.Config.rockRate + 1f, "파괴는 환급이 없다");
         Assert.Less(e.z, z, "부순 뒤 다시 전진한다");
     }

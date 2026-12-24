@@ -98,11 +98,11 @@ public class PowerTests : SessionTestBase
         BuildAndFinish(0, 0, BuildingType.Solar);
         Assert.IsFalse(s.Day.IsNight);
         Run(s.Config.dayLength - s.Config.nightWarn - s.State.time + 0.5f);
-        Assert.Contains("10초 뒤 밤이 됩니다", s.Notices);
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "10초 뒤 밤이 됩니다"));
         Run(s.Config.nightWarn);
         Assert.IsTrue(s.Day.IsNight);
         Assert.AreEqual(6 + s.Config.Of(BuildingType.Solar).solarNight, s.Power.PowerSupply);
-        Assert.Contains("밤이 되었습니다 — 태양광 출력 감소", s.Notices);
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "밤이 되었습니다 — 태양광 출력 감소"));
         Run(s.Config.nightLength);
         Assert.IsFalse(s.Day.IsNight);
         Assert.AreEqual(6 + s.Config.Of(BuildingType.Solar).solarDay, s.Power.PowerSupply);

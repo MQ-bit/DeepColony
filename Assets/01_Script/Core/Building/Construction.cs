@@ -9,7 +9,7 @@ namespace DeepColony.Core
     {
         readonly GameConfig config;
         readonly GameState state;
-        readonly List<string> notices;
+        readonly List<Notice> notices;
         readonly ColonyMap map;
         readonly OreField ore;
         readonly Crew crew;
@@ -17,7 +17,7 @@ namespace DeepColony.Core
         readonly MechFactory factory;
         readonly ResearchLab lab;
 
-        internal Construction(GameConfig config, GameState state, List<string> notices, ColonyMap map, OreField ore, Crew crew, PowerGrid power, MechFactory factory, ResearchLab lab)
+        internal Construction(GameConfig config, GameState state, List<Notice> notices, ColonyMap map, OreField ore, Crew crew, PowerGrid power, MechFactory factory, ResearchLab lab)
         {
             this.config = config;
             this.state = state;
@@ -253,7 +253,7 @@ namespace DeepColony.Core
             if (salvage > 0)
             {
                 state.ore += salvage;
-                notices.Add($"추락선 잔해 회수! 광물 +{salvage}");
+                notices.Add(new Notice(NoticeKind.Salvage, "추락선 잔해 회수!", $"광물 +{salvage}"));
             }
             return null;
         }

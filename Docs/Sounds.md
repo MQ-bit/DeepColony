@@ -11,7 +11,7 @@
 
 - `Ingame/Sound/SoundManager.cs`가 모든 소리를 맡는 싱글톤이다. 소리를 낼 곳에서 `SoundManager.Play(Sfx.Gun)`처럼 부른다. 경보, 방어 성공, 완공, 채굴 등급, 적 집결처럼 게임 상태로 알 수 있는 소리는 매니저가 직접 알아챈다.
 - 효과음은 `Assets/05_Audio/Resources/Sfx/`에 있고 `Sfx` 이름과 파일 이름이 같다. 소리를 바꾸려면 같은 이름으로 파일을 덮어쓴다.
-- 음악은 `Ingame/Sound/Playlist.cs`가 목록 순서대로 이어서 튼다. 상황이 바뀌면 멈춘 곡의 멈춘 자리부터 잇는다. 곡과 음량은 `SoundManager`의 `Calm`, `Battle`에 있다.
+- 음악은 `Ingame/Sound/Playlist.cs`가 무작위로 튼다. 곡이 끝나거나 평시와 전투가 바뀔 때마다 방금 튼 곡이 아닌 곡을 고른다. 곡과 음량은 `SoundManager`의 `Calm`, `Battle`에 있다.
 - M 키로 소리를 끄고 켠다. 설정은 저장된다.
 
 | 소리 | 파일 | 원본 | 받은 곳(OpenGameArt) |
@@ -40,7 +40,7 @@
 | 엔지니어 완성 | EngineerOut | sfx_08a | 60 CC0 Sci-Fi SFX |
 | 본부 수리·칸 개척 성공 | Success | confirmation_003 | Kenney Interface Sounds |
 | 철거 | Demolish | metal_sheet_03 | 100 CC0 metal and wood SFX |
-| 본부 파괴 | HqDown | Earth Spell Impact 5 | 150 Combat Sound Effects |
+| 본부 파괴(지금은 쓰지 않음) | HqDown | Earth Spell Impact 5 | 150 Combat Sound Effects |
 | 침공 경보 | Alarm | alarm_0(세 번 이어 붙임) | Short alarm |
 | 적 집결 경고 | Muster | horde_war_drums_by_william_hector(앞 3초) | Horde War Drums loop |
 | 채굴 등급 상승 | RankUp | achievement | Achievement |
@@ -60,6 +60,7 @@
 ## 아직 없는 소리
 
 - 박격포 발사: 본부 기본포 소리를 빌려 쓴다.
+- 본부 파괴: 침공 경보 소리를 빌려 쓴다.
 - 본부 피격, 전력 부족: 아직 고르지 않았다.
 - 공격 명령: 넣지 않기로 했다.
 - 채굴기 가동, 밤·낮 전환: 3순위라 나중에 정한다.
@@ -104,7 +105,7 @@
 | 업그레이드 구매 | 1 | 연구나 유닛 단계를 올렸을 때 | 짧게 올라가는 음 | 본부에서 할 일 |
 | 본부 수리·칸 개척 성공 | 2 | 두 버튼이 성공했을 때 | 짧은 성공음 | 본부에서 할 일, 철거와 칸 개척 |
 | 건물 파괴 | 1 | 몬스터가 건물을 부쉈을 때 | 무너지는 폭발 | 건물 파괴, 본부 파괴와 게임 오버 |
-| 본부 파괴 | 1 | 처음 본부의 체력이 0이 될 때. 추가 본부는 건물 파괴 소리를 쓴다 | 건물보다 크고 긴 폭발 | 본부 파괴와 게임 오버 |
+| 본부 파괴 | 1 | 처음 본부의 체력이 0이 될 때. 추가 본부는 건물 파괴 소리를 쓴다 | 침공 경보와 같은 경고음 | 본부 파괴와 게임 오버 |
 
 ## 알림
 

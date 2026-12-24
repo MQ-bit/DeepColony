@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using DeepColony.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -8,20 +9,52 @@ namespace DeepColony.Game
     // 위쪽의 자원, 본부 체력, 시계와 침공 막대
     public class TopBar : HudPanel
     {
-        readonly VisualElement threat, threatFill, threatCounter, toasts;
+        // 인덱스 = MonsterType. aim은 무리가 역할을 나누기 시작한 뒤에만 맞는 말이다
+        static readonly (string trait, string about, string aim, string counter)[] Foes =
+        {
+            ("몰려옴", "떼로 몰려와 본부에 부딪칩니다\n길을 막은 시설은 물어뜯습니다", "", "인페르노, 가디언"),
+            ("원거리", "멀리서 산성액을 쏩니다", "포탑을 찾아가고, 박격포부터 노립니다", "레인저"),
+            ("단단함", "느리지만 아주 단단하고 세게 때립니다", "닿는 포탑 가운데 가장 센 것부터 부숩니다", "레인저"),
+            ("공중", "절벽과 시설 위로 곧장 날아옵니다\n박격포로는 맞히지 못합니다", "일부는 전력 시설을 노립니다", "레인저, 기관포"),
+        };
+
+        readonly VisualElement threat, threatFill, threatCounter, wave;
         readonly Label threatText, threatValue, threatCount, threatUnit;
+        (GameSession game, int number) shownWave;
 
         public TopBar(GameHud hud) : base(hud)
         {
             threat = hud.Root.Q("threat");
             threatFill = hud.Root.Q("threatFill");
-            toasts = hud.Root.Q("toasts");
+            wave = hud.Root.Q("wave");
             threatText = hud.Root.Q<Label>("threatText");
             threatValue = hud.Root.Q<Label>("threatValue");
             threatCounter = hud.Root.Q("threatCounter");
             threatCount = hud.Root.Q<Label>("threatCount");
             threatUnit = hud.Root.Q<Label>("threatUnit");
             Build();
+            foreach (var label in hud.Root.Q("topBar").Query<Label>(className: "cell-text").ToList()) Steady(label);
+            foreach (var label in hud.Root.Q("topBar").Query<Label>(className: "income").ToList()) Steady(label);
+        }
+
+        // 숫자가 바뀔 때마다 칸 폭이 달라지면 옆 칸까지 흔들린다. 이번 판에서 가장 길었던 글자만큼 자리를 잡아 둔다
+        void Steady(Label label)
+        {
+            string last = null;
+            float widest = 0f;
+            GameSession seen = null;
+            Bind(() =>
+            {
+                if (seen != S) widest = 0f;
+                else if (label.text == last) return;
+                // 숫자마다 폭이 달라 가장 넓은 4로 잰다
+                float width = Mathf.Ceil(label.MeasureTextSize(Regex.Replace(label.text, "[0-9]", "4"), 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x);
+                // 화면에 붙기 전에는 글꼴이 없어 잴 수 없다
+                if (label.text != "" && !(width > 0f)) return;
+                seen = S;
+                last = label.text;
+                label.style.minWidth = widest = Mathf.Max(width, widest);
+            });
         }
 
         void Build()
@@ -106,7 +139,7 @@ namespace DeepColony.Game
             base.Refresh();
             threat.EnableInClassList("danger", Threatened);
             threat.EnableInClassList("calm", St.phase == Phase.Maintenance);
-            toasts.EnableInClassList("toasts-low", Threatened);
+            DrawWave();
             int enemies = St.enemies.Count + St.spawnQueue.Count;
             // 막대는 글자가 말하는 것을 따라간다: 진동이 차오르고, 경보와 정비는 남은 시간이, 전투는 남은 적이 줄어든다
             float fill = Mathf.Clamp01(St.phase switch
@@ -147,6 +180,51 @@ namespace DeepColony.Game
                 Phase.Maintenance => next,
                 _ => ""
             };
+        }
+
+        // 방향과 마리 수는 막대에 있으므로, 경보 동안 그 아래에 무엇이 오는지만 붙인다
+        void DrawWave()
+        {
+            bool alarm = St.phase == Phase.Alarm;
+            wave.EnableInClassList("wave-off", !alarm);
+            if (!alarm || shownWave == (S, St.waveNumber)) return;
+            shownWave = (S, St.waveNumber);
+            wave.Clear();
+            int stage = Evolution.StageOf(St.waveNumber);
+            // 러너는 늘 섞여 오므로, 따로 대비할 적이 없을 때만 보인다
+            if (S.Invasion.CountInWave(MonsterType.Nibbler) == St.waveSize) Foe(MonsterType.Nibbler);
+            else foreach (var t in new[] { MonsterType.Flapper, MonsterType.Spitter, MonsterType.Stomper }) Foe(t);
+            int elites = S.Invasion.ElitesInWave;
+            if (elites > 0)
+            {
+                var chip = WaveChip("정예", elites, "");
+                chip.EnableInClassList("wave-stage", stage > Evolution.StageOf(St.waveNumber - 1));
+                Tip(chip, () => "크고 단단하며 더 아프게 때립니다\n외곽선이 두꺼운 적입니다");
+            }
+            Pulse(threat);
+        }
+
+        void Foe(MonsterType t)
+        {
+            int count = S.Invasion.CountInWave(t);
+            if (count == 0) return;
+            var (trait, about, aim, counter) = Foes[(int)t];
+            var chip = WaveChip(Names.Of(t), count, trait);
+            chip.Insert(0, Thumb(chip, t.ToString()));
+            Tip(chip, () => St.waveNumber >= Swarm.RolesFrom && aim != "" ? $"{about}\n{aim}" : about, () => new[] { Fact("잘 잡는 것", counter, "gain") });
+        }
+
+        VisualElement WaveChip(string name, int count, string trait)
+        {
+            var chip = Box(wave, "stat");
+            foreach (var (text, style) in new[] { (name, "stat-name"), ($"{count}", "stat-value"), (trait, "wave-trait") })
+            {
+                if (text == "") continue;
+                var label = new Label(text) { pickingMode = PickingMode.Ignore };
+                label.AddToClassList(style);
+                chip.Add(label);
+            }
+            return chip;
         }
 
         // 시간 안에 다 잡지 못하면 다음 무리가 겹쳐 온다. 절반이 지나면 남은 시간을 보여 준다.

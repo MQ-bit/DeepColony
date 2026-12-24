@@ -18,8 +18,8 @@ public class InvasionTests : SessionTestBase
         Assert.That(s.State.hp, Is.LessThan(s.Lab.HqMaxHp).And.GreaterThanOrEqualTo(s.Lab.HqMaxHp - 25f));
         Assert.AreEqual(1, s.State.defenses);
         Assert.AreEqual(0f, s.State.vibration);
-        Assert.AreEqual(1, s.Notices.FindAll(n => n.Contains("등급 2 칸을 개척할 수 있습니다") && n.Contains("2배")).Count, "첫 방어로 열리는 칸을 알린다");
-        Assert.IsFalse(s.Notices.Exists(n => n.Contains("등급 3 칸")), "등급 3은 방어 3회부터다");
+        Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("등급 2 칸 개척 가능") && n.ToString().Contains("×2")).Count, "첫 방어로 열리는 칸을 알린다");
+        Assert.IsFalse(s.Notices.Exists(n => n.ToString().Contains("등급 3 칸")), "등급 3은 방어 3회부터다");
         Run(15f);
         Assert.AreEqual(Phase.Mining, s.State.phase);
     }
@@ -94,7 +94,6 @@ public class InvasionTests : SessionTestBase
         Assert.AreEqual(count, s.State.enemies.Count + s.State.spawnQueue.Count);
         Assert.AreEqual(hp, s.State.enemies[0].maxHp, hp * 0.001f, "첫 마리는 러너라 배율이 1이다");
         Assert.AreEqual(hp / 12f, s.Invasion.HpScale, hp / 12f * 0.001f);
-        Assert.IsTrue(s.Notices.Exists(n => n.StartsWith("경보!") && n.Contains($"적 체력 ×{hp / 12f:0.#}")), "경보가 적이 얼마나 세졌는지 알린다");
     }
 
     [Test]
@@ -198,7 +197,7 @@ public class InvasionTests : SessionTestBase
         Assert.AreEqual(Phase.Alarm, s.State.phase);
         Assert.AreEqual(2, s.State.waveNumber);
         Assert.AreEqual(0, s.State.defenses, "적이 남았으면 막은 것으로 치지 않는다");
-        Assert.AreEqual(1, s.Notices.FindAll(n => n.Contains("다음 무리가 겹쳐")).Count, "왜 또 경보가 울리는지 알린다");
+        Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("다음 무리가 겹쳐")).Count, "왜 또 경보가 울리는지 알린다");
         Run(s.Config.alarmDuration);
         Assert.AreEqual(Phase.Combat, s.State.phase);
         Assert.Contains(survivor, s.State.enemies);
@@ -221,5 +220,7 @@ public class InvasionTests : SessionTestBase
         for (int i = 4; i < 6; i++) Assert.AreEqual((MonsterType.Flapper, hp * 0.9f), q[i]);
         for (int i = 6; i < 9; i++) Assert.AreEqual((MonsterType.Spitter, hp * 1.25f), q[i]);
         Assert.AreEqual((MonsterType.Stomper, hp * 5f), q[9]);
+        foreach (MonsterType t in System.Enum.GetValues(typeof(MonsterType)))
+            Assert.AreEqual(q.FindAll(x => x.type == t).Count, s.Invasion.CountInWave(t), "경보가 알리는 수와 실제로 오는 수가 같다");
     }
 }

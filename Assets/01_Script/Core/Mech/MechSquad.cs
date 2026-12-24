@@ -9,14 +9,14 @@ namespace DeepColony.Core
     {
         readonly GameConfig config;
         readonly GameState state;
-        readonly List<string> notices;
+        readonly List<Notice> notices;
         readonly ColonyMap map;
         readonly ResearchLab lab;
         readonly MechMovement movement;
         readonly MechFactory factory;
         readonly Swarm swarm;
 
-        internal MechSquad(GameConfig config, GameState state, List<string> notices, ColonyMap map, ResearchLab lab, MechMovement movement, MechFactory factory, Swarm swarm)
+        internal MechSquad(GameConfig config, GameState state, List<Notice> notices, ColonyMap map, ResearchLab lab, MechMovement movement, MechFactory factory, Swarm swarm)
         {
             this.config = config;
             this.state = state;
@@ -128,7 +128,7 @@ namespace DeepColony.Core
                 if (open && OrderDismantle(m) == null && m.path.Count > 0) continue;
                 m.dismantling = m.moving = false;
                 m.path.Clear();
-                notices.Add($"{Names.Of(m.type)} 해체 취소 — {(open ? "메카 공장까지 길이 없습니다" : "켜진 메카 공장이 없습니다")}");
+                notices.Add(new Notice(NoticeKind.Blocked, $"{Names.Of(m.type)} 해체 취소", open ? "메카 공장까지 길이 없습니다" : "켜진 메카 공장이 없습니다"));
             }
         }
 
@@ -271,7 +271,7 @@ namespace DeepColony.Core
                 var m = state.mechs[i];
                 if (m.hp > 0f) continue;
                 state.mechs.RemoveAt(i);
-                notices.Add($"{Names.Of(m.type)} 파괴 — 엔지니어 {config.mechs[(int)m.type].crew}기 손실");
+                notices.Add(new Notice(NoticeKind.Loss, $"{Names.Of(m.type)} 파괴", $"잃은 엔지니어 {config.mechs[(int)m.type].crew}기").At((m.x, m.z)));
             }
         }
     }

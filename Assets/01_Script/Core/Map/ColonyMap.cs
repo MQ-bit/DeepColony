@@ -180,6 +180,13 @@ namespace DeepColony.Core
             return (c.x + (size.w - 1) * config.cellSize * 0.5f, c.z + (size.h - 1) * config.cellSize * 0.5f);
         }
 
+        public (float x, float z) MinerCenter(Miner m)
+        {
+            var c = CellCenter(m.gx, m.gy);
+            float half = (MinerSize - 1) * config.cellSize * 0.5f;
+            return (c.x + half, c.z + half);
+        }
+
         internal (float x, float z) CellCenter(int cell) => CellCenter(cell % GridSide, cell / GridSide);
 
         internal int CellOf(float x, float z)

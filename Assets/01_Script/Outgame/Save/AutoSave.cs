@@ -28,7 +28,7 @@ namespace DeepColony.Game
             if (failed != RunSave.Failed)
             {
                 failed = RunSave.Failed;
-                if (failed) session.Notices.Add("저장하지 못했습니다. 연결되면 다시 저장합니다");
+                if (failed) session.Notices.Add(new Notice(NoticeKind.Blocked, "저장하지 못했습니다", "연결되면 다시 저장합니다"));
                 next = Mathf.Min(next, Time.unscaledTime + Retry);
             }
             if (s.Over)

@@ -196,7 +196,7 @@ public class CrewTests : SessionTestBase
         s.Config.baseCrewCap = 7;
         Assert.IsNull(s.Crew.QueueWorker(), "뽑는 것은 막지 않는다");
         Run(s.Config.crewTime);
-        Assert.Contains("엔지니어 완성 — 전력 부족으로 대기", s.Notices);
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "엔지니어 완성 — 전력 부족으로 대기"));
 
         BuildAndFinish(0, 2, BuildingType.Solar);
         Run(0.1f);
