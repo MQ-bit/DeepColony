@@ -67,6 +67,11 @@ namespace DeepColony.Game
                 if (look.sqrMagnitude > 0.0001f) facing = Quaternion.LookRotation(look);
                 if (bot.auger && !bot.carrying) bot.auger.Rotate(Vector3.up, dt * 820f, Space.Self);
                 if (WorkerCargo.Digs(bot)) jolt = cargo.Dig(bot, look, dt);
+                else if (WorkerCargo.Builds(bot))
+                {
+                    jolt = cargo.Weld(bot, look);
+                    facing *= Quaternion.Euler(jolt.magnitude * 110f, 0f, 0f);
+                }
             }
             else if (walking) facing = Quaternion.LookRotation(shift);
             bot.t.position = bot.pos + bot.drift + jolt;
