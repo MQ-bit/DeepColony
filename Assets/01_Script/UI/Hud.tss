@@ -884,13 +884,24 @@
 
 .popup {
     position: absolute;
-    left: -30px;
-    top: -10px;
-    width: 60px;
+    left: -40px;
+    top: -12px;
+    width: 80px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
     color: #ffd23c;
-    font-size: 15px;
-    -unity-text-align: middle-center;
-    text-shadow: 1px 1px 0 var(--ink);
+    font-size: 19px;
+    /* 외곽선이 획 안쪽도 덮어 굵게 하지 않으면 글자가 가늘어진다 */
+    -unity-font-style: bold;
+    -unity-text-outline-width: 1.5px;
+    -unity-text-outline-color: var(--ink);
+    text-shadow: 0 2px 0 var(--ink);
+}
+
+.popup .icon {
+    width: 16px;
+    height: 16px;
 }
 
 /* 긴급 사격 */
@@ -1408,15 +1419,22 @@
     top: -14px;
     width: 80px;
     color: #ffffff;
-    font-size: 21px;
+    font-size: 24px;
+    -unity-font-style: bold;
     -unity-text-align: middle-center;
-    -unity-text-outline-width: 1.5px;
+    -unity-text-outline-width: 2px;
     -unity-text-outline-color: var(--ink);
+    text-shadow: 0 3px 0 var(--ink);
+}
+
+/* 노랑은 광물 숫자가 쓴다 */
+.heavy {
+    color: var(--amber);
 }
 
 .kill {
-    color: var(--yellow);
-    font-size: 28px;
+    color: var(--red);
+    font-size: 36px;
 }
 
 /* 메카 공장의 자동 출격 */

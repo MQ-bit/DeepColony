@@ -15,6 +15,7 @@ namespace DeepColony.Game
 
         /// <summary>1은 한낮, 0은 한밤. 안개와 배경색도 이 값으로 어두워진다.</summary>
         public static float Daylight = 1f;
+        static readonly int Night = Shader.PropertyToID("_Night");
 
         Light sun;
         float sunIntensity;
@@ -51,6 +52,7 @@ namespace DeepColony.Game
                 : (t - (cycle - DaylightFade)) / DaylightFade;
             light = Mathf.SmoothStep(0f, 1f, light);
             Daylight = light;
+            Shader.SetGlobalFloat(Night, 1f - light);
             sun.intensity = sunIntensity * Mathf.Lerp(0.22f, 1f, light);
             sun.color = Color.Lerp(sunColor * NightTint, sunColor, light);
             RenderSettings.ambientSkyColor = Color.Lerp(skyColor * NightTint * 0.5f, skyColor, light);
@@ -63,6 +65,7 @@ namespace DeepColony.Game
         public void Restore()
         {
             Daylight = 1f;
+            Shader.SetGlobalFloat(Night, 0f);
             if (sun == null) return;
             sun.intensity = sunIntensity;
             sun.color = sunColor;

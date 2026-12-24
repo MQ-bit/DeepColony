@@ -91,6 +91,11 @@ namespace DeepColony.Game
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterials = new[] { r.sharedMaterial, line };
         }
 
+        public static void ClearOutline(GameObject go)
+        {
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterials = new[] { r.sharedMaterial };
+        }
+
         /// <summary>몇 번을 칠해도 원래 재질에 c를 곱한 색이 된다.</summary>
         public static void Paint(Renderer r, Color c)
         {
