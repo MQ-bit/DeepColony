@@ -22,7 +22,7 @@ namespace DeepColony.Game
         readonly BuildingModels models;
         readonly LaserView lasers;
 
-        const float GunInterval = 0.14f, GunUpInterval = 0.09f, MortarKick = 0.45f;
+        const float GunInterval = 0.14f, GunUpInterval = 0.09f, MortarKick = 0.45f, TurnSpeed = 540f, Aimed = 12f;
 
         public readonly Dictionary<Building, GameObject> Objects = new Dictionary<Building, GameObject>();
         readonly Dictionary<Building, Transform> gunHeads = new Dictionary<Building, Transform>();
@@ -120,9 +120,20 @@ namespace DeepColony.Game
             if (flat.sqrMagnitude > 0.01f) head.rotation = Quaternion.LookRotation(flat);
         }
 
+        // 표적이 바뀔 때 머리가 순간 이동하지 않게 돌려 가며 겨눈다. 거의 겨눴으면 true
+        static bool Turn(Transform head, Vector3 to)
+        {
+            var flat = to - head.position;
+            flat.y = 0f;
+            if (flat.sqrMagnitude <= 0.01f) return true;
+            var facing = Quaternion.LookRotation(flat);
+            head.rotation = Quaternion.RotateTowards(head.rotation, facing, TurnSpeed * Time.deltaTime);
+            return Quaternion.Angle(head.rotation, facing) < Aimed;
+        }
+
         void AimMortar(Building b, Transform head, Enemy target)
         {
-            if (target != null) Face(head, monsters.AimPoint(target));
+            if (target != null) Turn(head, monsters.AimPoint(target));
             if (!gunCooldown.TryGetValue(b, out float left)) return;
             gunCooldown[b] = left = Mathf.Max(0f, left - Time.deltaTime);
             float kick = left / MortarKick;
@@ -194,11 +205,10 @@ namespace DeepColony.Game
             if (target != null)
             {
                 var to = monsters.AimPoint(target);
-                Face(head, to);
-                if (cd <= 0f && Application.isPlaying)
+                if (Turn(head, to) && cd <= 0f && Application.isPlaying)
                 {
                     cd = interval;
-                    var muzzle = head.position + head.forward * 1.3f + Vector3.up * 0.3f;
+                    var muzzle = head.position + head.forward * 1.3f + head.right * (Random.value < 0.5f ? BuildingModels.BarrelGap : -BuildingModels.BarrelGap) + Vector3.up * 0.3f;
                     fx.Shoot(FxKind.Tracer, muzzle, to, FxPool.TracerSpeed, target, TracerColor, 1f);
                     fx.Spawn(FxKind.Flash, muzzle, 0.05f, 0.45f, FlashColor);
                     SoundManager.Play(Sfx.Gun);

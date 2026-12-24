@@ -142,8 +142,8 @@ namespace DeepColony.Game
             : walk > 0f ? $"<color=#ffc82e>엔지니어 이동 {Mathf.CeilToInt(walk)}초</color>"
             : $"<color=#ffc82e>건설 중 {build / S.Lab.BonusOf(Research.Work):0.0}초</color>";
 
-        static string RunState(bool linked, bool running) =>
-            !linked ? "<color=#ffa838>전력 영역 밖</color>" : running ? "<color=#9ade4f>가동</color>" : "<color=#a3adc8>정지</color>";
+        static string RunState(bool linked, bool running, bool starved = false) =>
+            !linked ? "<color=#ffa838>전력 영역 밖</color>" : running ? "<color=#9ade4f>가동</color>" : starved ? "<color=#ffa838>전력 부족</color>" : "<color=#a3adc8>정지</color>";
 
         // ───── 선택한 것마다의 카드 ─────
 
@@ -283,7 +283,7 @@ namespace DeepColony.Game
         {
             var stats = C.Of(b.type);
             bool levels = Construction.CanUpgrade(b.type);
-            Card(b.type.ToString(), () => Names.Of(b.type) + (levels ? $" Lv{b.level}" : ""), () => b.Built ? RunState(b.linked, b.Active) : SiteState(S.Construction.WaitsForRocks(b), b.builder, b.walk, b.build));
+            Card(b.type.ToString(), () => Names.Of(b.type) + (levels ? $" Lv{b.level}" : ""), () => b.Built ? RunState(b.linked, b.Active, b.starved) : SiteState(S.Construction.WaitsForRocks(b), b.builder, b.walk, b.build));
             Role(RoleOf(b.type));
             Gauge(lines, "", () => 1f - b.harm / S.Lab.MaxHpOf(b), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(b) - b.harm)}/{S.Lab.MaxHpOf(b):0}");
             BuildingStats(b.type, b.level, b);
@@ -322,14 +322,14 @@ namespace DeepColony.Game
 
         static string RoleOf(BuildingType t) => t switch
         {
-            BuildingType.Gun => "다가오는 적을 쏘는 기본 포탑입니다",
-            BuildingType.Mortar => "멀리 모인 적 떼에 포탄을 떨어뜨립니다. 가까운 적과 나는 적은 못 맞힙니다",
+            BuildingType.Gun => "사거리 안에서 본부에 가장 가까운 적을 쏩니다. 나는 적도 맞힙니다",
+            BuildingType.Mortar => "멀리 모인 적 떼에 포탄을 떨어뜨립니다. 가까운 적은 겨누지 못하고, 나는 적은 맞히지 못합니다",
             BuildingType.Laser => "남는 전력을 모아 두었다가 한 마리에 몰아서 쏩니다",
             BuildingType.Solar => "전력을 만듭니다. 밤에는 덜 나옵니다",
             BuildingType.Battery => "남는 전력을 모아 두었다가 모자랄 때 내보냅니다",
             BuildingType.Relay => "전력 영역을 넓혀 먼 시설까지 전력을 보냅니다",
             BuildingType.Cooler => "채굴 진동을 줄여 침공을 늦춥니다",
-            BuildingType.Radar => "침공 방향과 먼 적을 보여 줍니다. 경보도 더 일찍 울리는데, 이 시간은 한 대만 쳐 줍니다",
+            BuildingType.Radar => "다음 침공 방향을 미리 알리고 먼 적을 지도에 보여 줍니다. 경보부터 침공까지 시간도 늘리는데, 이 시간은 한 대만 쳐 줍니다",
             BuildingType.RepairBay => "메카를 만들고, 가까이 온 메카를 수리합니다",
             BuildingType.Depot => "광물을 결정으로 바꿉니다",
             BuildingType.Hq => "전력을 만들고, 엔지니어 생산과 업그레이드를 맡습니다",
@@ -356,6 +356,7 @@ namespace DeepColony.Game
                     Stat("피해", () => $"{S.Lab.LaserDps(level):0.#}/초");
                     Stat("사거리", () => $"{s.range}");
                     Stat("쏠 때 충전", () => $"-{s.chargeUse:0.#}/초", "cost");
+                    if (s.chargeUse > 0f) Stat("가득 차면", () => $"{s.chargeCapacity / s.chargeUse:0.#}초 사격");
                     break;
                 case BuildingType.Solar:
                     if (b != null) Stat("지금 전력", () => $"+{S.Power.SolarOf(b)}", "gain");
@@ -375,7 +376,8 @@ namespace DeepColony.Game
                     if (b != null) Stat("모두 합쳐", () => $"-{100f * (1f - S.Invasion.NoiseLeft):0}%", "gain");
                     break;
                 case BuildingType.Radar:
-                    Stat("경보", () => $"+{s.alarmBonus}초", "gain");
+                    Stat("침공까지", () => $"+{s.alarmBonus}초", "gain");
+                    Stat("탐지 거리", () => $"{s.range}");
                     break;
                 case BuildingType.RepairBay:
                     Stat("메카 수리", () => $"+{s.repairHps} HP/초", "gain");
