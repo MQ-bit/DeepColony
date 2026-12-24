@@ -79,7 +79,7 @@ namespace DeepColony.Game
             screens = new GameScreens(this);
         }
 
-        /// <summary>벌어진 자리가 있으면 그곳에, 본부가 부서지면 가운데에, 나머지는 미니맵 아래에 띄운다.</summary>
+        /// <summary>벌어진 자리가 있으면 그곳에, 본부가 부서지면 가운데에, 나머지는 업그레이드 판 아래에 띄운다.</summary>
         public void Toast(Notice notice)
         {
             if (notice.at != null)

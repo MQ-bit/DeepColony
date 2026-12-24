@@ -14,7 +14,7 @@ namespace DeepColony.Game
         // 경보 때 내려온 목표 줄에 닿지 않는 높이
         const float TopRoom = 150f;
 
-        readonly VisualElement dragBox, mapPanel, upgrades;
+        readonly VisualElement dragBox, mapPanel, upgrades, log;
         readonly VisualElement[] panels;
         readonly Label groundTip;
         readonly (VisualElement box, VisualElement turn, Label text)[] dirMarkers = new (VisualElement, VisualElement, Label)[Dirs.Count];
@@ -24,7 +24,8 @@ namespace DeepColony.Game
             dragBox = hud.Root.Q("dragBox");
             mapPanel = hud.Root.Q("mapPanel");
             upgrades = hud.Root.Q("upgrades");
-            panels = new[] { hud.Root.Q("card"), hud.Root.Q("units"), hud.Root.Q("menu"), hud.Root.Q("combat"), hud.Root.Q("log") };
+            log = hud.Root.Q("log");
+            panels = new[] { hud.Root.Q("card"), hud.Root.Q("units"), hud.Root.Q("menu"), hud.Root.Q("combat") };
             groundTip = hud.Root.Q<Label>("groundTip");
             Build(hud.Root.Q("markers"));
         }
@@ -70,9 +71,9 @@ namespace DeepColony.Game
                 if (sp.z < 0f) p = area.size - p;
                 var at = new Vector2(Mathf.Clamp(p.x, 40f, area.width - 40f), Mathf.Clamp(p.y, TopRoom, area.height - 80f));
                 at = ClearOfPanels(at);
-                // 오른쪽 업그레이드 판은 길어서 옆으로 비킨다
+                // 오른쪽 업그레이드 판과 그 아래 소식은 길어서 옆으로 비킨다
                 var side = upgrades.worldBound;
-                if (at.x > side.x - MarkerRoom && at.y < side.yMax + MarkerRoom) at.x = side.x - MarkerRoom;
+                if (at.x > side.x - MarkerRoom && at.y < (log.childCount > 0 ? log.worldBound.yMax : side.yMax) + MarkerRoom) at.x = side.x - MarkerRoom;
                 at = ClearOfPanels(at);
                 Show(turn, sp.z < 0f || at != p);
                 box.style.translate = new Translate(at.x, at.y);

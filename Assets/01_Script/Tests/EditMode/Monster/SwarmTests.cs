@@ -47,7 +47,7 @@ public class SwarmTests : SessionTestBase
         float camp = s.Map.DistToHq(early);
         Assert.Greater(camp, s.Config.Of(BuildingType.Gun).range + s.Config.hqRadius, "포탑 밖에서 기다린다");
         Assert.IsFalse(early.charging);
-        Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("모이고 있습니다")).Count);
+        Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("집결 중")).Count);
 
         var late = Attacker(MonsterType.Nibbler, 2.5f, 60f);
         s.State.spawnQueue.Clear();

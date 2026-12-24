@@ -18,7 +18,7 @@ public class InvasionTests : SessionTestBase
         Assert.That(s.State.hp, Is.LessThan(s.Lab.HqMaxHp).And.GreaterThanOrEqualTo(s.Lab.HqMaxHp - 25f));
         Assert.AreEqual(1, s.State.defenses);
         Assert.AreEqual(0f, s.State.vibration);
-        Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("등급 2 칸을 개척할 수 있습니다") && n.ToString().Contains("×2")).Count, "첫 방어로 열리는 칸을 알린다");
+        Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("등급 2 칸 개척 가능") && n.ToString().Contains("×2")).Count, "첫 방어로 열리는 칸을 알린다");
         Assert.IsFalse(s.Notices.Exists(n => n.ToString().Contains("등급 3 칸")), "등급 3은 방어 3회부터다");
         Run(15f);
         Assert.AreEqual(Phase.Mining, s.State.phase);

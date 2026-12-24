@@ -107,7 +107,7 @@ namespace DeepColony.Core
                 if (e.hp < e.maxHp || e.waited >= MusterTime) charge[e.dir] = true;
                 if (noticedWave == state.waveNumber) continue;
                 noticedWave = state.waveNumber;
-                notices.Add(new Notice(NoticeKind.Muster, $"적이 {Dirs.Names[e.dir]}쪽에 모이고 있습니다"));
+                notices.Add(new Notice(NoticeKind.Muster, $"{Dirs.Names[e.dir]}쪽에 적 집결 중"));
             }
             foreach (var e in state.enemies)
             {

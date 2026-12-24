@@ -19,14 +19,16 @@
       </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="alerts" class="alerts" picking-mode="Ignore" />
-    <ui:VisualElement name="log" class="log" picking-mode="Ignore" />
 
     <ui:VisualElement class="center-column" picking-mode="Ignore">
       <ui:VisualElement name="wave" class="wave wave-off" picking-mode="Ignore" />
       <ui:Label name="goal" class="goal hidden" picking-mode="Ignore" />
     </ui:VisualElement>
 
-    <ui:VisualElement name="upgrades" class="metal upgrades" />
+    <ui:VisualElement class="right-column" picking-mode="Ignore">
+      <ui:VisualElement name="upgrades" class="metal upgrades" />
+      <ui:VisualElement name="log" class="log" picking-mode="Ignore" />
+    </ui:VisualElement>
     <ui:VisualElement name="card" class="metal card hidden" />
     <ui:VisualElement class="menu-dock" picking-mode="Ignore">
       <ui:VisualElement name="units" class="units" picking-mode="Ignore" />

@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace DeepColony.Game
 {
-    // 미니맵 아래에 잠깐 쌓였다 사라지는 소식
+    // 업그레이드 판 아래에 잠깐 쌓였다 사라지는 소식
     public class NoticeStack : HudPanel
     {
         // 글이 길수록 오래 띄운다

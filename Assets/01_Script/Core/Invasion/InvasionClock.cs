@@ -221,7 +221,7 @@ namespace DeepColony.Core
                     s.waveDirs[i % s.waveDirs.Length], s.waveHp, i * config.spawnInterval, Evolution.IsElite(i, total, elites));
             s.phase = Phase.Combat;
             s.phaseTimer = 0f;
-            if (extra > 0) notices.Add(new Notice(NoticeKind.Muster, "채굴 소음에 적이 더 몰려옵니다", $"{Names.Of(MonsterType.Nibbler)} +{extra}"));
+            if (extra > 0) notices.Add(new Notice(NoticeKind.Muster, "채굴 소음에 적 추가", $"{Names.Of(MonsterType.Nibbler)} +{extra}"));
         }
 
         // 느린 놈이 떼보다 먼저 나와 길에서 추월당하지 않게 뒤에서부터 채운다

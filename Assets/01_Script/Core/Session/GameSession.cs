@@ -189,8 +189,8 @@ namespace DeepColony.Core
                 for (int tier = 1; tier < Config.claimDefenses.Length; tier++)
                     if (s.defenses == Config.claimDefenses[tier])
                     {
-                        string title = $"등급 {tier + 1} 칸을 개척할 수 있습니다", rate = $"채굴량 ×{Config.tierRate[tier] / Config.tierRate[0]:0.#}";
-                        Notices.Add(tier >= Config.crystalMinTier ? new Notice(NoticeKind.Claim, title, rate, "제노 결정맥에서 결정을 빨리 캡니다") : new Notice(NoticeKind.Claim, title, rate));
+                        string title = $"등급 {tier + 1} 칸 개척 가능", rate = $"채굴량 ×{Config.tierRate[tier] / Config.tierRate[0]:0.#}";
+                        Notices.Add(tier >= Config.crystalMinTier ? new Notice(NoticeKind.Claim, title, rate, "제노 결정맥 있음") : new Notice(NoticeKind.Claim, title, rate));
                     }
             }
         }
