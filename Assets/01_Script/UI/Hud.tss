@@ -216,11 +216,11 @@
 }
 
 .income {
-    /* 가운데서 커지면 왼쪽 광물 숫자를 덮는다 */
+    /* 가운데서 커지면 왼쪽 아이콘을 덮는다 */
     transform-origin: left;
-    margin-left: 4px;
+    margin-top: -3px;
     color: var(--green);
-    font-size: 13px;
+    font-size: 12px;
     white-space: nowrap;
 }
 
@@ -241,7 +241,7 @@
 /* 침공 */
 /* 옆 칸들과 같은 어두운 화면. 경보와 전투 때는 양 끝에 경고 띠가 선다 */
 .threat {
-    width: 340px;
+    width: 320px;
     height: 38px;
     margin: 0 10px;
     padding: 4px 5px;
