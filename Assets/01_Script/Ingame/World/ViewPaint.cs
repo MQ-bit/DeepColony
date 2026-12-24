@@ -22,7 +22,7 @@ namespace DeepColony.Game
 
         static readonly Dictionary<(Color, float), Material> outlines = new Dictionary<(Color, float), Material>();
 
-        static Material plainMat;
+        static Material plainMat, hotMat;
 
         public static void SetColor(Renderer r, Color c, bool flat = false)
         {
@@ -118,5 +118,8 @@ namespace DeepColony.Game
 
         // CreatePrimitive가 주는 URP 기본 재질은 에디터에만 있어서 빌드에서는 분홍색이 된다
         public static Material PlainMaterial() => plainMat != null ? plainMat : plainMat = Resources.Load<Material>("Plain");
+
+        /// <summary>조명을 받지 않아 밤에도 제 밝기로 빛나는 재질. 1을 넘는 색을 입히면 블룸이 번진다.</summary>
+        public static Material HotMaterial() => hotMat != null ? hotMat : hotMat = Resources.Load<Material>("Hot");
     }
 }

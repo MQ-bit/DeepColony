@@ -11,6 +11,10 @@ namespace DeepColony.Game
     // 새 셰이더 없이 기본 도형 재질에 색만 입혀야 Web 빌드에서 빠지지 않는다.
     public class FxPool
     {
+        // 돌가루나 체액과 달리 스스로 빛나는 색. 파티클은 1을 넘는 색을 못 받아서 상수는 두고 여기서만 밝힌다
+        static readonly HashSet<Color> Hot = new HashSet<Color> { TracerColor, ShellColor, FlashColor, WeldColor, CrystalColor };
+        const float HotPower = 1.7f;
+
         readonly ViewStage stage;
 
         public const float TracerSpeed = 70f;
@@ -77,7 +81,7 @@ namespace DeepColony.Game
                 f = new Fx { kind = kind, t = go.transform, r = r };
             }
             f.t.gameObject.SetActive(true);
-            f.r.sharedMaterial = Recolored(PlainMaterial(), color);
+            f.r.sharedMaterial = Hot.Contains(color) ? Recolored(HotMaterial(), color * HotPower) : Recolored(PlainMaterial(), color);
             f.color = color;
             f.t.position = f.from = f.to = at;
             f.t.localScale = Vector3.one * size;
