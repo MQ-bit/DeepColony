@@ -27,7 +27,8 @@ namespace DeepColony.Game
         void Build()
         {
             var left = hud.Root.Q("resources");
-            var ore = Cell(left, "ore", () => Num(St.ore), () => $"광물 {St.ore:N0} · 초당 +{S.Mining.OreIncome:N1}\n이번 판 최고 수입 초당 +{St.bestIncome:N1}");
+            var ore = Cell(left, "ore", () => Num(St.ore), () => "건설과 업그레이드에 쓰는 광물입니다",
+                () => new[] { Fact("가진 것", $"{St.ore:N0}"), Fact("수입", $"+{S.Mining.OreIncome:N1}/초", "gain"), Fact("이번 판 최고 수입", $"+{St.bestIncome:N1}/초") });
             var income = Text(ore, "income", () => $"+{Rate(S.Mining.OreIncome)}/초");
             float shown = float.MaxValue;
             Bind(() =>
@@ -36,15 +37,20 @@ namespace DeepColony.Game
                 if (now > shown + 0.05f) Pulse(income);
                 shown = now;
             });
-            var crystal = Cell(left, "crystal", () => $"{St.crystals}", () => $"결정 {St.crystals} · 1분에 +{S.Mining.CrystalsPerMinute:0.#}\n스피터·브루트·글라이더를 잡거나 깊이 판 채굴기에서 얻고, 결정 정제소가 광물로 만듭니다\n제노 결정맥 위의 채굴기는 훨씬 빨리 캡니다");
+            var crystal = Cell(left, "crystal", () => $"{St.crystals}", () => "스피터·브루트·글라이더를 잡거나 깊이 판 채굴기에서 얻고, 결정 정제소가 광물로 만듭니다\n제노 결정맥 위의 채굴기는 훨씬 빨리 캡니다",
+                () => new[] { Fact("가진 것", $"{St.crystals}", "rare"), Fact("수입", $"+{S.Mining.CrystalsPerMinute:0.#}/분", "gain") });
             Text(crystal, "income", () => S.Mining.CrystalsPerMinute > 0f ? $"+{S.Mining.CrystalsPerMinute:0.#}/분" : "");
             // 돌 캐는 엔지니어는 남는 전력을 끝까지 쓰므로, 그것까지 세면 늘 꽉 찬 것처럼 보인다
-            Cell(left, "power", () => $"{S.Power.PowerCommitted()}/{S.Power.PowerSupply}", PowerTip, () => S.Power.PowerCommitted() >= S.Power.PowerSupply);
-            var battery = Cell(left, "battery", () => $"{Mathf.FloorToInt(St.stored)}", () => $"저장한 전력 {Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0}");
+            Cell(left, "power", () => $"{S.Power.PowerCommitted()}/{S.Power.PowerSupply}", PowerTip, PowerFacts, () => S.Power.PowerCommitted() >= S.Power.PowerSupply);
+            var battery = Cell(left, "battery", () => $"{Mathf.FloorToInt(St.stored)}", () => "남는 전력을 모아 두었다가 모자랄 때 씁니다", () => new[] { Fact("저장", $"{Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0}") });
             Bind(() => Show(battery, S.Power.BatteryCapacity > 0f));
             Cell(left, "crew", () => $"{S.Crew.CrewTotal}/{S.Crew.CrewCap}",
-                () => $"엔지니어와 메카 {S.Crew.CrewTotal}/{S.Crew.CrewCap}\n페라이트 {S.Crew.IdleCrew} · 채굴기 {S.Crew.CrewUsed} · 건설 {S.Crew.Builders} · 수리 {St.repairs.Count} · 메카 {S.Crew.CrewInMechs}" +
-                      (St.crewOff > 0 ? $"\n<color=#ffa838>전력 부족으로 멈춤 {St.crewOff}</color>" : ""), () => St.crewOff > 0);
+                () => "엔지니어와 메카가 함께 쓰는 인구입니다. 아래는 지금 맡은 일입니다",
+                () => new[]
+                {
+                    Fact("인구", $"{S.Crew.CrewTotal}/{S.Crew.CrewCap}"), Fact("돌 캐기", $"{S.Crew.IdleCrew}"), Fact("채굴기", $"{S.Crew.CrewUsed}"), Fact("건설", $"{S.Crew.Builders}"),
+                    Fact("수리", $"{St.repairs.Count}"), Fact("메카", $"{S.Crew.CrewInMechs}"), Fact("전력 부족으로 멈춤", St.crewOff > 0 ? $"{St.crewOff}" : null, "cost"),
+                }, () => St.crewOff > 0);
 
             var right = hud.Root.Q("clock");
             var hqCell = Box(right, "screen cell");
@@ -56,7 +62,7 @@ namespace DeepColony.Game
             var day = Cell(right, "sun", () => Clock(Mathf.Ceil(S.Day.SecondsToSwitch)), () => S.Day.IsNight ? "밤. 태양광 전력이 줄어듭니다" : "낮. 끝나면 태양광 전력이 줄어듭니다");
             var sky = day[0];
             Bind(() => { sky.EnableInClassList("icon-sun", !S.Day.IsNight); sky.EnableInClassList("icon-moon", S.Day.IsNight); });
-            Cell(right, "shield", () => $"{St.defenses}", () => $"막아 낸 침공 {St.defenses}회");
+            Cell(right, "shield", () => $"{St.defenses}", () => "지금까지 막아 낸 침공입니다. 칸을 개척하려면 이 횟수가 필요합니다", () => new[] { Fact("방어", $"{St.defenses}회", "gain") });
             var speed = Slot(right, "square cell", Game.ToggleSpeed, () => !S.Over);
             Text(speed, "cell-text", () => $"×{Game.Speed}");
             Bind(() => speed.EnableInClassList("on", Game.Speed > 1));
@@ -68,17 +74,29 @@ namespace DeepColony.Game
 
         string PowerTip()
         {
-            int used = S.Power.PowerCommitted(), supply = S.Power.PowerSupply, digging = S.Power.PowerUsed - used;
-            return $"전력 {supply} · 시설과 채굴기 사용 {used} · 남는 전력 {Mathf.Max(0, supply - used)}" +
-                (digging > 0 ? $"\n돌 캐는 엔지니어가 남는 전력 가운데 {digging}만큼 쓰고 있습니다. 시설을 지으면 내줍니다" : "");
+            int digging = S.Power.PowerUsed - S.Power.PowerCommitted();
+            return "시설과 채굴기를 돌리는 전력입니다. 모자라면 꺼지는 것이 생깁니다" +
+                (digging > 0 ? "\n돌 캐는 엔지니어는 남는 전력을 빌려 쓰고, 시설을 지으면 내줍니다" : "");
         }
 
-        VisualElement Cell(VisualElement parent, string icon, Func<string> text, Func<string> about, Func<bool> warn = null)
+        (string, string, string)[] PowerFacts()
+        {
+            int used = S.Power.PowerCommitted(), supply = S.Power.PowerSupply, digging = S.Power.PowerUsed - used;
+            return new[]
+            {
+                Fact("만드는 전력", $"{supply}", "gain"), Fact("시설과 채굴기", $"{used}", "cost"), Fact("남는 전력", $"{Mathf.Max(0, supply - used)}"),
+                Fact("돌 캐기에 빌려 줌", digging > 0 ? $"{digging}" : null),
+            };
+        }
+
+        VisualElement Cell(VisualElement parent, string icon, Func<string> text, Func<string> about, Func<bool> warn = null) => Cell(parent, icon, text, about, null, warn);
+
+        VisualElement Cell(VisualElement parent, string icon, Func<string> text, Func<string> about, Func<(string, string, string)[]> facts, Func<bool> warn = null)
         {
             var cell = Box(parent, "screen cell");
             Icon(cell, icon);
             Text(cell, "cell-text", text);
-            Tip(cell, about);
+            Tip(cell, about, facts);
             if (warn != null) Bind(() => cell.EnableInClassList("warn", warn()));
             return cell;
         }

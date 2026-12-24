@@ -33,7 +33,8 @@ namespace DeepColony.Game
             Text(rank, "upgrade-effect", () => Times(S.Lab.RankBonus));
             Icon(rank, "arrow");
             Bind(() => rank.EnableInClassList("folded", folded));
-            Tip(rank, () => $"지금까지 캔 광물 {Num(St.totalOreMined)} / {Num(S.Lab.NextRankOre)}\n다 채우면 등급이 올라 얻는 광물이 ×{C.rankBonus} 늘어납니다\n<color=#a3adc8>누르면 목록을 {(folded ? "펼칩니다" : "접습니다")}</color>", panel);
+            Tip(rank, () => $"광물을 캘수록 차오르고, 다 채우면 등급이 올라 얻는 광물이 늘어납니다\n<color=#a3adc8>누르면 목록을 {(folded ? "펼칩니다" : "접습니다")}</color>",
+                () => new[] { Fact("캔 광물", $"{Num(St.totalOreMined)} / {Num(S.Lab.NextRankOre)}"), Fact("다음 등급", $"광물 ×{C.rankBonus}", "gain") }, panel);
 
             var list = Box(panel, "upgrade-list");
             Bind(() => Show(list, !folded));
@@ -48,7 +49,7 @@ namespace DeepColony.Game
             var b = UpgradeRow(list, () => $"{Names.Of(r)} <color=#a3adc8>{S.Lab.LevelOf(r)}</color>", () => S.Lab.CostOf(r), () => S.Lab.CrystalsOf(r), () => Buy(r));
             Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
-            Tip(b, () => $"<color=#9ade4f>{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.NextBonusOf(r))}</color>\n{About(r)}", panel);
+            Tip(b, () => About(r), () => new[] { Fact("효과", $"{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.NextBonusOf(r))}", "gain"), Now(r) }, panel);
         }
 
         bool CanBuy(Research r) => St.HasHq && !S.Over && S.Lab.IsOpen(r) && Saved(S.Lab.CostOf(r), S.Lab.CrystalsOf(r)) >= 1f;
@@ -64,11 +65,22 @@ namespace DeepColony.Game
         string About(Research r) => r switch
         {
             Research.Mining => "같은 자리에서 광물을 더 많이 얻습니다",
-            Research.Turret => $"기관포, 박격포, 레이저포, 본부 포가 강해집니다. 지금 기관포 초당 {S.Lab.GunDps(1):0.#} 피해",
-            Research.Armor => $"본부, 시설, 채굴기의 체력이 늘어납니다. 지금 본부 {S.Lab.HqMaxHp:0}",
-            Research.Solar => $"태양광 전력이 늘어납니다(반올림). 지금 한 대에 낮 +{S.Power.SolarPower(1, false)} · 밤 +{S.Power.SolarPower(1, true)}",
-            Research.Barrage => $"궤도 폭격이 강해집니다. 지금 피해 {Num(S.Battle.StrikeDamage)}",
-            _ => $"침공을 막아 내면 받는 광물이 늘어납니다. 지금 +{S.WaveReward:N0}"
+            Research.Turret => "기관포, 박격포, 레이저포, 본부 포가 강해집니다",
+            Research.Armor => "본부, 시설, 채굴기의 체력이 늘어납니다",
+            Research.Solar => "태양광 전력이 늘어납니다(반올림)",
+            Research.Barrage => "궤도 폭격이 강해집니다",
+            _ => "침공을 막아 내면 받는 광물이 늘어납니다"
+        };
+
+        // 그 업그레이드로 지금 얼마가 되어 있는지
+        (string, string, string) Now(Research r) => r switch
+        {
+            Research.Mining => Fact("지금", null),
+            Research.Turret => Fact("지금 기관포", $"{S.Lab.GunDps(1):0.#}/초"),
+            Research.Armor => Fact("지금 본부 체력", $"{S.Lab.HqMaxHp:0}"),
+            Research.Solar => Fact("지금 한 대", $"낮 +{S.Power.SolarPower(1, false)}, 밤 +{S.Power.SolarPower(1, true)}"),
+            Research.Barrage => Fact("지금 폭격 피해", Num(S.Battle.StrikeDamage)),
+            _ => Fact("지금 방어 보상", $"+{S.WaveReward:N0}")
         };
     }
 }

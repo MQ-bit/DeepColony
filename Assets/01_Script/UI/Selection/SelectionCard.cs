@@ -103,10 +103,7 @@ namespace DeepColony.Game
         VisualElement Stat(string name, Func<string> value, string tone = "plain")
         {
             statRow ??= Box(lines, "stats");
-            var stat = Box(statRow, "stat");
-            Text(stat, "stat-name", () => name);
-            Text(stat, "stat-value " + tone, value);
-            return stat;
+            return Chip(statRow, name, value, tone);
         }
 
         void Queue(int count, Func<int, string> thumb, Func<float> progress, Action<int> cancel)
@@ -416,11 +413,19 @@ namespace DeepColony.Game
                 Thumb(make, t.ToString());
                 Text(make, "item-name", () => Names.Of(t));
                 Prices(make, m.ore, m.crystal, 0, m.crew);
-                Tip(make, () => $"{MechInfo[(int)t]}\nHP {S.Lab.MaxHpOf(t):0} · 초당 피해 {S.Lab.DpsOf(t):0.#} · 사거리 {S.Lab.RangeOf(t):0.#}{(m.power > 0 ? $" · 전력 {m.power}" : "")} · {m.buildTime:0.#}초");
+                Tip(make, () => MechInfo[(int)t], () => new[]
+                {
+                    Fact("체력", $"{S.Lab.MaxHpOf(t):0}"), Fact("피해", $"{S.Lab.DpsOf(t):0.#}/초"), Fact("사거리", $"{S.Lab.RangeOf(t):0.#}"),
+                    Fact("전력", m.power > 0 ? $"{m.power}" : null, "cost"), Fact("만드는 시간", $"{m.buildTime:0.#}초"),
+                });
             }
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.Factory.CancelMech(b, i));
             var sortie = Box(actions, "sortie");
-            Text(sortie, "sortie-text", () => $"메카 {St.sortieSize}기 모이면 더 멀리 출격\n<color=#a3adc8>지금 {S.Squad.Waiting}기 대기 · 적이 오면 출격</color>");
+            var info = Box(sortie, "sortie-info");
+            Text(info, "sortie-text", () => "메카가 모이면 더 멀리 출격합니다. 적이 오면 바로 나갑니다");
+            var gather = Box(info, "stats");
+            Chip(gather, "모이는 수", () => $"{St.sortieSize}기");
+            Chip(gather, "대기", () => $"{S.Squad.Waiting}기");
             Text(Slot(sortie, "step", () => St.sortieSize--, () => St.sortieSize > 1), "step-text", () => "-");
             Text(Slot(sortie, "step", () => St.sortieSize++, () => St.sortieSize < MechSquad.MaxSortie), "step-text", () => "+");
             var stopped = Text(actions, "section", () => "<color=#ffa838>공장이 멈춰 생산도 멈췄습니다</color>");
@@ -460,7 +465,8 @@ namespace DeepColony.Game
             float cost = S.Crew.WorkerCost;
             var worker = Act(actions, "crew", () => $"엔지니어 생산  <color=#a3adc8>{S.Crew.CrewTotal}/{S.Crew.CrewCap}기</color>", () => Do(S.Crew.QueueWorker()), can);
             Prices(worker, cost);
-            Tip(worker, () => $"한 기에 {C.crewTime:0.#}초. {C.freeCrew}기를 넘으면 한 기마다 전력 {C.crewPower}을 씁니다");
+            Tip(worker, () => "캐고, 짓고, 고치는 일꾼입니다. 무료 충전을 넘는 엔지니어는 한 기마다 전력을 씁니다",
+                () => new[] { Fact("만드는 시간", $"{C.crewTime:0.#}초"), Fact("무료 충전", $"{C.freeCrew}기까지", "gain"), Fact("넘으면 한 기마다 전력", $"{C.crewPower}", "cost") });
             Queue(St.crewQueue.Count, _ => null, () => St.crewProgress / C.crewTime, i => S.Crew.CancelWorker(i));
         }
 
