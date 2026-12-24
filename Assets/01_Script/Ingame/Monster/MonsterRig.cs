@@ -26,6 +26,10 @@ namespace DeepColony.Game
         static readonly float[] FlingReach = { 1.7f, 1f, 0.3f, 1.4f };
         const float StrikeAt = 0.55f;
         public const float DeathTime = 1.5f;
+        // 죽는 동작에서 타기 시작하는 때와 다 타는 때
+        const float BurnFrom = 0.35f, BurnTo = 0.95f;
+        static readonly int BurnId = Shader.PropertyToID("_Burn");
+        static MaterialPropertyBlock burning;
 
         public Motion Current { get; private set; }
         /// <summary>걸은 거리로 다리를 움직여 발이 미끄러지지 않게 한다.</summary>
@@ -42,6 +46,8 @@ namespace DeepColony.Game
         Vector3 fling;
         float hold;
         int steps;
+        MeshRenderer[] skins;
+        bool burnt;
 
         void Awake()
         {
@@ -62,6 +68,16 @@ namespace DeepColony.Game
             struck = strike = false;
             pivot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             pivot.localScale = Vector3.one;
+            if (burnt) Burn(0f);
+        }
+
+        void Burn(float amount)
+        {
+            skins ??= GetComponentsInChildren<MeshRenderer>();
+            burning ??= new MaterialPropertyBlock();
+            burning.SetFloat(BurnId, amount);
+            burnt = amount > 0f;
+            foreach (var r in skins) r.SetPropertyBlock(burnt ? burning : null);
         }
 
         /// <summary>맞았을 때 몸을 움찔한다. 다른 동작 위에 겹친다.</summary>
@@ -180,6 +196,7 @@ namespace DeepColony.Game
             }
             if (kind == MonsterType.Flapper) Crash(elapsed / DeathTime);
             else Topple(elapsed / DeathTime);
+            if (elapsed > BurnFrom * DeathTime) Burn(Mathf.InverseLerp(BurnFrom, BurnTo, elapsed / DeathTime));
             float fly = 1f - Mathf.Clamp01(elapsed / 0.55f);
             pivot.localPosition += fling * (1f - fly * fly);
         }

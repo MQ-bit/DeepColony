@@ -266,6 +266,8 @@ namespace DeepColony.Game
                 if (!Application.isPlaying || rig == null) continue;
                 enemyObjs.Remove(kv.Key);
                 ClearTint(kv.Value);
+                // 타서 뚫린 구멍으로 외곽선 색이 비친다
+                if (kv.Key.stage > 0) ClearOutline(kv.Value);
                 wrecks.Add(kv.Value, MonsterRig.DeathTime);
                 Die(kv.Key, kv.Value, rig);
             }
