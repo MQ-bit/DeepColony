@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using DeepColony.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -22,6 +23,28 @@ namespace DeepColony.Game
             threatCount = hud.Root.Q<Label>("threatCount");
             threatUnit = hud.Root.Q<Label>("threatUnit");
             Build();
+            foreach (var label in hud.Root.Q("topBar").Query<Label>(className: "cell-text").ToList()) Steady(label);
+            foreach (var label in hud.Root.Q("topBar").Query<Label>(className: "income").ToList()) Steady(label);
+        }
+
+        // 숫자가 바뀔 때마다 칸 폭이 달라지면 옆 칸까지 흔들린다. 이번 판에서 가장 길었던 글자만큼 자리를 잡아 둔다
+        void Steady(Label label)
+        {
+            string last = null;
+            float widest = 0f;
+            GameSession seen = null;
+            Bind(() =>
+            {
+                if (seen != S) widest = 0f;
+                else if (label.text == last) return;
+                // 숫자마다 폭이 달라 가장 넓은 4로 잰다
+                float width = Mathf.Ceil(label.MeasureTextSize(Regex.Replace(label.text, "[0-9]", "4"), 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x);
+                // 화면에 붙기 전에는 글꼴이 없어 잴 수 없다
+                if (label.text != "" && !(width > 0f)) return;
+                seen = S;
+                last = label.text;
+                label.style.minWidth = widest = Mathf.Max(width, widest);
+            });
         }
 
         void Build()

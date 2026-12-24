@@ -251,7 +251,8 @@
 }
 
 .threat-count {
-    min-width: 62px;
+    min-width: 80px;
+    flex-shrink: 0;
     margin: 2px 0 2px 4px;
     padding: 0 6px;
     flex-direction: row;
@@ -874,7 +875,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    /* 알림 네 줄이 다 차도 닿지 않는 높이 */
+    /* 알림이 다 차도 닿지 않는 높이 */
     top: 50%;
     color: var(--yellow);
     font-size: 30px;
