@@ -28,7 +28,7 @@
 }
 
 /* 작은 글씨로 읽는 설명 */
-.tooltip, .hint, .line, .stat-name, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-hero-name, .end-stat-name, .end-note, .key-what, .field > .unity-label {
+.tooltip, .hint-what, .line, .stat-name, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-hero-name, .end-stat-name, .end-note, .key-what, .field > .unity-label {
     -unity-font: var(--body-font);
 }
 
@@ -1259,20 +1259,58 @@
     background-color: rgba(245, 211, 39, 0.22);
 }
 
-.hint {
+/* 맨 아래 조작 안내 */
+/* 위쪽 막대처럼 양 끝과 아래 테두리를 화면 밖에 둬 끊긴 데 없이 이어져 보이게 한다 */
+.hint-dock {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 22px;
-    background-color: rgba(18, 20, 28, 0.72);
-    color: var(--dim);
-    font-size: 12px;
+    left: -14px;
+    right: -14px;
+    bottom: -6px;
+}
+
+/* 아래쪽 판들이 26px 위에서 시작하므로 그보다 높아지면 겹친다 */
+.hints {
+    height: 30px;
+    padding: 2px 0 6px 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.hint {
+    margin: 0 7px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.hint .icon {
+    margin: 0 -2px;
+}
+
+.key-cap {
+    min-width: 18px;
+    height: 18px;
+    margin-right: 1px;
+    padding: 0 5px 2px 5px;
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot.png");
+    -unity-slice-left: 24;
+    -unity-slice-right: 24;
+    -unity-slice-top: 24;
+    -unity-slice-bottom: 24;
+    -unity-slice-scale: 0.2px;
+    font-size: 13px;
     -unity-text-align: middle-center;
 }
 
-.hint-aim {
-    color: var(--yellow);
+.hint-plus {
+    margin: 0 2px;
+    color: var(--text);
+}
+
+.hint-what {
+    margin-left: 4px;
+    color: var(--text);
+    font-size: 13px;
 }
 
 /* 화면 위 표시 */
@@ -1332,7 +1370,7 @@
     justify-content: center;
 }
 
-.covered .log, .covered .banner {
+.covered .log, .covered .banner, .covered .hint-dock {
     display: none;
 }
 
@@ -1640,6 +1678,22 @@
 
 .icon-upgrade {
     background-image: url("project://database/Assets/03_Sprite/Hud/icon-upgrade.png");
+}
+
+.icon-mouse-left {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-mouse-left.png");
+}
+
+.icon-mouse-right {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-mouse-right.png");
+}
+
+.icon-mouse-wheel {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-mouse-wheel.png");
+}
+
+.icon-mouse-drag {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-mouse-drag.png");
 }
 
 .icon-close {
