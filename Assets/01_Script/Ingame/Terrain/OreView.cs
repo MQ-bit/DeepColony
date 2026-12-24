@@ -16,7 +16,7 @@ namespace DeepColony.Game
         readonly FxPool fx;
         readonly Bursts bursts;
 
-        readonly List<(int gx, int gy, GameObject go)> depositObjs = new List<(int, int, GameObject)>();
+        readonly List<(int gx, int gy, GameObject go, bool crystal)> depositObjs = new List<(int, int, GameObject, bool)>();
         readonly Dictionary<int, (GameObject go, Vector3 scale)> harvestRocks = new Dictionary<int, (GameObject, Vector3)>();
         readonly Dictionary<Miner, GameObject> spoilObjs = new Dictionary<Miner, GameObject>();
 
@@ -49,7 +49,7 @@ namespace DeepColony.Game
                     {
                         float a = (h + k * 97) % 360 * Mathf.Deg2Rad, r = k == 0 ? 0f : 1.05f;
                         var pos = c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
-                        float size = crystal ? (k == 0 ? 1.9f : 1.2f) : (k == 0 ? 1.7f : 1.05f);
+                        float size = crystal ? (k == 0 ? 2.4f : 1.4f) : (k == 0 ? 1.7f : 1.05f);
                         GameObject go = set.Length > 0
                             ? Model(set[(h + k) % set.Length], holder.transform, pos, size, (h + k * 61) % 360)
                             : Prim(PrimitiveType.Cube, holder.transform, pos + Vector3.up * size * 0.3f, Vector3.one * size * 0.6f, Color.white);
@@ -59,7 +59,7 @@ namespace DeepColony.Game
                             foreach (var mr in go.GetComponentsInChildren<MeshRenderer>()) mr.sharedMaterial = art.depositMaterial;
                         Recolor(go, crystal ? CrystalTint : OreTint);
                     }
-                    depositObjs.Add((gx, gy, holder));
+                    depositObjs.Add((gx, gy, holder, crystal));
                 }
         }
 
@@ -107,7 +107,17 @@ namespace DeepColony.Game
 
         public void SyncDeposits()
         {
-            foreach (var (gx, gy, go) in depositObjs) go.SetActive(s.Map.MinerAt(gx, gy) == null);
+            foreach (var (gx, gy, go, crystal) in depositObjs)
+            {
+                bool free = s.Map.MinerAt(gx, gy) == null;
+                go.SetActive(free);
+                // 칸마다 한 곳뿐인 결정맥은 멀리서도 눈에 띄어야 개척할 이유가 된다
+                if (!free || !crystal || !Application.isPlaying) continue;
+                var top = stage.AreaCenter(gx, gy, ColonyMap.MinerSize, ColonyMap.MinerSize) + Vector3.up * 1.6f;
+                float seed = gx * 0.37f + gy * 0.11f;
+                if (Every(0.6f, seed)) fx.Sparks(top, 3, 2.5f, CrystalColor);
+                if (Every(2.4f, seed)) fx.Spawn(FxKind.Flash, top, 0.5f, 2.2f, CrystalColor);
+            }
         }
 
         public void SyncSpoil() =>

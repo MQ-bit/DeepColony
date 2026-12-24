@@ -62,6 +62,7 @@ namespace DeepColony.Game
             cardShape = shape;
             Show(card, shape != "");
             card.EnableInClassList("card-squad", seen.kind == SelKind.Mech);
+            card.EnableInClassList("card-rare", cell && S.Ore.DepositAt(gx, gy) == Deposit.Crystal);
             Rebuild(card, () =>
             {
                 switch (seen.kind)
@@ -161,7 +162,8 @@ namespace DeepColony.Game
                 bool crystal = S.Ore.DepositAt(gx, gy) == Deposit.Crystal;
                 Role(MinerRole(crystal));
                 Stat("얻는 것", () => YieldText(gx, gy), "gain");
-                if (!crystal) Stat("진동", () => $"+{S.Map.BaseNoise(S.Map.RegionOfCell(gx, gy)):0.##}/초", "cost");
+                Stat("진동", () => $"+{S.Map.BaseNoise(S.Map.RegionOfCell(gx, gy)):0.##}/초", "cost");
+                if (crystal) DeepCrystal();
             }
             Line(() => p.rocks() ? "<color=#ff5544>진하게 표시한 돌을 먼저 캐야 합니다</color>" : !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p));
             Line(() => Powered(p) ? "" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
@@ -193,12 +195,13 @@ namespace DeepColony.Game
             }
             int region = S.Map.RegionOfCell(gx, gy);
             var deposit = S.Ore.DepositAt(gx, gy);
-            Card(null, () => deposit == Deposit.Vein ? "황금 페라이트" : deposit == Deposit.Crystal ? "제노 결정맥" : "빈 자리",
+            Card(null, () => deposit == Deposit.Vein ? "황금 페라이트" : deposit == Deposit.Crystal ? $"<color={Rare}>제노 결정맥</color>" : "빈 자리",
                 () => $"<color=#a3adc8>칸 {RegionName(region)}</color>");
             Role(deposit == Deposit.Vein ? "채굴기가 광물을 더 많이 캐는 광맥입니다. 다른 시설은 못 짓습니다"
-                : deposit == Deposit.Crystal ? "결정이 나오는 광맥입니다. 결정 채굴기만 지을 수 있습니다"
+                : deposit == Deposit.Crystal ? "칸마다 한 곳뿐인 귀한 땅입니다. 채굴기를 짓고 깊이 파면 결정을 빨리 캡니다"
                 : "시설을 지을 수 있는 빈 땅입니다");
             if (deposit == Deposit.Vein) Stat("채굴기 생산", () => $"×{S.Map.VeinBonus(region)}", "gain");
+            if (deposit == Deposit.Crystal) DeepCrystal();
             var gain = Stat("채굴기를 놓으면", () => YieldText(gx, gy), "gain");
             var left = Stat("남은 전력", () => $"{S.Power.PowerSupply - S.Power.PowerCommitted()}");
             var noRoom = Line(() => "<color=#ffa838>채굴기를 놓으려면 2×2칸이 비어야 합니다</color>");
@@ -237,7 +240,7 @@ namespace DeepColony.Game
             if (land == Landscape.Wreck) Stat("개척 시 광물", () => $"+{S.Map.Salvage(region)}", "gain");
             int veins = S.Ore.DepositsIn(region, Deposit.Vein).Count;
             Stat("황금 페라이트", () => $"{veins}곳");
-            if (r.tier >= C.crystalMinTier) Stat("제노 결정맥", () => "1곳");
+            if (r.tier >= C.crystalMinTier) Stat("제노 결정맥", () => "1곳", "rare");
             Stat("채굴", () => $"{C.tierRate[r.tier]}/초", "gain");
             Stat("진동", () => $"{S.Map.BaseNoise(region):0.##}/초", "cost");
             if (!S.Map.IsClaimable(region))
@@ -260,17 +263,17 @@ namespace DeepColony.Game
 
         void MinerCard(Miner m)
         {
-            Card("Miner", () => m.crystal ? "결정 채굴기" : $"채굴기 Lv{m.level}", () => m.Built ? RunState(m.linked, m.Active) : SiteState(m.builder, m.walk, m.build));
+            Card("Miner", () => $"채굴기 Lv{m.level}", () => m.Built ? RunState(m.linked, m.Active) : SiteState(m.builder, m.walk, m.build));
             Role(MinerRole(m.crystal));
             Gauge(lines, "", () => 1f - m.harm / S.Lab.MaxHpOf(m), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(m) - m.harm)}/{S.Lab.MaxHpOf(m):0}");
-            if (m.crystal) Stat("결정", () => $"{C.crystalMiner.crystalInterval:0.#}초마다 1개", "gain");
-            else Stat(m.onVein ? "광물 (황금 페라이트)" : "광물", () => $"+{Rate(S.Mining.OreRateOf(m))}/초", "gain");
-            if (m.level > 1) Stat("결정", () => $"{C.miner.crystalInterval:0}초마다 1개", "gain");
+            Stat(m.onVein ? "광물 (황금 페라이트)" : "광물", () => $"+{Rate(S.Mining.OreRateOf(m))}/초", "gain");
+            if (m.level > 1) Stat(m.crystal ? "결정 (제노 결정맥)" : "결정", () => $"{C.CrystalIntervalOf(m):0.#}초마다 1개", m.crystal ? "rare" : "gain");
+            else if (m.crystal) DeepCrystal();
             Stat("진동", () => $"{S.Invasion.NoiseOf(m):0.#}/초", "cost");
             Stat("전력", () => $"{S.Power.PowerOf(m)}", "cost");
-            if (!m.crystal && m.level == 1)
+            if (m.level == 1)
             {
-                var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul}, 진동 ×{C.miner.upgradeNoiseMul}</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
+                var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul}, 진동 ×{C.miner.upgradeNoiseMul}, 결정 {C.CrystalIntervalOf(m):0.#}초마다</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
                 Prices(dig, C.miner.upgradeOre, 0, C.miner.upgradePower);
             }
             BuildFirst(() => !m.Built && !m.builder, () => m.order, () => S.Construction.BuildFirst(m));
@@ -307,9 +310,14 @@ namespace DeepColony.Game
             SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{Mathf.FloorToInt(b.spent / 2f)}{crystals}", () => S.Construction.DemolishBuilding(b));
         }
 
+        const string Rare = "#d078ff";
+
         static string MinerRole(bool crystal) => crystal
-            ? "엔지니어 한 기가 붙어 결정맥에서 결정을 캡니다"
-            : "엔지니어 한 기가 붙어 광물을 캡니다. 진동이 쌓일수록 침공이 빨리 옵니다";
+            ? "엔지니어 한 기가 붙어 광물을 캡니다. 제노 결정맥 위라서 깊이 파면 결정을 빨리 캡니다"
+            : "엔지니어 한 기가 붙어 광물을 캡니다. 깊이 파면 결정도 조금씩 나옵니다";
+
+        // 결정맥 위에서 깊이 팠을 때 얻는 것을 보통 땅과 견주어 보여 준다
+        void DeepCrystal() => Stat("깊이 파면 결정", () => $"{C.crystalMiner.crystalInterval:0.#}초마다 1개 <size=11><color=#a3adc8>(보통 땅 {C.miner.crystalInterval:0.#}초)</color></size>", "rare");
 
         static string RoleOf(BuildingType t) => t switch
         {

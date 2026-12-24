@@ -76,7 +76,7 @@ namespace DeepColony.Core
         }
 
         public int PowerOf(Miner m) =>
-            config.Of(m).power + (m.level - 1) * config.Of(m).upgradePower;
+            config.miner.power + (m.level - 1) * config.miner.upgradePower;
 
         public int PowerOf(Building b) => PowerOf(b.type) + (b.level - 1) * config.Of(b.type).upgradePower;
 

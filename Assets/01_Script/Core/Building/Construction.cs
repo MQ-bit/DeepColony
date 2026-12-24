@@ -94,8 +94,7 @@ namespace DeepColony.Core
             if (!CanPlaceMinerAt(gx, gy)) return BlockedByRocks(gx, gy, null) ? RocksFirst : "같은 구역 안에 2×2 평지가 필요합니다";
             int region = map.RegionOfCell(gx, gy);
             var deposit = ore.DepositAt(gx, gy);
-            bool crystal = deposit == Deposit.Crystal;
-            float cost = (crystal ? config.crystalMiner : config.miner).ore;
+            float cost = config.miner.ore;
             if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
             state.ore -= cost;
             state.miners.Add(new Miner
@@ -104,9 +103,9 @@ namespace DeepColony.Core
                 region = region,
                 gx = gx,
                 gy = gy,
-                crystal = crystal,
+                crystal = deposit == Deposit.Crystal,
                 onVein = deposit == Deposit.Vein,
-                build = (crystal ? config.crystalMiner : config.miner).buildTime,
+                build = config.miner.buildTime,
                 spent = cost,
                 order = state.nextOrder++,
             });
@@ -140,7 +139,6 @@ namespace DeepColony.Core
         public string UpgradeMiner(Miner m)
         {
             if (state.Over) return "게임이 끝났습니다";
-            if (m.crystal) return "결정 채굴기는 강화할 수 없습니다";
             if (m.level > 1) return "이미 강화했습니다";
             if (!m.Built) return "건설 중입니다";
             if (state.ore < config.miner.upgradeOre) return $"광물 {Math.Ceiling(config.miner.upgradeOre - state.ore)} 부족";
@@ -149,7 +147,7 @@ namespace DeepColony.Core
             m.level = 2;
             m.enabled = false;
             m.starved = false;
-            m.build = config.Of(m).buildTime;
+            m.build = config.miner.buildTime;
             m.order = state.nextOrder++;
             return null;
         }

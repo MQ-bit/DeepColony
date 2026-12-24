@@ -123,13 +123,11 @@ namespace DeepColony.Game
 
         Plan MinerPlan(int gx, int gy)
         {
-            var deposit = S.Ore.DepositAt(gx, gy);
-            bool crystal = deposit == Deposit.Crystal;
-            var stats = crystal ? C.crystalMiner : C.miner;
+            var stats = C.miner;
             return new Plan
             {
                 thumb = "Miner",
-                name = crystal ? "결정 채굴기" : "채굴기",
+                name = "채굴기",
                 ore = stats.ore,
                 power = stats.power,
                 crew = 1,

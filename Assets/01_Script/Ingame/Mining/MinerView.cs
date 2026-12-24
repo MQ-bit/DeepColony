@@ -49,11 +49,11 @@ namespace DeepColony.Game
             var st = s.State;
             SyncSet(Objects, st.miners, Create, (m, go) =>
             {
-                var k = scaffold.Raise(m, go, ColonyMap.MinerSize, ColonyMap.MinerSize, m.Built ? 0f : m.build / s.Config.Of(m).buildTime, m.builder && m.walk <= 0f, m.level > 1);
+                var k = scaffold.Raise(m, go, ColonyMap.MinerSize, ColonyMap.MinerSize, m.Built ? 0f : m.build / s.Config.miner.buildTime, m.builder && m.walk <= 0f, m.level > 1);
                 bool runs = m.Active && st.allOut <= 0f;
                 float bob = runs ? Mathf.Abs(Mathf.Sin(Time.time * 8f)) * 0.08f : 0f;
                 go.transform.localScale = k + Vector3.up * bob;
-                var tint = m.crystal ? new Color(0.85f, 0.6f, 1f) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
+                var tint = m.crystal ? (m.level > 1 ? new Color(0.85f, 0.6f, 1f) : new Color(0.94f, 0.84f, 1f)) : m.level > 1 ? new Color(1f, 0.75f, 0.5f) : Color.white;
                 var look = go.GetComponent<StructureLook>();
                 Repaint(look, Worn(runs || !m.Built ? tint : OffColor, m.harm, s.Lab.MaxHpOf(m)));
                 DrillOre(m, look);
@@ -91,7 +91,7 @@ namespace DeepColony.Game
             }
             var foot = look.transform.position + Vector3.up * 0.3f;
             var side = Quaternion.Euler(0f, Time.time * 200f, 0f) * Vector3.forward;
-            bursts.Chip(foot + side * 1.7f, side, m.crystal ? CrystalColor : OreChip, m.id * 0.13f);
+            bursts.Chip(foot + side * 1.7f, side, m.crystal && m.level > 1 ? CrystalColor : OreChip, m.id * 0.13f);
             if (m.level > 1 && Every(0.5f, m.id * 0.31f)) fx.Sparks(foot - side * 1.7f, 4, 5f, CrystalColor);
             // 진행도가 되감기면 결정을 하나 찾은 것이다
             if (crystalSeen.TryGetValue(m, out float last) && m.crystalProgress < last)

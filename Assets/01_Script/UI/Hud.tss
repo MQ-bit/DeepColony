@@ -533,6 +533,15 @@
     color: var(--amber);
 }
 
+.stat-value.rare {
+    color: #d078ff;
+}
+
+/* 제노 결정맥을 고르면 판 전체가 보랏빛을 띤다 */
+.card-rare {
+    -unity-background-image-tint-color: #dcc2ff;
+}
+
 .act {
     min-height: 34px;
     margin-top: 5px;

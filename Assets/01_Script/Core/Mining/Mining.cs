@@ -44,7 +44,6 @@ namespace DeepColony.Core
 
         public float OreRateOf(Miner m)
         {
-            if (m.crystal) return 0f;
             return BaseRate(m.region, m.onVein) * (m.level > 1 ? config.miner.upgradeOutputMul : 1f);
         }
 
@@ -78,7 +77,7 @@ namespace DeepColony.Core
                     if (b.type == BuildingType.Depot && b.Active && state.ore >= cost) r += 60f / RefineTime(b.level);
                 if (state.allOut > 0f) return r;
                 foreach (var m in state.miners)
-                    if (m.Active && (m.crystal || m.level > 1)) r += 60f / config.Of(m).crystalInterval;
+                    if (m.Active && m.level > 1) r += 60f / config.CrystalIntervalOf(m);
                 return r;
             }
         }
@@ -127,8 +126,8 @@ namespace DeepColony.Core
             foreach (var m in s.miners)
             {
                 if (!m.Active) continue;
-                float interval = config.Of(m).crystalInterval;
-                if (m.crystal || m.level > 1) m.crystalProgress += dt;
+                float interval = config.CrystalIntervalOf(m);
+                if (m.level > 1) m.crystalProgress += dt;
                 if (m.crystalProgress >= interval - 1e-3f)
                 {
                     m.crystalProgress -= interval;

@@ -115,7 +115,7 @@ namespace DeepColony.Game
                     if (session.Ore.RockAt(gx, gy) > 0f) Dot((gx + 0.5f) * cell - half, (gy + 0.5f) * cell - half, 2, Color32.Lerp(SoilColor, OreColor, light));
                     if (gx % ColonyMap.MinerSize != 0 || gy % ColonyMap.MinerSize != 0) continue;
                     var deposit = session.Ore.DepositAt(gx, gy);
-                    if (deposit != Deposit.None) Dot((gx + 1) * cell - half, (gy + 1) * cell - half, 6, Color32.Lerp(SoilColor, deposit == Deposit.Crystal ? CrystalColor : OreColor, light));
+                    if (deposit != Deposit.None) Dot((gx + 1) * cell - half, (gy + 1) * cell - half, deposit == Deposit.Crystal ? 9 : 6, Color32.Lerp(SoilColor, deposit == Deposit.Crystal ? CrystalColor : OreColor, light));
                 }
         }
 

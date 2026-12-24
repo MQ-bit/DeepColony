@@ -29,7 +29,7 @@ public class MiningTests : SessionTestBase
     }
 
     [Test]
-    public void CrystalMiner_OnlyInOuterRegions_OneCrystalPerFiveSeconds()
+    public void CrystalVein_OnlyInOuterRegions_DeepMinerDigsOneCrystalPerFiveSeconds()
     {
         s.State.ore = 5000f;
         s.State.defenses = 3;
@@ -41,7 +41,12 @@ public class MiningTests : SessionTestBase
         Assert.AreEqual(1, crystals.Count);
         var (gx, gy) = crystals[0];
         Assert.IsNull(s.Construction.PlaceMiner(gx, gy));
-        Assert.IsTrue(s.Map.MinerAt(gx, gy).crystal);
+        var miner = s.Map.MinerAt(gx, gy);
+        Assert.IsTrue(miner.crystal);
+        FinishSites();
+        Assert.Greater(s.Mining.OreRateOf(miner), 0f, "결정맥 위에서도 광물을 캔다");
+        Assert.AreEqual(0f, s.Mining.CrystalsPerMinute, "깊이 파기 전에는 결정을 캐지 않는다");
+        Assert.IsNull(s.Construction.UpgradeMiner(miner));
         FinishSites();
         Run(10f);
         Assert.AreEqual(2, s.State.crystals);

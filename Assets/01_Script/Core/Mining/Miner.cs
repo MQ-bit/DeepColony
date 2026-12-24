@@ -10,6 +10,7 @@ namespace DeepColony.Core
         public int level = 1;
         /// <summary>몬스터에게 받은 피해. 전투가 아닐 때 회복한다.</summary>
         public float harm;
+        /// <summary>제노 결정맥 위에 서 있다. 깊이 파면 결정을 빨리 캔다.</summary>
         public bool crystal;
         public bool onVein;
         public bool enabled;

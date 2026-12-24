@@ -49,6 +49,7 @@ namespace DeepColony.Core
         // 본부와 건물. 게임에서는 GameBootstrap이 07_Data/Building 에셋 값으로 바꾸고, 이 값은 테스트가 쓴다
         public HqStats hq = new HqStats { hp = 300f, power = 6, powerRange = 24f, dps = 3f, range = 8.5f };
         public MinerStats miner = new MinerStats { ore = 75f, power = 2, hp = 100f, buildTime = 4.3f, crystalInterval = 30f, upgradeOre = 60f, upgradePower = 1, upgradeOutputMul = 2f, upgradeNoiseMul = 2f };
+        // shortcut: 결정맥 위 결정 간격(crystalInterval)만 쓴다. 서버 miner 표에서 이 행을 정리할 때 나머지 열도 지운다
         public MinerStats crystalMiner = new MinerStats { ore = 75f, power = 3, hp = 100f, buildTime = 4.3f, crystalInterval = 5f };
         // 인덱스 = BuildingType (Gun, Solar, Cooler, Radar, RepairBay, Depot, LandingPad, Battery, Relay, Hq, Mortar, Laser)
         public BuildingStats[] buildings =
@@ -67,7 +68,8 @@ namespace DeepColony.Core
             new BuildingStats { ore = 150f, hp = 100f, buildTime = 8f, range = 16f, chargeCapacity = 40f, chargeUse = 4f, dps = 24f, upgradeOre = 120f, upgradeCrystal = 3, upgradeDps = 36f },
         };
         public BuildingStats Of(BuildingType t) => buildings[(int)t];
-        public MinerStats Of(Miner m) => m.crystal ? crystalMiner : miner;
+        /// <summary>깊이 판 채굴기가 결정 하나를 캐는 간격(초). 제노 결정맥 위에서는 훨씬 짧다.</summary>
+        public float CrystalIntervalOf(Miner m) => (m.crystal ? crystalMiner : miner).crystalInterval;
         /// <summary>켜진 레이더 말고 아군이 적을 알아보는 거리.</summary>
         public float sightRange = 18f;
 
