@@ -103,6 +103,8 @@ namespace DeepColony.Game
         }
 
         public const float PodLength = 2.6f;
+        /// <summary>발사관 위의 탄두 수. BuildingFx가 재장전된 만큼 켠다.</summary>
+        public const int Warheads = 6;
         public static readonly Vector3 PodPivot = new Vector3(0f, 1.7f, -0.6f);
 
         // BuildingView가 반동을 주므로 발사관이 head의 첫 자식이어야 한다
@@ -115,7 +117,7 @@ namespace DeepColony.Game
             Part(PrimitiveType.Cube, pod, new Vector3(0f, 1.25f, 0f), new Vector3(2.7f, 2.4f, 1.8f));
             Part(PrimitiveType.Cube, pod, new Vector3(0f, 2.46f, 0f), new Vector3(2.4f, 0.1f, 1.5f), Dark);
             Part(PrimitiveType.Cube, pod, new Vector3(0f, 0f, 0f), new Vector3(2.1f, 0.4f, 1.3f), Dark);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < Warheads; i++)
                 Part(PrimitiveType.Sphere, pod, new Vector3((i % 3 - 1) * 0.74f, 2.5f, i < 3 ? -0.36f : 0.36f), new Vector3(0.52f, 0.8f, 0.52f), Warhead);
             foreach (float side in new[] { -1f, 1f })
             {
@@ -162,6 +164,9 @@ namespace DeepColony.Game
             Pedestal(head);
         }
 
+        /// <summary>두 포신이 가운데에서 떨어진 거리.</summary>
+        public const float BarrelGap = 0.24f;
+
         // 반동을 받는 포신이 head의 두 번째 자식이어야 한다
         static void GunBarrels(Transform head)
         {
@@ -169,7 +174,7 @@ namespace DeepColony.Game
             var barrels = new GameObject("Barrels").transform;
             barrels.SetParent(head, false);
             barrels.localPosition = new Vector3(0f, 0.3f, 0.6f);
-            foreach (float side in new[] { -0.24f, 0.24f })
+            foreach (float side in new[] { -BarrelGap, BarrelGap })
                 Part(PrimitiveType.Cube, barrels, new Vector3(side, 0f, 0f), new Vector3(0.22f, 0.24f, 1.4f), Dark);
             Part(PrimitiveType.Cube, head, new Vector3(0f, 0.68f, -0.1f), new Vector3(0.3f, 0.08f, 0.8f), Glow);
         }
