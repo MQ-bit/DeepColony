@@ -11,7 +11,7 @@
 
 - `Ingame/Sound/SoundManager.cs`가 모든 소리를 맡는 싱글톤이다. 소리를 낼 곳에서 `SoundManager.Play(Sfx.Gun)`처럼 부른다. 경보, 방어 성공, 완공, 채굴 등급, 적 집결처럼 게임 상태로 알 수 있는 소리는 매니저가 직접 알아챈다.
 - 효과음은 `Assets/05_Audio/Resources/Sfx/`에 있고 `Sfx` 이름과 파일 이름이 같다. 소리를 바꾸려면 같은 이름으로 파일을 덮어쓴다.
-- 음악은 `Ingame/Sound/Playlist.cs`가 목록 순서대로 이어서 튼다. 상황이 바뀌면 멈춘 곡의 멈춘 자리부터 잇는다. 곡과 음량은 `SoundManager`의 `Calm`, `Battle`에 있다.
+- 음악은 `Ingame/Sound/Playlist.cs`가 무작위로 튼다. 곡이 끝나거나 평시와 전투가 바뀔 때마다 방금 튼 곡이 아닌 곡을 고른다. 곡과 음량은 `SoundManager`의 `Calm`, `Battle`에 있다.
 - M 키로 소리를 끄고 켠다. 설정은 저장된다.
 
 | 소리 | 파일 | 원본 | 받은 곳(OpenGameArt) |

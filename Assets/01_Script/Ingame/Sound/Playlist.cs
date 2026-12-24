@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DeepColony.Game
 {
-    // 곡 목록을 차례로 이어서 튼다. 꺼졌다 켜지면 멈춘 곡의 멈춘 자리부터 잇는다.
+    // 곡이 끝나거나 꺼졌다 켜질 때마다 방금 튼 곡이 아닌 곡을 무작위로 고른다.
     public sealed class Playlist
     {
         const float FadeTime = 1.5f, TrackFadeIn = 0.5f, TrackFadeOut = 3f;
@@ -25,12 +25,11 @@ namespace DeepColony.Game
             level = Mathf.MoveTowards(level, on ? 1f : 0f, dt / FadeTime);
             if (!on && level <= 0f)
             {
-                if (playing) source.Pause();
+                if (playing) source.Stop();
                 playing = false;
                 return;
             }
-            if (source.clip == null) Next();
-            else if (!playing) source.UnPause();
+            if (!playing) Next();
             playing = true;
 
             float length = source.clip.length, time = source.time;
@@ -48,7 +47,7 @@ namespace DeepColony.Game
         {
             // 웹에서는 곡 하나가 메모리를 많이 차지하므로 지나간 곡은 내린다
             var done = source.clip;
-            Index = (Index + 1) % tracks.Length;
+            Index = Index < 0 ? Random.Range(0, tracks.Length) : (Index + Random.Range(1, tracks.Length)) % tracks.Length;
             source.clip = Resources.Load<AudioClip>("Music/" + tracks[Index].name);
             source.volume = 0f;
             elapsed = 0f;
