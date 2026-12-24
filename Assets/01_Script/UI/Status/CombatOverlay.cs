@@ -8,7 +8,9 @@ namespace DeepColony.Game
     // 전장 위에 겹쳐 그리는 표시: 우리 편 체력바와 적이 받은 피해 숫자
     public class CombatOverlay : HudPanel
     {
-        const float Every = 0.35f, Life = 0.8f, Rise = 44f;
+        const float Every = 0.35f, Life = 0.85f, Rise = 52f;
+        // 적 최대 체력의 이만큼을 한 번에 깎으면 큰 피해로 친다
+        const float Heavy = 0.25f;
         const int MaxNumbers = 40;
         const float MechHeight = 2.8f, LowHp = 0.35f, Margin = 40f;
 
@@ -30,11 +32,12 @@ namespace DeepColony.Game
         readonly List<Bar> bars = new List<Bar>();
         readonly List<Wound> wounds = new List<Wound>();
         readonly Dictionary<Enemy, Wound> woundOf = new Dictionary<Enemy, Wound>();
-        readonly List<(Label label, Vector3 at, float born)> numbers = new List<(Label, Vector3, float)>();
+        readonly List<(Label label, Vector3 at, float born, float drift, float size)> numbers = new List<(Label, Vector3, float, float, float)>();
         readonly Stack<Label> spare = new Stack<Label>();
         GameSession seen;
         Camera cam;
         int used;
+        float side = 1f;
 
         public CombatOverlay(GameHud hud) : base(hud)
         {
@@ -157,10 +160,15 @@ namespace DeepColony.Game
         {
             var label = spare.Count > 0 ? spare.Pop() : new Label { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform };
             label.AddToClassList("damage");
+            float share = w.pending / w.enemy.maxHp;
+            label.EnableInClassList("heavy", !kill && share >= Heavy);
             label.EnableInClassList("kill", kill);
+            label.style.rotate = new Rotate(kill ? Random.Range(-9f, 9f) : 0f);
             label.text = Num(w.pending);
             numberLayer.Add(label);
-            numbers.Add((label, w.at, Time.time));
+            // 연달아 뜨는 숫자가 한 줄로 겹치지 않게 양옆으로 번갈아 흩는다
+            side = -side;
+            numbers.Add((label, w.at, Time.time, side * Random.Range(10f, 30f), kill ? 1f : Mathf.Lerp(0.9f, 1.35f, share / Heavy)));
         }
 
         void Recycle(int i)
@@ -175,17 +183,16 @@ namespace DeepColony.Game
         {
             for (int i = numbers.Count - 1; i >= 0; i--)
             {
-                var (label, at, born) = numbers[i];
-                float age = (Time.time - born) / Life;
-                if (age >= 1f)
+                var (label, at, born, drift, size) = numbers[i];
+                float age = Time.time - born;
+                if (age >= Life)
                 {
                     Recycle(i);
                     continue;
                 }
                 var sp = cam.WorldToScreenPoint(at);
-                label.style.opacity = sp.z > 0f ? 1f - age * age : 0f;
-                var p = hud.ToPanel(sp);
-                label.style.translate = new Translate(p.x, p.y - Rise * age);
+                if (sp.z > 0f) FloatMotion.Pose(label, hud.ToPanel(sp), age, Life, Rise, drift, size);
+                else label.style.opacity = 0f;
             }
         }
     }
