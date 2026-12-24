@@ -86,6 +86,15 @@ namespace DeepColony.Game
             return b;
         }
 
+        /// <summary>이름과 값이 붙은 수치 한 칸. tone은 얻는 값이면 gain, 드는 값이면 cost, 귀한 것이면 rare.</summary>
+        protected VisualElement Chip(VisualElement row, string name, Func<string> value, string tone = "plain")
+        {
+            var stat = Box(row, "stat");
+            Text(stat, "stat-name", () => name);
+            Text(stat, "stat-value " + tone, value);
+            return stat;
+        }
+
         protected void Gauge(VisualElement parent, string classes, Func<float> ratio, Func<string> text = null)
         {
             var gauge = Box(parent, "gauge " + classes);

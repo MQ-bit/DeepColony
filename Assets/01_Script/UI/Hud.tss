@@ -1426,10 +1426,24 @@
     margin-top: 4px;
 }
 
-.sortie-text {
+.sortie-info {
     flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 4px;
+}
+
+.sortie-text {
+    white-space: normal;
     font-size: 12px;
     -unity-font: var(--body-font);
+}
+
+.sortie .stats, .combat .stats {
+    margin-top: 3px;
+}
+
+.sortie .stat, .combat .stat {
+    margin-bottom: 0;
 }
 
 /* 랭킹 */
