@@ -37,7 +37,7 @@ namespace DeepColony.Core
         public static string Of(Research r) => r switch
         {
             Research.Mining => "채굴량",
-            Research.Turret => "포탑 피해",
+            Research.Turret => "모든 포탑 피해",
             Research.Mech => "메카 체력, 피해",
             Research.Armor => "본부, 시설 내구도",
             Research.Work => "엔지니어 강화",
