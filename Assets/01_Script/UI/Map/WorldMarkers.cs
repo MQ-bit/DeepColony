@@ -12,7 +12,7 @@ namespace DeepColony.Game
         // 방향 표시의 중심에서 글자 아래까지의 길이
         const float MarkerRoom = 40f;
         // 경보 때 내려온 목표 줄에 닿지 않는 높이
-        const float TopRoom = 150f;
+        const float TopRoom = 166f;
 
         readonly VisualElement dragBox, mapPanel, upgrades, log;
         readonly VisualElement[] panels;

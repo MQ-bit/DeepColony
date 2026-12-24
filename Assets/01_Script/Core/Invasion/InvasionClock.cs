@@ -236,23 +236,13 @@ namespace DeepColony.Core
         void QueueSpawn(MonsterType type, int dir, float hp, float at, bool elite) => state.spawnQueue.Add(new PendingSpawn
         { type = type, dir = dir, offset = RandomOffset(), hp = hp * config.monsterHpMul[(int)type] * (elite ? Evolution.EliteHp(type) : 1f), at = at, elite = elite, stage = Evolution.StageOf(state.waveNumber) });
 
-        int CountInWave(MonsterType type) => state.waveNumber < config.waveShareFrom[(int)type] ? 0
-            : (int)(state.waveSize * config.waveShare[(int)type] + 0.5f);
-
-        /// <summary>이번 무리의 종류별 마리 수와, 처음보다 세졌으면 그 배수.</summary>
-        public List<string> WaveFacts()
+        /// <summary>이번 무리에 섞여 오는 그 종류의 마리 수. 러너는 나머지 전부다.</summary>
+        public int CountInWave(MonsterType type)
         {
-            int spitters = CountInWave(MonsterType.Spitter), stompers = CountInWave(MonsterType.Stomper), flappers = CountInWave(MonsterType.Flapper);
-            int elites = Evolution.ElitesIn(state.waveSize, Evolution.StageOf(state.waveNumber));
-            var facts = new List<string>();
-            int runners = state.waveSize - spitters - stompers - flappers;
-            if (runners > 0) facts.Add($"{Names.Of(MonsterType.Nibbler)} {runners}");
-            if (flappers > 0) facts.Add($"{Names.Of(MonsterType.Flapper)} {flappers}");
-            if (spitters > 0) facts.Add($"{Names.Of(MonsterType.Spitter)} {spitters}");
-            if (stompers > 0) facts.Add($"{Names.Of(MonsterType.Stomper)} {stompers}");
-            if (elites > 0) facts.Add($"정예 {elites}");
-            if (HpScale >= 1.05f) facts.Add($"적 체력 ×{HpScale:0.#}");
-            return facts;
+            if (type == MonsterType.Nibbler) return state.waveSize - CountInWave(MonsterType.Spitter) - CountInWave(MonsterType.Stomper) - CountInWave(MonsterType.Flapper);
+            return state.waveNumber < config.waveShareFrom[(int)type] ? 0 : (int)(state.waveSize * config.waveShare[(int)type] + 0.5f);
         }
+
+        public int ElitesInWave => Evolution.ElitesIn(state.waveSize, Evolution.StageOf(state.waveNumber));
     }
 }

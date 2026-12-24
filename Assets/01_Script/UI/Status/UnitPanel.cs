@@ -13,7 +13,7 @@ namespace DeepColony.Game
         {
             // 건설 메뉴가 같은 자리에 뜬다
             Bind(() => Show(units, menu.ClassListContains("hidden") && !S.Over));
-            var work = Unit(units, "icon icon-crew", () => $"엔지니어 <color=#a3adc8>{S.Lab.LevelOf(Research.Work)}{(S.Lab.WorkerTrait < ResearchLab.MaxTrait ? $"/{(S.Lab.WorkerTrait + 1) * ResearchLab.TraitEvery}" : "")}</color>",
+            var work = Unit(units, "icon icon-crew", "엔지니어", () => S.Lab.LevelOf(Research.Work), ResearchLab.TraitEvery, () => S.Lab.WorkerTrait < ResearchLab.MaxTrait,
                 () => S.Lab.CostOf(Research.Work), () => S.Lab.CrystalsOf(Research.Work), () => Buy(Research.Work));
             Bind(() => Show(work, S.Lab.IsOpen(Research.Work)));
             Tip(work, () => $"엔지니어가 캐고, 짓고, 고치는 속도가 오릅니다\n{TraitText(S.Lab.LevelOf(Research.Work), S.Lab.WorkerTrait, "이동속도와 채굴기 수입이 오릅니다")}", () => new[]
@@ -23,7 +23,7 @@ namespace DeepColony.Game
             });
             foreach (MechType t in Enum.GetValues(typeof(MechType)))
             {
-                var up = Unit(units, $"thumb thumb-{t}", () => $"{Names.Of(t)} <color=#a3adc8>{S.Lab.LevelOf(t)}/{NextBreak(t)}</color>", () => S.Lab.CostOf(t), () => S.Lab.CrystalsOf(t), () => BuyMech(t));
+                var up = Unit(units, $"thumb thumb-{t}", Names.Of(t), () => S.Lab.LevelOf(t), ResearchLab.BreakEvery, () => true, () => S.Lab.CostOf(t), () => S.Lab.CrystalsOf(t), () => BuyMech(t));
                 Bind(() => Show(up, HasMechs));
                 Tip(up, () => $"{Names.Of(t)}의 체력과 피해가 함께 오릅니다\n{TraitText(S.Lab.LevelOf(t), S.Lab.TraitOf(t), MechTrait(t))}", () => new[]
                 {
@@ -38,11 +38,20 @@ namespace DeepColony.Game
         // 공장이 부서져도 남은 메카는 올릴 수 있어야 한다
         bool HasMechs => St.mechs.Count > 0 || Array.Exists(St.mechLevel, level => level > 0) || St.buildings.Exists(b => b.type == BuildingType.RepairBay && b.Built);
 
-        Button Unit(VisualElement parent, string picture, Func<string> name, Func<float> cost, Func<int> crystals, Func<string> buy)
+        // 점은 every단계마다 오는 큰 강화까지 얼마나 왔는지다. "2/5"로 쓰면 최대 단계로 읽힌다
+        Button Unit(VisualElement parent, string picture, string name, Func<int> level, int every, Func<bool> more, Func<float> cost, Func<int> crystals, Func<string> buy)
         {
-            var b = UpgradeRow(parent, name, cost, crystals, buy);
+            var b = UpgradeRow(parent, () => $"{name} <color=#a3adc8>{level()}</color>", cost, crystals, buy);
             b.AddToClassList("unit");
             Box(b, picture);
+            var pips = Box(b, "pips");
+            Bind(() => Show(pips, more()));
+            for (int i = 0; i < every; i++)
+            {
+                int nth = i;
+                var pip = Box(pips, "pip");
+                Bind(() => pip.EnableInClassList("on", level() % every > nth));
+            }
             return b;
         }
 

@@ -28,7 +28,7 @@
 }
 
 /* 작은 글씨로 읽는 설명 */
-.tooltip, .hint, .line, .stat-name, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-hero-name, .end-stat-name, .end-note, .key-what, .field > .unity-label {
+.tooltip, .hint-what, .line, .stat-name, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-hero-name, .end-stat-name, .end-note, .key-what, .field > .unity-label {
     -unity-font: var(--body-font);
 }
 
@@ -280,6 +280,13 @@
     font-size: 26px;
 }
 
+.threat-count .icon {
+    width: 22px;
+    height: 22px;
+    margin-right: 5px;
+    -unity-background-image-tint-color: #ff8a7a;
+}
+
 .threat-unit {
     margin: 8px 0 0 1px;
 }
@@ -427,9 +434,9 @@
 
 /* 위협 막대 아래에 서랍처럼 붙는다. 닫혀도 목표 줄은 제자리로 돌아간다 */
 .wave {
-    height: 34px;
+    height: 46px;
     margin: -11px 0 6px 0;
-    padding: 4px 6px 0 10px;
+    padding: 5px 8px 0 8px;
     flex-direction: row;
     align-items: center;
     overflow: hidden;
@@ -451,24 +458,70 @@
     opacity: 0;
 }
 
+/* 붉은 칸이 이미 상자라서 안쪽 상자는 그리지 않는다 */
 .wave .stat {
-    margin-bottom: 0;
+    height: 34px;
+    margin: 0;
+    padding: 0 8px;
     flex-shrink: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
 }
 
-.wave .stat-name {
-    color: var(--text);
+.wave .stat:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.wave .thumb {
+    width: 34px;
+    height: 34px;
+    margin: -4px 5px -4px -4px;
+}
+
+.wave-total {
+    height: 28px;
+    margin-right: 4px;
+    padding: 0 10px 0 8px;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    border-right-width: 2px;
+    border-color: rgba(255, 106, 85, 0.35);
+}
+
+.wave-count {
+    margin-right: 6px;
+    font-size: 21px;
+}
+
+.wave-total .wave-count {
+    margin-right: 1px;
+    color: #ff8a7a;
+}
+
+.wave-unit {
+    margin-top: 5px;
+    color: #ff8a7a;
+    font-size: 12px;
+}
+
+.wave-name {
     font-size: 13px;
 }
 
-.wave .stat-value {
-    font-size: 16px;
+/* 이름보다 흐리게 두되, 무엇이 다른지는 읽혀야 한다 */
+.wave-trait {
+    margin-top: -1px;
+    color: #ffb0a4;
+    font-size: 11px;
+    -unity-font: var(--body-font);
 }
 
-.wave .wave-stage {
-    border-color: var(--red);
+/* 적이 한 단계 강해진 침공 */
+.wave .wave-stage, .wave .wave-stage:hover {
+    height: 28px;
+    margin: 0 4px;
     background-color: var(--red);
-    font-size: 14px;
 }
 
 .toast {
@@ -674,7 +727,7 @@
 .card {
     position: absolute;
     left: 8px;
-    bottom: 26px;
+    bottom: 32px;
     width: 348px;
     padding: 9px 10px 11px 10px;
 }
@@ -909,7 +962,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 26px;
+    bottom: 32px;
     align-items: center;
 }
 
@@ -949,6 +1002,27 @@
     top: 7px;
     width: 30px;
     height: 30px;
+}
+
+.pips {
+    position: absolute;
+    right: 8px;
+    top: 9px;
+    flex-direction: row;
+}
+
+.pip {
+    width: 6px;
+    height: 6px;
+    margin-left: 1px;
+    border-width: 1px;
+    border-color: var(--ink);
+    border-radius: 3px;
+    background-color: rgba(20, 21, 26, 0.45);
+}
+
+.pip.on {
+    background-color: var(--yellow);
 }
 
 .tabs {
@@ -1178,7 +1252,7 @@
 .combat {
     position: absolute;
     right: 8px;
-    bottom: 26px;
+    bottom: 32px;
     width: 214px;
     padding: 6px 10px 11px 10px;
 }
@@ -1206,20 +1280,60 @@
     background-color: rgba(245, 211, 39, 0.22);
 }
 
-.hint {
+/* 맨 아래 조작 안내 */
+/* 위쪽 막대처럼 양 끝과 아래 테두리를 화면 밖에 둬 끊긴 데 없이 이어져 보이게 한다 */
+.hint-dock {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 22px;
-    background-color: rgba(18, 20, 28, 0.72);
-    color: var(--dim);
-    font-size: 12px;
+    left: -14px;
+    right: -14px;
+    bottom: -6px;
+}
+
+/* 아래쪽 판들이 32px 위에서 시작하므로 그보다 높아지면 겹친다 */
+.hints {
+    height: 36px;
+    padding: 2px 0 7px 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.hint {
+    margin: 0 10px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.hint .icon {
+    width: 18px;
+    height: 18px;
+    margin: 0 -1px;
+}
+
+.key-cap {
+    min-width: 16px;
+    height: 16px;
+    margin-right: 2px;
+    padding: 0 4px 1px 4px;
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot.png");
+    -unity-slice-left: 24;
+    -unity-slice-right: 24;
+    -unity-slice-top: 24;
+    -unity-slice-bottom: 24;
+    -unity-slice-scale: 0.16px;
+    font-size: 11px;
     -unity-text-align: middle-center;
 }
 
-.hint-aim {
-    color: var(--yellow);
+.hint-plus {
+    margin: 0 2px;
+    color: var(--text);
+}
+
+.hint-what {
+    margin-left: 4px;
+    color: var(--text);
+    font-size: 13px;
 }
 
 /* 화면 위 표시 */
@@ -1279,7 +1393,7 @@
     justify-content: center;
 }
 
-.covered .log, .covered .banner {
+.covered .log, .covered .banner, .covered .hint-dock {
     display: none;
 }
 
@@ -1589,6 +1703,22 @@
     background-image: url("project://database/Assets/03_Sprite/Hud/icon-upgrade.png");
 }
 
+.icon-mouse-left {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-mouse-left.png");
+}
+
+.icon-mouse-right {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-mouse-right.png");
+}
+
+.icon-mouse-wheel {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-mouse-wheel.png");
+}
+
+.icon-mouse-drag {
+    background-image: url("project://database/Assets/03_Sprite/Hud/icon-mouse-drag.png");
+}
+
 .icon-close {
     background-image: url("project://database/Assets/03_Sprite/Hud/icon-close.png");
 }
@@ -1655,6 +1785,22 @@
 
 .thumb-Hq {
     background-image: url("project://database/Assets/03_Sprite/Hud/Hq.png");
+}
+
+.thumb-Nibbler {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Nibbler.png");
+}
+
+.thumb-Spitter {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Spitter.png");
+}
+
+.thumb-Stomper {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Stomper.png");
+}
+
+.thumb-Flapper {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Flapper.png");
 }
 
 .thumb-Kestrel {
