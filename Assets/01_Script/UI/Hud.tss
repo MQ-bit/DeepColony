@@ -28,7 +28,7 @@
 }
 
 /* 작은 글씨로 읽는 설명 */
-.tooltip, .toast, .hint, .line, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-hero-name, .end-stat-name, .end-note, .key-what, .field > .unity-label {
+.tooltip, .toast, .hint, .line, .stat-name, .sub, .section, .ground-tip, .legend-text, .upgrade-next, .end-hero-name, .end-stat-name, .end-note, .key-what, .field > .unity-label {
     -unity-font: var(--body-font);
 }
 
@@ -490,6 +490,47 @@
 
 .card-lines .gauge {
     margin-bottom: 4px;
+}
+
+.role {
+    margin-bottom: 5px;
+    color: var(--dim);
+    font-size: 12px;
+}
+
+/* 수치 한 칸. 설명 글과 섞이지 않게 테두리로 가른다 */
+.stats {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.stat {
+    margin: 0 4px 4px 0;
+    padding: 1px 7px 2px 7px;
+    flex-direction: row;
+    align-items: center;
+    border-width: 1px;
+    border-color: rgba(195, 204, 218, 0.28);
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.07);
+}
+
+.stat-name {
+    margin-right: 6px;
+    color: var(--dim);
+    font-size: 11px;
+}
+
+.stat-value {
+    font-size: 14px;
+}
+
+.stat-value.gain {
+    color: var(--green);
+}
+
+.stat-value.cost {
+    color: var(--amber);
 }
 
 .act {
