@@ -28,11 +28,11 @@ namespace DeepColony.Game
                 Gauge(chip, "gauge-thin", () => m.hp / m.maxHp);
                 var off = Icon(chip, "power");
                 Bind(() => Show(off, !m.Active));
-                Tip(chip, () => $"{Names.Of(m.type)} HP {Mathf.CeilToInt(m.hp)}/{m.maxHp:0}" + (m.Active ? "" : "\n<color=#ffa838>전력이 모자라 멈췄습니다</color>"));
+                Tip(chip, () => $"{Names.Of(m.type)} HP {Mathf.CeilToInt(m.hp)}/{m.maxHp:0}" + (m.Active ? "" : "\n<color=#ffa838>전력 부족으로 정지</color>"));
             }
             if (count > MaxShown) Text(squad, "mech-more", () => $"외 {count - MaxShown}기");
             var dismantle = Act(card, "remove", () => Leaving ? "<color=#ffc82e>해체하러 가는 중</color>" : $"해체 <color=#a3adc8>{Refund()} 환급</color>", Dismantle, () => !Leaving);
-            Tip(dismantle, () => Leaving ? "다른 곳으로 이동시키면 취소됩니다" : "가까운 메카 공장으로 가서 엔지니어로 되돌립니다");
+            Tip(dismantle, () => Leaving ? "다른 곳으로 이동시키면 취소" : "가까운 메카 공장에서 엔지니어로 되돌림");
         });
 
         bool Leaving => Picked.All(m => m.dismantling);
