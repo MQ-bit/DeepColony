@@ -13,7 +13,7 @@ namespace DeepColony.Game
         const string GameScene = "SampleScene";
 
         TextField email, password, nickname;
-        Label message;
+        Label message, notice;
         Button start, fresh, ranks, options, submit, change, back;
         VisualElement form;
         SettingsScreen settings;
@@ -30,6 +30,7 @@ namespace DeepColony.Game
             password = root.Q<TextField>("password");
             nickname = root.Q<TextField>("nickname");
             message = root.Q<Label>("message");
+            notice = root.Q<Label>("notice");
             submit = root.Q<Button>("submit");
             change = root.Q<Button>("change");
             form = root.Q("form");
@@ -113,6 +114,7 @@ namespace DeepColony.Game
             start.text = saved ? $"이어하기  {TopBar.Clock(RunSave.Survived)}" : "게임 시작";
             foreach (var b in new[] { start, ranks, options }) b.EnableInClassList("hidden", !on);
             fresh.EnableInClassList("hidden", !on || !saved);
+            notice.EnableInClassList("hidden", !on || !LoggedIn || !RunSave.Stale);
             form.EnableInClassList("hidden", on);
             if (on) start.Focus();
         }
@@ -183,7 +185,8 @@ namespace DeepColony.Game
                 Say(error, true);
                 return;
             }
-            if (RunSave.Exists)
+            // 이어 갈 수 없는 판은 새 판이 저장되면 지워지므로, 바로 시작하지 않고 알린다
+            if (RunSave.Exists || RunSave.Stale)
             {
                 ShowMenu(true);
                 return;

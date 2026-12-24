@@ -93,6 +93,18 @@ public class SaveTests : SessionTestBase
         Assert.IsNull(RunSave.Read(RunSave.Write(s.State, 0f)));
     }
 
+    // 저장이 없을 때 서버가 주는 빈 객체와, 있는데 이어 갈 수 없는 판을 가려야 알릴 수 있다
+    [Test]
+    public void Unusable_TellsAStaleRunFromNoRun()
+    {
+        string good = RunSave.Write(s.State, 0f);
+        Assert.IsFalse(RunSave.Unusable(good));
+        Assert.IsFalse(RunSave.Unusable("{}"));
+        Assert.IsFalse(RunSave.Unusable(" {} \n"));
+        Assert.IsTrue(RunSave.Unusable(good.Replace("\"version\":1", "\"version\":0")));
+        Assert.IsTrue(RunSave.Unusable("<html>Bad Gateway</html>"));
+    }
+
     [Test]
     public void Read_RejectsALostRun()
     {

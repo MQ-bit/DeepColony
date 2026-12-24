@@ -21,6 +21,8 @@ namespace DeepColony.Game
         /// <summary>서버의 저장을 받아 봤는지. 받지 못한 채 새 판을 열면 새 판이 서버의 판을 덮어쓴다.</summary>
         public static bool Loaded { get; private set; }
         public static bool Exists => latest != null;
+        /// <summary>서버에 판이 있는데 이 빌드로는 이어 갈 수 없는지. 새 판을 저장하면 그 판은 지워진다.</summary>
+        public static bool Stale { get; private set; }
         /// <summary>이어 할 판의 생존 시간.</summary>
         public static float Survived { get; private set; }
         /// <summary>마지막 요청이 서버에 닿지 못했거나 거절됐는지.</summary>
@@ -39,6 +41,7 @@ namespace DeepColony.Game
             }
             var state = Read(body);
             latest = state == null ? null : body;
+            Stale = Unusable(body);
             Survived = state?.survived ?? 0f;
             Loaded = true;
             return null;
@@ -61,6 +64,9 @@ namespace DeepColony.Game
             }
         }
 
+        /// <summary>판이 들어 있는데 이어 갈 수 없는지. 저장이 없으면 서버는 빈 객체를 준다.</summary>
+        public static bool Unusable(string json) => json.Trim() != "{}" && Read(json) == null;
+
         public static string Write(GameState state, float record) => JsonUtility.ToJson(new Run { version = Version, survived = record, state = state });
 
         public static void Save(GameState state)
@@ -68,6 +74,7 @@ namespace DeepColony.Game
             if (Account.AccessToken == null) return;
             best = Mathf.Max(best, state.survived);
             Survived = state.survived;
+            Stale = false;
             latest = outbox = Write(state, best);
             Flush();
         }
@@ -78,6 +85,7 @@ namespace DeepColony.Game
             if (Account.AccessToken == null) return;
             best = Mathf.Max(best, state.survived);
             latest = null;
+            Stale = false;
             outbox = JsonUtility.ToJson(new Result { survived = best });
             Flush();
         }
