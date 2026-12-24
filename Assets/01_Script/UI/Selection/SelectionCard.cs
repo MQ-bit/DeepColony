@@ -277,7 +277,7 @@ namespace DeepColony.Game
             BuildingType.Gun => $"초당 {S.Lab.GunDps(2):0.#} 피해",
             BuildingType.Mortar => $"한 발에 {S.Lab.ShellDamage(2):0.#} 피해",
             BuildingType.Laser => $"초당 {S.Lab.LaserDps(2):0.#} 피해",
-            BuildingType.Solar => "출력 2배",
+            BuildingType.Solar => $"전력 낮 +{S.Power.SolarPower(2, false)} · 밤 +{S.Power.SolarPower(2, true)}",
             _ => $"결정 1개에 {S.Mining.RefineTime(b.level + 1):0.#}초"
         };
 

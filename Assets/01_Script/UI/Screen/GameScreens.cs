@@ -26,7 +26,7 @@ namespace DeepColony.Game
             Act(pause, "play", () => "계속하기 (P)", () => Game.SetPaused(false)).AddToClassList("main");
             Act(pause, "gear", () => "설정", settings.Open);
             Leave(pause, "turret", () => "새 게임", () => "이 판을 버릴까요?", Game.NewGame);
-            Leave(pause, "hq", () => CanSave ? "저장하고 나가기" : "시작 화면으로", () => RunSave.Exists ? "경보 때로 돌아갑니다.\n나갈까요?" : "이 판을 버릴까요?", ToTitle, () => CanSave);
+            Leave(pause, "hq", () => CanSave ? "저장하고 나가기" : "시작 화면으로", () => RunSave.Exists ? "마지막 저장으로 돌아갑니다.\n나갈까요?" : "이 판을 버릴까요?", ToTitle, () => CanSave);
             Text(hud.Root.Q("endTime"), "end-time", () => TopBar.Clock(St.survived));
             var stats = hud.Root.Q("endStats");
             Stat(stats, "shield", "막아 낸 침공", () => $"{St.defenses}회");
