@@ -39,7 +39,7 @@
     </ui:VisualElement>
     <ui:VisualElement name="combat" class="metal combat" />
     <ui:VisualElement class="hint-dock" picking-mode="Ignore">
-      <ui:VisualElement name="hints" class="screen hints" picking-mode="Ignore" />
+      <ui:VisualElement name="hints" class="metal hints" picking-mode="Ignore" />
     </ui:VisualElement>
     <ui:VisualElement name="markers" class="fill" picking-mode="Ignore" />
 

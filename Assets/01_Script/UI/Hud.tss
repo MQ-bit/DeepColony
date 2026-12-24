@@ -1260,20 +1260,21 @@
 }
 
 /* 맨 아래 조작 안내 */
+/* 위쪽 막대처럼 양 끝과 아래 테두리를 화면 밖에 둬 끊긴 데 없이 이어져 보이게 한다 */
 .hint-dock {
     position: absolute;
-    left: 0;
-    right: 0;
+    left: -14px;
+    right: -14px;
     bottom: -6px;
-    align-items: center;
 }
 
 /* 아래쪽 판들이 26px 위에서 시작하므로 그보다 높아지면 겹친다 */
 .hints {
     height: 30px;
-    padding: 0 8px 5px 8px;
+    padding: 2px 0 6px 0;
     flex-direction: row;
     align-items: center;
+    justify-content: center;
 }
 
 .hint {
@@ -1291,7 +1292,7 @@
     height: 18px;
     margin-right: 1px;
     padding: 0 5px 2px 5px;
-    background-image: url("project://database/Assets/03_Sprite/Hud/frame-metal.png");
+    background-image: url("project://database/Assets/03_Sprite/Hud/frame-slot.png");
     -unity-slice-left: 24;
     -unity-slice-right: 24;
     -unity-slice-top: 24;
@@ -1303,12 +1304,12 @@
 
 .hint-plus {
     margin: 0 2px;
-    color: var(--dim);
+    color: var(--text);
 }
 
 .hint-what {
     margin-left: 4px;
-    color: var(--dim);
+    color: var(--text);
     font-size: 13px;
 }
 
