@@ -63,7 +63,7 @@ namespace DeepColony.Game
             var left = hud.Root.Q("resources");
             var ore = Cell(left, "ore", () => Num(St.ore), () => "건설과 업그레이드에 쓰는 광물입니다",
                 () => new[] { Fact("가진 것", $"{St.ore:N0}"), Fact("수입", $"+{S.Mining.OreIncome:N1}/초", "gain"), Fact("이번 판 최고 수입", $"+{St.bestIncome:N1}/초") });
-            var income = Text(ore, "income", () => $"+{Rate(S.Mining.OreIncome)}/초");
+            var income = Income(ore, () => $"+{Rate(S.Mining.OreIncome)}/초");
             float shown = float.MaxValue;
             Bind(() =>
             {
@@ -73,7 +73,7 @@ namespace DeepColony.Game
             });
             var crystal = Cell(left, "crystal", () => $"{St.crystals}", () => "스피터·브루트·글라이더를 잡거나 깊이 판 채굴기에서 얻고, 결정 정제소가 광물로 만듭니다\n제노 결정맥 위의 채굴기는 훨씬 빨리 캡니다",
                 () => new[] { Fact("가진 것", $"{St.crystals}", "rare"), Fact("수입", $"+{S.Mining.CrystalsPerMinute:0.#}/분", "gain") });
-            Text(crystal, "income", () => S.Mining.CrystalsPerMinute > 0f ? $"+{S.Mining.CrystalsPerMinute:0.#}/분" : "");
+            Income(crystal, () => $"+{S.Mining.CrystalsPerMinute:0.#}/분");
             // 돌 캐는 엔지니어는 남는 전력을 끝까지 쓰므로, 그것까지 세면 늘 꽉 찬 것처럼 보인다
             Cell(left, "power", () => $"{S.Power.PowerCommitted()}/{S.Power.PowerSupply}", PowerTip, PowerFacts, () => S.Power.PowerCommitted() >= S.Power.PowerSupply);
             var battery = Cell(left, "battery", () => $"{Mathf.FloorToInt(St.stored)}", () => "남는 전력을 모아 두었다가 모자랄 때 씁니다", () => new[] { Fact("저장", $"{Mathf.FloorToInt(St.stored)}/{S.Power.BatteryCapacity:0}") });
@@ -133,6 +133,14 @@ namespace DeepColony.Game
             Tip(cell, about, facts);
             if (warn != null) Bind(() => cell.EnableInClassList("warn", warn()));
             return cell;
+        }
+
+        // 옆으로 늘어놓으면 후반의 큰 숫자에서 왼쪽 칸들이 가운데 침공 띠 밑으로 들어간다
+        Label Income(VisualElement cell, Func<string> text)
+        {
+            var lines = Box(cell, "");
+            lines.Add(cell.Q(className: "cell-text"));
+            return Text(lines, "income", text);
         }
 
         public override void Refresh()
