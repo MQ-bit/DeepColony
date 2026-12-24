@@ -16,16 +16,17 @@ namespace DeepColony.Game
         public VisualElement Root { get; private set; }
         public HudTooltip Tooltip { get; private set; }
 
-        VisualElement map, toasts;
+        VisualElement map, toasts, log;
         Label goal, hint, rankUp;
         readonly MiniMap miniMap = new MiniMap();
-        NoticeStack notices;
+        NoticeStack center, news;
+        RejectTip reject;
         TopBar topBar;
         AlertPanel alerts;
         CombatPanel combat;
         UpgradePanel upgrades;
         UnitPanel units;
-        MiningPopups popups;
+        MapPopups popups;
         CombatOverlay overlay;
         WorldMarkers markers;
         BuildMenu menu;
@@ -52,11 +53,14 @@ namespace DeepColony.Game
             Root = doc.rootVisualElement.Q("hud");
             map = Root.Q("map");
             toasts = Root.Q("toasts");
-            notices = new NoticeStack(this);
+            log = Root.Q("log");
+            center = NoticeStack.Center(this);
+            news = NoticeStack.Log(this);
+            reject = new RejectTip(this);
             goal = Root.Q<Label>("goal");
             hint = Root.Q<Label>("hint");
             rankUp = Root.Q<Label>("rankUp");
-            hideRankUp = rankUp.schedule.Execute(() => rankUp.AddToClassList("hidden"));
+            hideRankUp = rankUp.schedule.Execute(() => rankUp.AddToClassList("rank-up-off"));
             Tooltip = new HudTooltip(Root);
         }
 
@@ -69,7 +73,7 @@ namespace DeepColony.Game
             combat = new CombatPanel(this);
             upgrades = new UpgradePanel(this);
             units = new UnitPanel(this);
-            popups = new MiningPopups(this);
+            popups = new MapPopups(this);
             overlay = new CombatOverlay(this);
             markers = new WorldMarkers(this);
             menu = new BuildMenu(this);
@@ -77,12 +81,23 @@ namespace DeepColony.Game
             screens = new GameScreens(this);
         }
 
-        public void Toast(Notice notice) => notices.Add(notice);
+        /// <summary>벌어진 자리가 있으면 그곳에, 꼭 봐야 하면 가운데에, 나머지는 미니맵 아래에 띄운다.</summary>
+        public void Toast(Notice notice)
+        {
+            if (notice.at != null)
+            {
+                // 결정은 위쪽 칸의 숫자로도 보이므로 화면 밖이면 알리지 않는다
+                bool seen = popups != null && popups.Show(notice);
+                if (!seen && notice.kind != NoticeKind.Crystal) news.Add(notice);
+                return;
+            }
+            (notice.kind is NoticeKind.Alarm or NoticeKind.Loss ? center : news).Add(notice);
+        }
 
         /// <summary>명령이 거절된 이유를 알린다.</summary>
         public void Reject(string reason)
         {
-            Toast(new Notice(NoticeKind.Blocked, reason));
+            reject.Show(reason);
             SoundManager.Play(Sfx.Fail);
         }
 
@@ -107,6 +122,7 @@ namespace DeepColony.Game
         {
             rankUp.EnableInClassList("rank-up-bad", bad);
             rankUp.RemoveFromClassList("hidden");
+            rankUp.RemoveFromClassList("rank-up-off");
             HudPanel.Pulse(rankUp);
             hideRankUp.ExecuteLater(RankUpMs);
         }
@@ -129,7 +145,8 @@ namespace DeepColony.Game
                 shownRank = St.mineRank;
                 shownStage = Evolution.StageOf(St.waveNumber);
                 hurtUntil = 0f;
-                notices.Clear();
+                center.Clear();
+                news.Clear();
                 rankUp.AddToClassList("hidden");
                 menu.Forget();
                 card.Forget();
@@ -168,6 +185,7 @@ namespace DeepColony.Game
             hint.EnableInClassList("hint-aim", Game.AimingFire);
             // 끝 화면이 반투명이라 남은 알림이 제목 뒤로 비친다
             toasts.EnableInClassList("hidden", S.Over);
+            log.EnableInClassList("hidden", S.Over);
             if (S.Over) rankUp.AddToClassList("hidden");
             screens.Refresh();
         }

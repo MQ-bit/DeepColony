@@ -271,7 +271,7 @@ namespace DeepColony.Core
                 var m = state.mechs[i];
                 if (m.hp > 0f) continue;
                 state.mechs.RemoveAt(i);
-                notices.Add(new Notice(NoticeKind.Loss, $"{Names.Of(m.type)} 파괴", $"잃은 엔지니어 {config.mechs[(int)m.type].crew}기"));
+                notices.Add(new Notice(NoticeKind.Loss, $"{Names.Of(m.type)} 파괴", $"잃은 엔지니어 {config.mechs[(int)m.type].crew}기").At((m.x, m.z)));
             }
         }
     }

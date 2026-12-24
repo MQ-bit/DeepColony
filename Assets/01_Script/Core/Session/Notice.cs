@@ -8,13 +8,24 @@ namespace DeepColony.Core
         public readonly NoticeKind kind;
         public readonly string title;
         public readonly string[] facts;
+        /// <summary>일이 벌어진 월드 좌표. 자리가 없는 소식이면 null.</summary>
+        public readonly (float x, float z)? at;
 
         public Notice(NoticeKind kind, string title, params string[] facts)
         {
             this.kind = kind;
             this.title = title;
             this.facts = facts;
+            at = null;
         }
+
+        Notice(Notice from, (float x, float z) at)
+        {
+            this = from;
+            this.at = at;
+        }
+
+        public Notice At((float x, float z) place) => new Notice(this, place);
 
         public override string ToString() => facts.Length == 0 ? title : $"{title} — {string.Join(" · ", facts)}";
     }

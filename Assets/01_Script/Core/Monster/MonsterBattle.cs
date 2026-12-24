@@ -191,7 +191,7 @@ namespace DeepColony.Core
                 int drop = config.monsterCrystals[(int)e.type];
                 if (e.hp > 0f || drop == 0) continue;
                 state.crystals += drop;
-                notices.Add(new Notice(NoticeKind.Crystal, $"{Names.Of(e.type)} 처치", $"마리당 결정 +{drop}"));
+                notices.Add(new Notice(NoticeKind.Crystal, $"{Names.Of(e.type)} 처치", $"결정 +{drop}").At((e.x, e.z)));
             }
             state.enemies.RemoveAll(e => e.hp <= 0f);
         }
@@ -414,14 +414,14 @@ namespace DeepColony.Core
                 var b = state.buildings[i];
                 if (b.harm < lab.MaxHpOf(b)) continue;
                 construction.RemoveBuilding(b);
-                notices.Add(new Notice(NoticeKind.Loss, $"{Names.Of(b.type)} 파괴"));
+                notices.Add(new Notice(NoticeKind.Loss, $"{Names.Of(b.type)} 파괴").At(map.BuildingCenter(b)));
             }
             for (int i = state.miners.Count - 1; i >= 0; i--)
             {
                 var m = state.miners[i];
                 if (m.harm < lab.MaxHpOf(m)) continue;
                 construction.RemoveMiner(m);
-                notices.Add(new Notice(NoticeKind.Loss, "채굴기 파괴"));
+                notices.Add(new Notice(NoticeKind.Loss, "채굴기 파괴").At(map.MinerCenter(m)));
             }
         }
     }

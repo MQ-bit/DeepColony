@@ -232,6 +232,12 @@
     scale: 1.12 1.12;
 }
 
+/* 띠가 가운데로 접히며 닫힌다 */
+.rank-up.rank-up-off {
+    opacity: 0;
+    scale: 1 0;
+}
+
 .rank-up.rank-up-bad {
     border-color: var(--red);
 }
@@ -425,6 +431,8 @@
 
 .toasts {
     margin-top: 40px;
+    transition-property: margin-top;
+    transition-duration: 0.2s;
     align-items: center;
 }
 
@@ -438,13 +446,18 @@
     border-radius: 9px;
     border-color: var(--ink);
     background-color: rgba(28, 33, 42, 0.94);
-    transition-property: opacity, translate;
-    transition-duration: 0.15s;
+    transition-property: opacity, translate, scale, margin-bottom;
+    transition-duration: 0.15s, 0.2s, 0.15s, 0.2s;
 }
 
 .toast-off {
     opacity: 0;
     translate: 0 -8px;
+}
+
+/* 왼쪽 소식은 화면 가장자리에서 들고 난다 */
+.toast-small.toast-off {
+    translate: -40px 0;
 }
 
 .toast .icon {
@@ -534,6 +547,58 @@
     width: 18px;
     height: 18px;
     -unity-background-image-tint-color: var(--amber);
+}
+
+/* 미니맵 바로 아래에 쌓이는 소식 */
+.log {
+    position: absolute;
+    left: 8px;
+    top: 276px;
+    align-items: flex-start;
+}
+
+.toast-small {
+    margin-bottom: 4px;
+    padding: 4px 9px 4px 6px;
+    border-width: 2px;
+    border-left-width: 5px;
+    border-radius: 7px;
+}
+
+.toast-small .icon {
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+}
+
+.toast-small .toast-body {
+    flex-direction: row;
+    align-items: center;
+}
+
+.toast-small .toast-title, .toast-small .toast-times {
+    font-size: 15px;
+}
+
+.toast-small .toast-facts {
+    margin: 0 0 0 7px;
+}
+
+.toast-small .stat {
+    padding: 0 5px;
+}
+
+.toast-small .stat-name {
+    font-size: 12px;
+}
+
+.toast-small .stat-value {
+    font-size: 14px;
+}
+
+.reject {
+    position: absolute;
+    margin: 0;
 }
 
 /* 거절 이유에는 가운뎃점이 들어가기도 한다 */
@@ -996,6 +1061,8 @@
     border-bottom-width: 3px;
     border-color: var(--yellow);
     background-color: rgba(20, 21, 26, 0.8);
+    transition-property: scale, opacity;
+    transition-duration: 0.2s;
     color: var(--yellow);
     font-size: 30px;
     -unity-text-align: middle-center;
@@ -1019,9 +1086,35 @@
     text-shadow: 0 2px 0 var(--ink);
 }
 
+.popup-notice {
+    left: -130px;
+    width: 260px;
+    font-size: 21px;
+    -unity-text-align: middle-left;
+}
+
+.popup-info {
+    color: var(--text);
+}
+
+.popup-danger {
+    color: var(--red);
+}
+
+.popup-rare {
+    color: #e0a0ff;
+    font-size: 26px;
+}
+
 .popup .icon {
     width: 16px;
     height: 16px;
+}
+
+.popup-notice .icon {
+    width: 22px;
+    height: 22px;
+    margin-right: 4px;
 }
 
 /* 긴급 사격 */
@@ -1129,7 +1222,7 @@
     justify-content: center;
 }
 
-.covered .toasts, .covered .rank-up {
+.covered .toasts, .covered .log, .covered .rank-up {
     display: none;
 }
 

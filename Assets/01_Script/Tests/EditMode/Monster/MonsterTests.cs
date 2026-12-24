@@ -68,7 +68,7 @@ public class MonsterTests : SessionTestBase
         Monster(MonsterType.Stomper, 26f, 0f, 5f);
         Assert.IsNull(s.Battle.EmergencyFire(25f, 0f));
         Assert.AreEqual(1 + 2, s.State.crystals, "스피터 1, 브루트 2, 러너는 없음");
-        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "브루트 처치 — 마리당 결정 +2"));
+        Assert.IsTrue(s.Notices.Exists(n => n.ToString() == "브루트 처치 — 결정 +2"));
         Spawn(MechType.Kestrel, 12f, 0f);
         Monster(MonsterType.Spitter, 18f, 0f, 1f);
         Run(0.5f);

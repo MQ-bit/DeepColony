@@ -132,7 +132,7 @@ namespace DeepColony.Core
                 state.mechs.Add(m);
                 m.enabled = power.PowerCommitted() <= power.PowerSupply;
                 m.starved = !m.enabled;
-                notices.Add(m.enabled ? new Notice(NoticeKind.Mech, $"{Names.Of(t)} 출격") : new Notice(NoticeKind.Mech, $"{Names.Of(t)} 출격", "전력 부족으로 대기"));
+                notices.Add((m.enabled ? new Notice(NoticeKind.Mech, $"{Names.Of(t)} 출격") : new Notice(NoticeKind.Mech, $"{Names.Of(t)} 출격", "전력 부족으로 대기")).At((m.x, m.z)));
             }
             foreach (var m in state.mechs)
             {

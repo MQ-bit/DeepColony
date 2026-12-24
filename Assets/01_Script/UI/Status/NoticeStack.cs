@@ -4,54 +4,74 @@ using UnityEngine.UIElements;
 
 namespace DeepColony.Game
 {
-    // 위쪽 가운데에 잠깐 뜨는 알림. 무슨 일인지 먼저 크게 쓰고 수치는 칩으로 붙인다
+    // 잠깐 떴다 사라지는 알림 묶음. 꼭 볼 것은 가운데에 크게, 나머지는 미니맵 아래에 작은 줄로 쌓는다
     public class NoticeStack : HudPanel
     {
         // 글이 길수록 오래 띄운다
-        const long Ms = 1500, MsPerLetter = 30, FadeMs = 150;
-        const int Max = 2;
+        const long MsPerLetter = 30, LeaveMs = 220;
 
         // 인덱스 = NoticeKind
         static readonly (string icon, string tone)[] Looks =
         {
             ("alert", "info"), ("skull", "danger"), ("alert", "danger"), ("wave", "warn"), ("shield", "good"), ("hq", "good"), ("sun", "info"), ("moon", "info"),
-            ("crew", "info"), ("target", "info"), ("crystal", "rare"), ("turret", "warn"), ("ore", "good"), ("upgrade", "good"), ("close", "blocked")
+            ("crew", "info"), ("crew", "info"), ("crystal", "rare"), ("turret", "warn"), ("ore", "good"), ("upgrade", "good"), ("close", "blocked")
         };
 
         sealed class Shown
         {
             public Notice notice;
             public VisualElement box;
+            public IVisualElementScheduledItem leave;
             public int times = 1;
             public bool Danger => Looks[(int)notice.kind].tone == "danger";
         }
 
         readonly VisualElement layer;
+        readonly bool small;
+        readonly int max;
+        readonly long ms;
         readonly List<Shown> shown = new List<Shown>();
 
-        public NoticeStack(GameHud hud) : base(hud) => layer = hud.Root.Q("toasts");
+        public static NoticeStack Center(GameHud hud) => new NoticeStack(hud, "toasts", false, 2, 1500);
+
+        public static NoticeStack Log(GameHud hud) => new NoticeStack(hud, "log", true, 3, 3000);
+
+        NoticeStack(GameHud hud, string layer, bool small, int max, long ms) : base(hud)
+        {
+            this.layer = hud.Root.Q(layer);
+            this.small = small;
+            this.max = max;
+            this.ms = ms;
+        }
+
+        public static (string icon, string tone) LookOf(NoticeKind kind) => Looks[(int)kind];
 
         public void Add(Notice notice)
         {
-            var next = new Shown { notice = notice };
+            long stay = ms + MsPerLetter * notice.ToString().Length;
             var same = shown.Find(x => x.notice.title == notice.title);
             if (same != null)
             {
-                if (notice.kind != NoticeKind.Blocked) next.times = same.times + 1;
-                Remove(same);
+                same.notice = notice;
+                if (notice.kind != NoticeKind.Blocked) same.times++;
+                Fill(same);
+                Pulse(same.box);
+                same.leave.ExecuteLater(stay);
+                return;
             }
-            if (shown.Count >= Max)
+            var next = new Shown { notice = notice };
+            if (shown.Count >= max)
             {
                 // 경보와 파괴는 예사 알림에 밀려나지 않는다
                 var old = shown.Find(x => !x.Danger) ?? (next.Danger ? shown[0] : null);
-                if (old != null) Remove(old);
+                if (old != null) Leave(old);
             }
-            next.box = Draw(notice, next.times);
+            next.box = Box(layer, $"toast toast-{LookOf(notice.kind).tone} toast-off" + (small ? " toast-small" : ""));
+            Fill(next);
             shown.Add(next);
             next.box.schedule.Execute(() => next.box.RemoveFromClassList("toast-off")).StartingIn(20);
-            long until = Ms + MsPerLetter * notice.ToString().Length;
-            next.box.schedule.Execute(() => next.box.AddToClassList("toast-off")).StartingIn(until);
-            next.box.schedule.Execute(() => Remove(next)).StartingIn(until + FadeMs);
+            next.leave = next.box.schedule.Execute(() => Leave(next));
+            next.leave.ExecuteLater(stay);
         }
 
         public void Clear()
@@ -60,22 +80,26 @@ namespace DeepColony.Game
             layer.Clear();
         }
 
-        void Remove(Shown old)
+        void Leave(Shown old)
         {
-            shown.Remove(old);
-            old.box.RemoveFromHierarchy();
+            if (!shown.Remove(old)) return;
+            var box = old.box;
+            box.AddToClassList("toast-off");
+            // 자리가 천천히 닫혀야 아랫줄이 튀어 오르지 않는다. 아직 배치되지 않았으면 높이가 없다
+            if (box.layout.height > 0f) box.style.marginBottom = -box.layout.height;
+            box.schedule.Execute(box.RemoveFromHierarchy).StartingIn(LeaveMs);
         }
 
-        VisualElement Draw(Notice notice, int times)
+        static void Fill(Shown to)
         {
-            var (icon, tone) = Looks[(int)notice.kind];
-            var box = Box(layer, $"toast toast-{tone} toast-off");
-            Icon(box, icon);
+            var (box, notice, times) = (to.box, to.notice, to.times);
+            box.Clear();
+            Icon(box, LookOf(notice.kind).icon);
             var body = Box(box, "toast-body");
             var head = Box(body, "toast-head");
             Word(head, "toast-title", notice.title);
             if (times > 1) Word(head, "toast-times", $"×{times}");
-            if (notice.facts.Length == 0) return box;
+            if (notice.facts.Length == 0) return;
             var row = Box(body, "stats toast-facts");
             foreach (var fact in notice.facts)
             {
@@ -86,7 +110,6 @@ namespace DeepColony.Game
                 Word(chip, number ? "stat-name" : "stat-name toast-note", number ? fact.Substring(0, cut - 1) : fact);
                 if (number) Word(chip, "stat-value", fact.Substring(cut));
             }
-            return box;
         }
 
         static void Word(VisualElement parent, string classes, string text)

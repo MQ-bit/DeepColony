@@ -22,7 +22,7 @@ namespace DeepColony.Game
             dragBox = hud.Root.Q("dragBox");
             mapPanel = hud.Root.Q("mapPanel");
             upgrades = hud.Root.Q("upgrades");
-            panels = new[] { hud.Root.Q("card"), hud.Root.Q("units"), hud.Root.Q("menu"), hud.Root.Q("combat") };
+            panels = new[] { hud.Root.Q("card"), hud.Root.Q("units"), hud.Root.Q("menu"), hud.Root.Q("combat"), hud.Root.Q("log") };
             groundTip = hud.Root.Q<Label>("groundTip");
             Build(hud.Root.Q("markers"));
         }

@@ -19,6 +19,7 @@
       </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="alerts" class="alerts" picking-mode="Ignore" />
+    <ui:VisualElement name="log" class="log" picking-mode="Ignore" />
 
     <ui:VisualElement class="center-column" picking-mode="Ignore">
       <ui:Label name="goal" class="goal hidden" picking-mode="Ignore" />
@@ -83,6 +84,10 @@
       <ui:VisualElement name="endActions" class="overlay-actions end-actions" />
     </ui:VisualElement>
 
+    <ui:VisualElement name="reject" class="toast toast-blocked toast-off reject hidden" picking-mode="Ignore">
+      <ui:VisualElement class="icon icon-close" picking-mode="Ignore" />
+      <ui:Label name="rejectText" class="toast-title" picking-mode="Ignore" />
+    </ui:VisualElement>
     <ui:VisualElement name="tooltip" class="tooltip hidden" picking-mode="Ignore">
       <ui:Label name="tooltipText" class="tooltip-text" picking-mode="Ignore" />
       <ui:VisualElement name="tooltipStats" class="stats tooltip-stats" picking-mode="Ignore" />
