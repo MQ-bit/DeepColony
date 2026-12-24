@@ -422,7 +422,7 @@ namespace DeepColony.Game
             Queue(b.queue.Count, i => b.queue[i].ToString(), () => b.queue.Count > 0 ? b.produce / C.mechs[(int)b.queue[0]].buildTime : 0f, i => S.Factory.CancelMech(b, i));
             var sortie = Box(actions, "sortie");
             var info = Box(sortie, "sortie-info");
-            Text(info, "sortie-text", () => "메카가 모이면 더 멀리 출격합니다. 적이 오면 바로 나갑니다");
+            Text(info, "sortie-text", () => "모이면 멀리 출격, 적이 오면 바로 출격");
             var gather = Box(info, "stats");
             Chip(gather, "모이는 수", () => $"{St.sortieSize}기");
             Chip(gather, "대기", () => $"{S.Squad.Waiting}기");
