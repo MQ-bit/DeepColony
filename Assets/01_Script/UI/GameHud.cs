@@ -8,9 +8,10 @@ namespace DeepColony.Game
     // 배치는 Hud.uxml, 모양은 Hud.tss에 있다. 여기서는 묶음들을 만들고 갱신 때를 정한다
     public class GameHud : MonoBehaviour
     {
-        const long ToastMs = 3500;
-        const long RankUpMs = 2600;
-        const int MaxToasts = 4;
+        // 알림은 글이 길수록 오래 띄운다
+        const long ToastMs = 1400, ToastMsPerLetter = 30;
+        const long RankUpMs = 1800;
+        const int MaxToasts = 2;
         // 매 프레임 글자를 새로 만들면 웹 빌드에서 GC가 잦아진다
         const float RefreshSeconds = 0.1f;
 
@@ -79,11 +80,13 @@ namespace DeepColony.Game
 
         public void Toast(string text)
         {
+            for (int i = toasts.childCount - 1; i >= 0; i--)
+                if (((Label)toasts[i]).text == text) toasts.RemoveAt(i);
             var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.AddToClassList("toast");
             toasts.Add(label);
             if (toasts.childCount > MaxToasts) toasts.RemoveAt(0);
-            label.schedule.Execute(label.RemoveFromHierarchy).StartingIn(ToastMs);
+            label.schedule.Execute(label.RemoveFromHierarchy).StartingIn(ToastMs + ToastMsPerLetter * text.Length);
         }
 
         /// <summary>명령이 거절된 이유를 알린다.</summary>
