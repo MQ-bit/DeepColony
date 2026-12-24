@@ -160,11 +160,46 @@ namespace DeepColony.Core
             }
         }
 
-        /// <summary>캘 수 있는 돌을 캐는 순서대로.</summary>
+        /// <summary>이 자리에 아직 캐지 않은 돌이 있는지.</summary>
+        public bool RocksIn(int gx, int gy, int w, int h)
+        {
+            for (int y = gy; y < gy + h; y++)
+                for (int x = gx; x < gx + w; x++)
+                    if (RockAt(x, y) > 0f) return true;
+            return false;
+        }
+
+        // 돌 위에 주문한 현장은 그 돌을 다 캐야 지을 수 있다. 먼저 주문한 현장부터
+        IEnumerable<int> SiteRocks()
+        {
+            foreach (var m in state.miners)
+                if (!m.Built)
+                    foreach (int i in RocksOf(m.gx, m.gy, MinerSize, MinerSize)) yield return i;
+            foreach (var b in state.buildings)
+            {
+                if (b.Built) continue;
+                var (w, h) = SizeOf(b.type);
+                foreach (int i in RocksOf(b.gx, b.gy, w, h)) yield return i;
+            }
+        }
+
+        IEnumerable<int> RocksOf(int gx, int gy, int w, int h)
+        {
+            for (int y = gy; y < gy + h; y++)
+                for (int x = gx; x < gx + w; x++)
+                    if (CanHarvest(y * map.GridSide + x)) yield return y * map.GridSide + x;
+        }
+
+        /// <summary>캘 수 있는 돌을 캐는 순서대로. 먼저 캐라고 고른 돌, 현장에 깔린 돌, 그다음은 본부에서 가까운 순이다.</summary>
         public IEnumerable<int> HarvestCells()
         {
             if (CanHarvest(state.firstRock)) yield return state.firstRock;
-            foreach (int i in rockOrder) if (i != state.firstRock && CanHarvest(i)) yield return i;
+            foreach (int i in SiteRocks()) if (i != state.firstRock) yield return i;
+            foreach (int i in rockOrder)
+            {
+                int gx = i % map.GridSide, gy = i / map.GridSide;
+                if (i != state.firstRock && CanHarvest(i) && map.BuildingAt(gx, gy) == null && map.MinerAt(gx, gy) == null) yield return i;
+            }
         }
 
         /// <summary>채굴기도 시설도 없는 개척한 칸의 광맥(왼쪽 아래 칸 번호). 본부에서 가까운 순이다.</summary>

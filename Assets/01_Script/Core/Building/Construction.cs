@@ -83,7 +83,9 @@ namespace DeepColony.Core
         /// <summary>남은 돌만 캐면 지을 수 있는 자리인지. type이 null이면 채굴기다.</summary>
         public bool BlockedByRocks(int gx, int gy, BuildingType? type) => !Fits(gx, gy, type, false) && Fits(gx, gy, type, true);
 
-        const string RocksFirst = "이 자리의 돌을 먼저 캐야 합니다";
+        /// <summary>돌 위에 주문해서 돌을 다 캘 때까지 기다리는 현장인지.</summary>
+        public bool WaitsForRocks(Miner m) => !m.Built && ore.RocksIn(m.gx, m.gy, MinerSize, MinerSize);
+        public bool WaitsForRocks(Building b) => !b.Built && ore.RocksIn(b.gx, b.gy, SizeOf(b.type).w, SizeOf(b.type).h);
 
         public float CostOf(BuildingType t) => config.Of(t).ore;
 
@@ -91,7 +93,7 @@ namespace DeepColony.Core
         {
             if (state.Over) return "게임이 끝났습니다";
             (gx, gy) = ore.MinerOrigin(gx, gy);
-            if (!CanPlaceMinerAt(gx, gy)) return BlockedByRocks(gx, gy, null) ? RocksFirst : "같은 구역 안에 2×2 평지가 필요합니다";
+            if (!Fits(gx, gy, null, true)) return "같은 구역 안에 2×2 평지가 필요합니다";
             int region = map.RegionOfCell(gx, gy);
             var deposit = ore.DepositAt(gx, gy);
             float cost = config.miner.ore;
@@ -117,7 +119,7 @@ namespace DeepColony.Core
         public string Build(int gx, int gy, BuildingType type)
         {
             if (state.Over) return "게임이 끝났습니다";
-            if (!CanBuildAt(gx, gy, type)) return BlockedByRocks(gx, gy, type) ? RocksFirst : "같은 구역 안에 건물 크기만큼 빈 평지가 필요합니다";
+            if (!Fits(gx, gy, type, true)) return "같은 구역 안에 건물 크기만큼 빈 평지가 필요합니다";
             float cost = CostOf(type);
             if (state.ore < cost) return $"광물 {Math.Ceiling(cost - state.ore)} 부족";
             state.ore -= cost;
@@ -273,8 +275,8 @@ namespace DeepColony.Core
             get
             {
                 int first = int.MaxValue;
-                foreach (var m in state.miners) if (!m.Built && !m.builder) first = Math.Min(first, m.order);
-                foreach (var b in state.buildings) if (!b.Built && !b.builder) first = Math.Min(first, b.order);
+                foreach (var m in state.miners) if (!m.Built && !m.builder && !WaitsForRocks(m)) first = Math.Min(first, m.order);
+                foreach (var b in state.buildings) if (!b.Built && !b.builder && !WaitsForRocks(b)) first = Math.Min(first, b.order);
                 return first;
             }
         }
@@ -295,9 +297,9 @@ namespace DeepColony.Core
                 Building building = null;
                 int first = int.MaxValue;
                 foreach (var m in state.miners)
-                    if (!m.Built && !m.builder && m.order < first) { miner = m; first = m.order; }
+                    if (!m.Built && !m.builder && m.order < first && !WaitsForRocks(m)) { miner = m; first = m.order; }
                 foreach (var b in state.buildings)
-                    if (!b.Built && !b.builder && b.order < first) { building = b; first = b.order; }
+                    if (!b.Built && !b.builder && b.order < first && !WaitsForRocks(b)) { building = b; first = b.order; }
                 if (building != null)
                 {
                     building.walk = WalkTime(building.gx, building.gy);

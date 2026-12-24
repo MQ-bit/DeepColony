@@ -110,7 +110,7 @@ namespace DeepColony.Game
             plan.type = type;
             plan.spot = () => S.Construction.SpotFor(gx, gy, type);
             plan.rocks = () => { var (x, y) = plan.spot(); return S.Construction.BlockedByRocks(x, y, type); };
-            plan.fits = () => { var (x, y) = plan.spot(); return type is BuildingType t ? S.Construction.CanBuildAt(x, y, t) : S.Construction.CanPlaceMinerAt(x, y); };
+            plan.fits = () => { var (x, y) = plan.spot(); return plan.rocks() || (type is BuildingType t ? S.Construction.CanBuildAt(x, y, t) : S.Construction.CanPlaceMinerAt(x, y)); };
             plan.order = () => { var (x, y) = plan.spot(); return type is BuildingType t ? S.Construction.Build(x, y, t) : S.Construction.PlaceMiner(x, y); };
             var b = Slot(items, "item", () => Do(plan.order()));
             Thumb(b, plan.thumb);
