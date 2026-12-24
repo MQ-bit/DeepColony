@@ -30,6 +30,84 @@ public class CrewTests : SessionTestBase
     }
 
     [Test]
+    public void Crew_RobotOutBuilding_CannotAlsoRunAMiner()
+    {
+        s.State.ore = 5000f;
+        Assert.IsNull(Mine(1, 3)); Assert.IsNull(Mine(1, 2));
+        FinishSites();
+        ClearRocks(0, 0); ClearRocks(0, 2);
+        Assert.IsNull(s.Construction.Build(Gx(0), Gy(0), BuildingType.Solar));
+        Assert.IsNull(s.Construction.Build(Gx(0), Gy(2), BuildingType.Solar));
+        Run(0.2f);
+        Assert.AreEqual(1, s.Crew.Builders, "엔지니어 3명 중 둘은 채굴기에 있어 한 곳만 짓는다");
+        var pulled = s.State.miners.Find(m => m.Active);
+        Assert.IsNull(s.Construction.SetMinerEnabled(pulled, false));
+        Run(0.2f);
+        Assert.AreEqual(2, s.Crew.Builders);
+        Assert.AreEqual("엔지니어 부족 — 본부에서 생산하세요", s.Construction.SetMinerEnabled(pulled, true), "건설하러 간 엔지니어는 채굴기를 돌리지 못한다");
+        FinishSites();
+        Assert.IsNull(s.Construction.SetMinerEnabled(pulled, true));
+    }
+
+    [Test]
+    public void Crew_StarvedMiner_StaysOffWhileItsRobotBuilds()
+    {
+        s.State.ore = 5000f;
+        Assert.IsNull(Mine(1, 3)); Assert.IsNull(Mine(1, 2));
+        FinishSites();
+        int power = s.Config.hq.power;
+        s.Config.hq.power = 0;
+        Run(0.2f);
+        Assert.AreEqual(0, s.Crew.CrewUsed, "전력이 끊겨 채굴기가 모두 선다");
+        ClearRocks(0, 0); ClearRocks(0, 2);
+        Assert.IsNull(s.Construction.Build(Gx(0), Gy(0), BuildingType.Depot));
+        Assert.IsNull(s.Construction.Build(Gx(0), Gy(2), BuildingType.Depot));
+        Run(0.2f);
+        Assert.AreEqual(2, s.Crew.Builders);
+        s.Config.hq.power = power;
+        Run(0.2f);
+        Assert.AreEqual(1, s.Crew.CrewUsed, "남은 한 명만 채굴기로 돌아간다");
+        FinishSites();
+        Run(0.2f);
+        Assert.AreEqual(2, s.Crew.CrewUsed, "건설을 마친 엔지니어가 돌아오면 나머지도 켜진다");
+    }
+
+    [Test]
+    public void Crew_MinerThatGetsPower_StaysOffWhileEveryRobotBuilds()
+    {
+        s.State.ore = 5000f;
+        Assert.IsNull(Mine(1, 3)); Assert.IsNull(Mine(1, 2));
+        FinishSites();
+        ClearRocks(0, 0); ClearRocks(0, 2); ClearRocks(0, 4);
+        foreach (int ly in new[] { 0, 2, 4 }) Assert.IsNull(s.Construction.Build(Gx(0), Gy(ly), BuildingType.Battery));
+        s.Config.hq.powerRange = 0.1f;
+        Run(0.2f);
+        Assert.AreEqual(0, s.Crew.CrewUsed, "전력이 닿지 않는 채굴기는 엔지니어를 쓰지 않는다");
+        Assert.AreEqual(3, s.Crew.Builders);
+        s.Config.hq.powerRange = 1000f;
+        Run(0.2f);
+        Assert.AreEqual(0, s.Crew.CrewUsed, "엔지니어가 모두 건설 중이면 전력이 닿아도 돌지 않는다");
+        FinishSites();
+        Run(0.2f);
+        Assert.AreEqual(2, s.Crew.CrewUsed);
+    }
+
+    [Test]
+    public void Workers_RepairAlreadyLostToASite_CannotBoardAMech()
+    {
+        var bay = Bay();
+        Assert.IsNull(Mine(1, 3)); Assert.IsNull(Mine(1, 2));
+        FinishSites();
+        ClearRocks(0, 2);
+        Assert.IsNull(s.Construction.Build(Gx(0), Gy(2), BuildingType.Depot));
+        Run(0.2f);
+        Assert.AreEqual(0, s.Crew.Spare);
+        // 건설에 뺏긴 수리는 다음 틱에야 풀린다
+        s.State.repairs.Add(new RepairJob { building = bay });
+        Assert.AreEqual("엔지니어 1기 부족", s.Factory.QueueMech(bay, MechType.Kestrel));
+    }
+
+    [Test]
     public void Workers_QueueSpendsOre_StopsAtCap_LandingPadRaisesIt()
     {
         s.State.ore = 40f;

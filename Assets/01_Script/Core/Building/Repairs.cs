@@ -46,7 +46,7 @@ namespace DeepColony.Core
             }
             jobs.RemoveAll(j => j.building != null ? !state.buildings.Contains(j.building) || !Hurt(j.building) : !state.miners.Contains(j.miner) || !Hurt(j.miner));
             bool waiting = state.buildings.Exists(b => !b.Built && !b.builder) || state.miners.Exists(m => !m.Built && !m.builder);
-            int free = state.crew - crew.CrewUsed - crew.Builders;
+            int free = crew.Spare;
             while (jobs.Count > 0 && (jobs.Count > free || (waiting && crew.IdleCrew + state.crewOff == 0))) Release();
             while (!waiting && crew.IdleCrew + state.crewOff > 0 && Next() is RepairJob job)
             {

@@ -227,7 +227,8 @@ namespace DeepColony.Core
         // 모자라면 끄고, 여유가 생기면 부족해서 꺼졌던 것을 시설·채굴기 순서로 다시 켠다
         internal void EnforcePower()
         {
-            while (crew.CrewUsed > state.crew)
+            // 전력이 새로 닿은 채굴기는 로봇 수를 묻지 않고 켜지므로, 건설하러 간 로봇까지 세어 넘치면 끈다
+            while (crew.Spare < 0 && crew.CrewUsed > 0)
             {
                 Miner last = null;
                 foreach (var m in state.miners) if (m.Active) last = m;
@@ -261,7 +262,7 @@ namespace DeepColony.Core
                     x.starved = false;
                 }
             foreach (var m in state.miners)
-                if (m.starved && m.Built && !m.enabled && PowerCommitted(1) + PowerOf(m) <= supply && crew.CrewUsed < state.crew)
+                if (m.starved && m.Built && !m.enabled && PowerCommitted(1) + PowerOf(m) <= supply && crew.Spare > 0)
                 {
                     m.enabled = true;
                     m.starved = false;

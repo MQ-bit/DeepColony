@@ -74,6 +74,9 @@ namespace DeepColony.Core
             }
         }
 
+        /// <summary>채굴기와 건설에 묶이지 않은 작업 로봇 수. 수리하던 로봇은 바로 내주므로 여기에 든다.</summary>
+        public int Spare => state.crew - CrewUsed - Builders;
+
         /// <summary>건설 현장에 가 있거나 가는 중인 작업 로봇 수.</summary>
         public int Builders
         {

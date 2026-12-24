@@ -185,7 +185,7 @@ namespace DeepColony.Core
             {
                 int lack = power.PowerCommitted(1) + power.PowerOf(m) - power.PowerSupply;
                 if (lack > 0) return $"전력 {lack} 부족";
-                if (crew.CrewUsed >= state.crew) return "엔지니어 부족 — 본부에서 생산하세요";
+                if (crew.Spare <= 0) return "엔지니어 부족 — 본부에서 생산하세요";
             }
             m.enabled = on;
             m.starved = false;
@@ -336,7 +336,7 @@ namespace DeepColony.Core
             foreach (var m in state.miners)
             {
                 if (m.Built || !StepSite(ref m.builder, ref m.walk, ref m.build, dt)) continue;
-                m.enabled = power.PowerCommitted(1) + power.PowerOf(m) <= power.PowerSupply && crew.CrewUsed < state.crew;
+                m.enabled = power.PowerCommitted(1) + power.PowerOf(m) <= power.PowerSupply && crew.Spare > 0;
                 m.starved = !m.enabled;
             }
             foreach (var b in state.buildings)
