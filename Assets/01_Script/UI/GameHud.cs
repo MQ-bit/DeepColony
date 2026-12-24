@@ -17,7 +17,7 @@ namespace DeepColony.Game
         public HudTooltip Tooltip { get; private set; }
 
         VisualElement map, log;
-        Label goal, hint, banner;
+        Label goal, banner;
         readonly MiniMap miniMap = new MiniMap();
         NoticeStack news;
         RejectTip reject;
@@ -26,6 +26,7 @@ namespace DeepColony.Game
         CombatPanel combat;
         UpgradePanel upgrades;
         UnitPanel units;
+        KeyHints hints;
         MapPopups popups;
         CombatOverlay overlay;
         WorldMarkers markers;
@@ -56,7 +57,6 @@ namespace DeepColony.Game
             news = new NoticeStack(this);
             reject = new RejectTip(this);
             goal = Root.Q<Label>("goal");
-            hint = Root.Q<Label>("hint");
             banner = Root.Q<Label>("banner");
             hideBanner = banner.schedule.Execute(() => banner.AddToClassList("banner-off"));
             Tooltip = new HudTooltip(Root);
@@ -71,6 +71,7 @@ namespace DeepColony.Game
             combat = new CombatPanel(this);
             upgrades = new UpgradePanel(this);
             units = new UnitPanel(this);
+            hints = new KeyHints(this);
             popups = new MapPopups(this);
             overlay = new CombatOverlay(this);
             markers = new WorldMarkers(this);
@@ -162,14 +163,12 @@ namespace DeepColony.Game
             upgrades.Refresh();
             card.Refresh();
             units.Refresh();
+            hints.Refresh();
             Tooltip.Refresh();
             map.style.backgroundImage = miniMap.Paint(Game);
             bool ruined = !St.HasHq;
             goal.EnableInClassList("hidden", !ruined && S.Goals.GoalText == null || S.Over);
             goal.text = ruined ? "<color=#ff6a5a>본부 파괴</color>   남은 건물이 모두 부서지면 끝납니다" : $"<color=#ffc82e>목표 {St.goal + 1}/{Goals.GoalCount}</color>   {S.Goals.GoalText}";
-            hint.text = Game.AimingFire ? "궤도 폭격: 지상의 목표 지점을 클릭 (우클릭 취소)"
-                : "좌클릭 선택  ·  드래그 메카 선택  ·  메카 선택 후 우클릭 이동·적 공격  ·  우클릭/Esc 취소  ·  WASD 이동, 휠 확대·축소, Space 본부  ·  F 배속  ·  P 일시정지  ·  M 소리 끄기";
-            hint.EnableInClassList("hint-aim", Game.AimingFire);
             // 끝 화면이 반투명이라 남은 알림이 제목 뒤로 비친다
             log.EnableInClassList("hidden", S.Over);
             if (S.Over) banner.AddToClassList("hidden");
