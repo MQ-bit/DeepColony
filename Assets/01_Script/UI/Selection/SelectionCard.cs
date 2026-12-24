@@ -139,7 +139,8 @@ namespace DeepColony.Game
             Bind(() => Show(b, waiting()));
         }
 
-        string SiteState(bool builder, float walk, float build) =>
+        string SiteState(bool rocks, bool builder, float walk, float build) =>
+            rocks ? "<color=#ffa838>돌 먼저 캐는 중</color>" :
             !builder ? "<color=#ffa838>엔지니어 대기</color>"
             : walk > 0f ? $"<color=#ffc82e>엔지니어 이동 {Mathf.CeilToInt(walk)}초</color>"
             : $"<color=#ffc82e>건설 중 {build / S.Lab.BonusOf(Research.Work):0.0}초</color>";
@@ -165,7 +166,8 @@ namespace DeepColony.Game
                 Stat("진동", () => $"+{S.Map.BaseNoise(S.Map.RegionOfCell(gx, gy)):0.##}/초", "cost");
                 if (crystal) DeepCrystal();
             }
-            Line(() => p.rocks() ? "<color=#ff5544>진하게 표시한 돌을 먼저 캐야 합니다</color>" : !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p));
+            Line(() => !p.fits() ? "<color=#ff5544>이 자리에는 지을 수 없습니다</color>" : PowerAfter(p));
+            Line(() => p.rocks() ? "<color=#ffa838>진하게 표시한 돌을 먼저 캔 뒤 짓습니다</color>" : "");
             Line(() => Powered(p) ? "" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
         }
 
@@ -263,7 +265,7 @@ namespace DeepColony.Game
 
         void MinerCard(Miner m)
         {
-            Card("Miner", () => $"채굴기 Lv{m.level}", () => m.Built ? RunState(m.linked, m.Active) : SiteState(m.builder, m.walk, m.build));
+            Card("Miner", () => $"채굴기 Lv{m.level}", () => m.Built ? RunState(m.linked, m.Active) : SiteState(S.Construction.WaitsForRocks(m), m.builder, m.walk, m.build));
             Role(MinerRole(m.crystal));
             Gauge(lines, "", () => 1f - m.harm / S.Lab.MaxHpOf(m), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(m) - m.harm)}/{S.Lab.MaxHpOf(m):0}");
             Stat(m.onVein ? "광물 (황금 페라이트)" : "광물", () => $"+{Rate(S.Mining.OreRateOf(m))}/초", "gain");
@@ -276,7 +278,7 @@ namespace DeepColony.Game
                 var dig = Act(actions, "upgrade", () => $"깊이 파기\n<size=11><color=#a3adc8>생산 ×{C.miner.upgradeOutputMul}, 진동 ×{C.miner.upgradeNoiseMul}, 결정 {C.CrystalIntervalOf(m):0.#}초마다</color></size>", () => Do(S.Construction.UpgradeMiner(m)), () => m.Built);
                 Prices(dig, C.miner.upgradeOre, 0, C.miner.upgradePower);
             }
-            BuildFirst(() => !m.Built && !m.builder, () => m.order, () => S.Construction.BuildFirst(m));
+            BuildFirst(() => !m.Built && !m.builder && !S.Construction.WaitsForRocks(m), () => m.order, () => S.Construction.BuildFirst(m));
             SwitchAndRemove(() => m.Built, () => m.enabled, () => Do(S.Construction.SetMinerEnabled(m, !m.enabled)), $"{Mathf.FloorToInt(m.spent / 2f)}", () => S.Construction.DemolishMiner(m));
         }
 
@@ -284,7 +286,7 @@ namespace DeepColony.Game
         {
             var stats = C.Of(b.type);
             bool levels = Construction.CanUpgrade(b.type);
-            Card(b.type.ToString(), () => Names.Of(b.type) + (levels ? $" Lv{b.level}" : ""), () => b.Built ? RunState(b.linked, b.Active) : SiteState(b.builder, b.walk, b.build));
+            Card(b.type.ToString(), () => Names.Of(b.type) + (levels ? $" Lv{b.level}" : ""), () => b.Built ? RunState(b.linked, b.Active) : SiteState(S.Construction.WaitsForRocks(b), b.builder, b.walk, b.build));
             Role(RoleOf(b.type));
             Gauge(lines, "", () => 1f - b.harm / S.Lab.MaxHpOf(b), () => $"{Mathf.CeilToInt(S.Lab.MaxHpOf(b) - b.harm)}/{S.Lab.MaxHpOf(b):0}");
             BuildingStats(b.type, b.level, b);
@@ -306,7 +308,7 @@ namespace DeepColony.Game
             if (b.type == BuildingType.RepairBay) Production(b);
             if (b.type == BuildingType.Hq) Command(() => b.Active);
             string crystals = S.Construction.CrystalRefundOf(b) > 0 ? $", 결정 {S.Construction.CrystalRefundOf(b)}" : "";
-            BuildFirst(() => !b.Built && !b.builder, () => b.order, () => S.Construction.BuildFirst(b));
+            BuildFirst(() => !b.Built && !b.builder && !S.Construction.WaitsForRocks(b), () => b.order, () => S.Construction.BuildFirst(b));
             SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{Mathf.FloorToInt(b.spent / 2f)}{crystals}", () => S.Construction.DemolishBuilding(b));
         }
 

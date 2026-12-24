@@ -23,7 +23,7 @@ public abstract class SessionTestBase
     protected static int Gy(int ly) => 32 + ly * 2;
 
     // 시드 0 고정 매장물((2,12), (12,12), (12,4), 결정 (14,8))과 겹치지 않는 시작 칸 평지
-    // 돌이 남은 자리에는 지을 수 없으므로, 그 자리의 돌은 이미 캔 것으로 둔다
+    // 돌이 남은 자리의 현장은 돌을 다 캘 때까지 기다리므로, 그 자리의 돌은 이미 캔 것으로 둔다
     protected void ClearRocks(int lx, int ly, int w = 2, int h = 2)
     {
         for (int y = Gy(ly); y < Gy(ly) + h; y++)

@@ -141,7 +141,7 @@ public class ConstructionTests : SessionTestBase
     }
 
     [Test]
-    public void SpotFor_ShiftsToFitTheClickedCell_ThenBlamesRocks()
+    public void SpotFor_ShiftsToFitTheClickedCell_ThenOrdersOverRocks()
     {
         s.State.ore = 5000f;
         int gx = Gx(1), gy = Gy(1), side = s.Map.GridSide;
@@ -159,8 +159,15 @@ public class ConstructionTests : SessionTestBase
                 if (x != gx || y != gy) s.State.rocks[y * side + x] = 30f;
         var (sx, sy) = s.Construction.SpotFor(gx, gy, BuildingType.Solar);
         Assert.IsTrue(s.Construction.BlockedByRocks(sx, sy, BuildingType.Solar));
-        StringAssert.Contains("돌", s.Construction.Build(sx, sy, BuildingType.Solar));
-        Assert.AreEqual(5000f, s.State.ore, "돌이 남은 자리에는 여전히 짓지 못한다");
+        Assert.IsNull(s.Construction.Build(sx, sy, BuildingType.Solar), "돌이 깔린 자리에도 주문은 받는다");
+        var site = s.Map.BuildingAt(sx, sy);
+        Assert.IsTrue(s.Construction.WaitsForRocks(site));
+        Run(1f);
+        Assert.IsFalse(site.builder, "돌을 다 캘 때까지 엔지니어를 보내지 않는다");
+        Assert.AreSame(site, s.Map.BuildingAt(s.Ore.HarvestCell % side, s.Ore.HarvestCell / side), "현장에 깔린 돌부터 캔다");
+        for (int i = 0; i < 3000 && !site.Built; i++) s.Tick(s.Config.tick);
+        Assert.IsTrue(site.Built, "돌을 다 캐면 저절로 짓는다");
+        Assert.IsFalse(s.Ore.RocksIn(sx, sy, ColonyMap.SizeOf(site.type).w, ColonyMap.SizeOf(site.type).h));
     }
 
     [Test]

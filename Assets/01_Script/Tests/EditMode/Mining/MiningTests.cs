@@ -118,10 +118,9 @@ public class MiningTests : SessionTestBase
         s.State.ore = 1000f;
         s.Config.waveReward = s.Config.waveRewardSeconds = 0f;
         int gx = first % s.Map.GridSide, gy = first / s.Map.GridSide;
-        Assert.IsNotNull(s.Construction.Build(gx, gy, BuildingType.Gun), "돌이 남은 자리");
+        Assert.IsFalse(s.Construction.CanBuildAt(gx, gy), "돌이 남은 자리");
         Assert.IsFalse(s.Construction.CanPlaceMinerAt(gx, gy));
         Assert.Greater(s.State.rocks[first], 0f);
-        Assert.AreEqual(1000f, s.State.ore);
         Run(s.State.rocks[first] / 1.8f + 0.2f);
         Assert.IsTrue(s.Construction.CanBuildAt(gx, gy), "다 캔 자리");
 
