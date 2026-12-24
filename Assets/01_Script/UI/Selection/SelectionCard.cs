@@ -299,7 +299,9 @@ namespace DeepColony.Game
             }
             if (b.level < b.MaxLevel)
             {
-                var up = Act(actions, "upgrade", () => $"강화\n<size=11><color=#a3adc8>{UpgradeText(b)}</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
+                bool turret = b.type is BuildingType.Gun or BuildingType.Mortar or BuildingType.Laser;
+                var up = Act(actions, "upgrade", () => $"강화 <size=11><color=#ffc82e>{(turret ? "이 포탑만" : "이 시설만")}</color></size>\n<size=11><color=#a3adc8>{UpgradeText(b)}</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
+                if (turret) Tip(up, () => $"이 {Names.Of(b.type)} 한 대만 올립니다\n모든 포탑을 올리려면 오른쪽 위에서 '{Names.Of(Research.Turret)}'를 사세요");
                 Prices(up, S.Construction.UpgradeOreOf(b), stats.upgradeCrystal, stats.upgradePower);
             }
             if (b.type == BuildingType.RepairBay) Production(b);

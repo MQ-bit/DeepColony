@@ -49,7 +49,7 @@ namespace DeepColony.Game
             var b = UpgradeRow(list, () => $"{Names.Of(r)} <color=#a3adc8>{S.Lab.LevelOf(r)}</color>", () => S.Lab.CostOf(r), () => S.Lab.CrystalsOf(r), () => Buy(r));
             Bind(() => b.EnableInClassList("ready", cheapest == r));
             Bind(() => Show(b, S.Lab.IsOpen(r)));
-            Tip(b, () => About(r), () => new[] { Fact("효과", $"{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.NextBonusOf(r))}", "gain"), Now(r) }, panel);
+            Tip(b, () => About(r), () => new[] { Fact("대상", r == Research.Turret ? "모든 포탑과 본부 포" : null), Fact("효과", $"{Times(S.Lab.BonusOf(r))} → {Times(S.Lab.NextBonusOf(r))}", "gain"), Now(r) }, panel);
         }
 
         bool CanBuy(Research r) => St.HasHq && !S.Over && S.Lab.IsOpen(r) && Saved(S.Lab.CostOf(r), S.Lab.CrystalsOf(r)) >= 1f;
@@ -65,7 +65,7 @@ namespace DeepColony.Game
         string About(Research r) => r switch
         {
             Research.Mining => "같은 자리에서 광물을 더 많이 얻습니다",
-            Research.Turret => "기관포, 박격포, 레이저포, 본부 포가 강해집니다",
+            Research.Turret => "지어 둔 포탑과 새로 짓는 포탑, 본부 포가 모두 강해집니다\n포탑 한 대만 올리는 것은 그 포탑을 눌러 강화합니다",
             Research.Armor => "본부, 시설, 채굴기의 체력이 늘어납니다",
             Research.Solar => "태양광 전력이 늘어납니다(반올림)",
             Research.Barrage => "궤도 폭격이 강해집니다",
