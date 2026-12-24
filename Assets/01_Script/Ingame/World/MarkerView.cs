@@ -22,14 +22,14 @@ namespace DeepColony.Game
         readonly GameObject[] entryMarkers = new GameObject[Dirs.Count];
         readonly Renderer hoverMarker;
         readonly Renderer selectMarker;
-        readonly LineRenderer rangeRing, aimRing;
+        readonly LineRenderer rangeRing, minRing, aimRing;
         readonly List<Renderer> rockMarkers = new List<Renderer>();
         const float OutlineStep = 0.5f, OutlineWidth = 0.22f;
         readonly Mesh outlineMesh = new Mesh { name = "PowerOutline", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         readonly MeshRenderer powerOutline;
         int outlineKey;
         // IMGUI의 Repaint는 카메라 렌더 뒤라 다음 Sync에서 적용한다.
-        (int x, int y, int w, int h, bool free)? previewArea;
+        (int x, int y, int w, int h, bool free, float range, float minRange)? previewArea;
 
         public MarkerView(ViewStage stage)
         {
@@ -39,6 +39,8 @@ namespace DeepColony.Game
             hoverMarker = Flat(stage.Surface, "Hover", 0.06f, HoverOk);
             selectMarker = Flat(stage.Surface, "Selected", 0.07f, Selected);
             rangeRing = CreateRing(stage.Surface);
+            minRing = CreateRing(stage.Surface);
+            SetColor(minRing, ThreatColor, true);
             var outline = new GameObject("PowerOutline");
             outline.transform.SetParent(stage.Surface, false);
             outline.AddComponent<MeshFilter>().sharedMesh = outlineMesh;
@@ -71,7 +73,7 @@ namespace DeepColony.Game
                 SetColor(hoverMarker, ok ? HoverOk : HoverBad);
             }
             selectMarker.enabled = sel.kind == SelKind.Cell;
-            rangeRing.enabled = false;
+            rangeRing.enabled = minRing.enabled = false;
             if (sel.kind == SelKind.Cell)
             {
                 var b = s.Map.BuildingAt(sel.a, sel.b);
@@ -88,7 +90,7 @@ namespace DeepColony.Game
                 if (b != null && s.Config.Of(b.type).range > 0f)
                 {
                     var (x, z) = s.Map.BuildingCenter(b);
-                    ShowRing(V(x, z), s.Config.Of(b.type).range);
+                    ShowRing(V(x, z), s.Config.Of(b.type).range, s.Config.Of(b.type).minRange);
                 }
                 else if (b == null && s.Construction.CanBuildAt(sel.a, sel.b)) ShowRing(stage.Cell(sel.a, sel.b), s.Config.Of(BuildingType.Gun).range);
             }
@@ -100,7 +102,8 @@ namespace DeepColony.Game
                 && sel.a >= p.x && sel.a < p.x + p.w && sel.b >= p.y && sel.b < p.y + p.h)
             {
                 ShowFootprint(p.x, p.y, p.w, p.h, !p.free ? HoverBad : s.Power.HasPowerAt(p.x, p.y, p.w, p.h) ? HoverOk : HoverNoPower);
-                if (p.w > 1) rangeRing.enabled = false;
+                rangeRing.enabled = false;
+                if (p.range > 0f) ShowRing(stage.AreaCenter(p.x, p.y, p.w, p.h), p.range, p.minRange);
                 for (int cy = p.y; cy < p.y + p.h; cy++)
                     for (int cx = p.x; cx < p.x + p.w; cx++)
                     {
@@ -121,7 +124,8 @@ namespace DeepColony.Game
             SetColor(selectMarker, color);
         }
 
-        public void PreviewArea(int x, int y, int w, int h, bool free) => previewArea = (x, y, w, h, free);
+        /// <summary>range는 지을 건물의 사거리, minRange는 그 안쪽의 못 쏘는 거리. 없으면 0.</summary>
+        public void PreviewArea(int x, int y, int w, int h, bool free, float range = 0f, float minRange = 0f) => previewArea = (x, y, w, h, free, range, minRange);
 
         // 지을 자리를 고르거나, 전력을 보내는 건물 또는 전력이 안 닿는 건물을 골랐을 때만 보여 준다
         bool ShowsPower(Selection sel)
@@ -180,7 +184,11 @@ namespace DeepColony.Game
 
         public void Destroy() => Kill(outlineMesh);
 
-        void ShowRing(Vector3 center, float radius) => DrawRing(rangeRing, center, radius);
+        void ShowRing(Vector3 center, float radius, float inner = 0f)
+        {
+            DrawRing(rangeRing, center, radius);
+            if (inner > 0f) DrawRing(minRing, center, inner);
+        }
 
         static void DrawRing(LineRenderer ring, Vector3 center, float radius)
         {

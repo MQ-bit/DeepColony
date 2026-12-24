@@ -142,7 +142,8 @@ namespace DeepColony.Game
         {
             if (Hovered == null) return;
             var (x, y) = Hovered.spot();
-            Game.View.Markers.PreviewArea(x, y, Hovered.w, Hovered.h, Hovered.fits());
+            var stats = Hovered.type is BuildingType t ? C.Of(t) : null;
+            Game.View.Markers.PreviewArea(x, y, Hovered.w, Hovered.h, Hovered.fits(), stats?.range ?? 0f, stats?.minRange ?? 0f);
         }
     }
 }
