@@ -40,11 +40,31 @@
 }
 
 .title-line {
-    margin: 14px 0 22px 0;
-    font-size: 16px;
-    -unity-font: var(--body-font);
-    text-shadow: 1px 1px 0 var(--ink);
-    color: var(--text);
+    margin: 8px 0 20px 0;
+    flex-direction: row;
+    align-items: center;
+}
+
+.title-line .icon {
+    width: 24px;
+    height: 24px;
+    margin-right: 5px;
+}
+
+/* 위 로고의 DEEP, COLONY와 같은 두 색이다 */
+.title-word {
+    margin-right: 14px;
+    font-size: 21px;
+    /* 외곽선이 획 안쪽도 덮어 굵게 하지 않으면 글자가 가늘어진다 */
+    -unity-font-style: bold;
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: var(--ink);
+    text-shadow: 0 3px 0 var(--ink);
+    color: #dfe5f2;
+}
+
+.title-word.gold {
+    color: var(--yellow);
 }
 
 .title-notice {
