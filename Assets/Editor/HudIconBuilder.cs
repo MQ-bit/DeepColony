@@ -1,11 +1,13 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using DeepColony.Core;
 using DeepColony.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// HUD에 쓰는 건물·메카 그림을 실제 모델에서 찍는다. 모델을 바꾸면 메뉴를 다시 실행한다
+// HUD에 쓰는 건물·메카·몬스터 그림을 실제 모델에서 찍는다. 모델을 바꾸면 메뉴를 다시 실행한다
 public static class HudIconBuilder
 {
     const string Folder = "Assets/03_Sprite/Hud/";
@@ -13,6 +15,7 @@ public static class HudIconBuilder
     const int Size = 256, Layer = 31;
     // 그림이 작게 줄어도 외곽선이 보이는 굵기
     const int Ink = 8;
+    static readonly int Night = Shader.PropertyToID("_Night");
 
     [MenuItem("Tools/DeepColony/Rebuild HUD Icons")]
     public static void Rebuild()
@@ -35,6 +38,11 @@ public static class HudIconBuilder
             Shoot(name, 205f, mech);
             Object.DestroyImmediate(mech);
         }
+        // 28px에서 실루엣만으로 갈리도록 러너와 스피터는 옆, 브루트는 앞, 글라이더는 위에서 본다
+        ShootMonster("Nibbler", 12f, 245f, 1.5f);
+        ShootMonster("Spitter", 8f, 262f, 1.4f);
+        ShootMonster("Stomper", 12f, 180f, 1.9f);
+        ShootMonster("Flapper", 55f, 180f, 1.15f);
 
         AssetDatabase.Refresh();
         foreach (var path in Directory.GetFiles(Folder, "*.png"))
@@ -52,7 +60,27 @@ public static class HudIconBuilder
         if (!string.IsNullOrEmpty(before)) EditorSceneManager.OpenScene(before);
     }
 
-    static void Shoot(string name, float yaw, params GameObject[] targets)
+    static void ShootMonster(string name, float pitch, float yaw, float bright)
+    {
+        var monster = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(MonsterBuilder.PrefabFolder + name + ".prefab"));
+        var rig = monster.GetComponent<MonsterRig>();
+        // 날개를 수평으로 펴면 그림이 납작해져 네모 칸의 절반이 빈다
+        if (rig.kind == MonsterType.Flapper)
+            for (int i = 0; i < rig.arms.Length; i++) rig.arms[i].localRotation *= Quaternion.Euler(0f, 0f, i == 0 ? -40f : 40f);
+        var tint = new MaterialPropertyBlock();
+        tint.SetColor("_BaseColor", new Color(bright, bright, bright));
+        foreach (var r in monster.GetComponentsInChildren<MeshRenderer>()) r.SetPropertyBlock(tint);
+        // 어두운 붉은 칸에 묻히지 않게 한밤의 밝은 테두리 빛을 켜고 찍는다
+        float night = Shader.GetGlobalFloat(Night);
+        Shader.SetGlobalFloat(Night, 1f);
+        Shoot(name, pitch, yaw, true, monster);
+        Shader.SetGlobalFloat(Night, night);
+        Object.DestroyImmediate(monster);
+    }
+
+    static void Shoot(string name, float yaw, params GameObject[] targets) => Shoot(name, 32f, yaw, false, targets);
+
+    static void Shoot(string name, float pitch, float yaw, bool tight, params GameObject[] targets)
     {
         var renderers = targets.SelectMany(t => t.GetComponentsInChildren<MeshRenderer>()).Where(r => r.enabled).ToArray();
         var bounds = renderers[0].bounds;
@@ -64,7 +92,7 @@ public static class HudIconBuilder
 
         var cam = new GameObject("IconCamera").AddComponent<Camera>();
         var target = RenderTexture.GetTemporary(Size, Size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, 8);
-        cam.transform.rotation = Quaternion.Euler(32f, yaw, 0f);
+        cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
         cam.transform.position = bounds.center - cam.transform.forward * 60f;
         cam.orthographic = true;
         cam.orthographicSize = 1f;
@@ -74,7 +102,7 @@ public static class HudIconBuilder
         cam.backgroundColor = Color.clear;
         // HDR 중간 버퍼에는 알파가 없다
         cam.allowHDR = false;
-        Frame(cam, bounds);
+        Frame(cam, tight ? Vertices(renderers) : Corners(bounds));
         cam.targetTexture = target;
         cam.Render();
 
@@ -91,13 +119,18 @@ public static class HudIconBuilder
         Object.DestroyImmediate(image);
     }
 
-    static void Frame(Camera cam, Bounds b)
+    static IEnumerable<Vector3> Corners(Bounds b) => Enumerable.Range(0, 8).Select(i =>
+        b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)));
+
+    static IEnumerable<Vector3> Vertices(MeshRenderer[] renderers) => renderers.SelectMany(r =>
+        r.GetComponent<MeshFilter>().sharedMesh.vertices.Select(r.transform.TransformPoint));
+
+    static void Frame(Camera cam, IEnumerable<Vector3> points)
     {
         Vector2 min = Vector2.one * float.MaxValue, max = -min;
-        for (int i = 0; i < 8; i++)
+        foreach (var point in points)
         {
-            var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1));
-            Vector2 p = cam.transform.InverseTransformPoint(corner);
+            Vector2 p = cam.transform.InverseTransformPoint(point);
             min = Vector2.Min(min, p);
             max = Vector2.Max(max, p);
         }

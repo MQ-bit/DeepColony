@@ -427,9 +427,9 @@
 
 /* 위협 막대 아래에 서랍처럼 붙는다. 닫혀도 목표 줄은 제자리로 돌아간다 */
 .wave {
-    height: 34px;
+    height: 40px;
     margin: -11px 0 6px 0;
-    padding: 4px 6px 0 10px;
+    padding: 5px 8px 0 8px;
     flex-direction: row;
     align-items: center;
     overflow: hidden;
@@ -451,9 +451,18 @@
     opacity: 0;
 }
 
+/* 붉은 칸이 이미 상자라서 안쪽 상자는 그리지 않는다 */
 .wave .stat {
-    margin-bottom: 0;
+    height: 26px;
+    margin: 0;
+    padding: 0 8px;
     flex-shrink: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.wave .stat:hover {
+    background-color: rgba(255, 255, 255, 0.12);
 }
 
 .wave .stat-name {
@@ -465,10 +474,25 @@
     font-size: 16px;
 }
 
-.wave .wave-stage {
-    border-color: var(--red);
+.wave .thumb {
+    width: 30px;
+    height: 30px;
+    margin: -2px 6px -2px -2px;
+}
+
+/* 이름보다 흐리게 두되, 무엇이 다른지는 읽혀야 한다 */
+.wave-trait {
+    margin-left: 6px;
+    color: #ffb0a4;
+    -unity-font: var(--body-font);
+    font-size: 12px;
+}
+
+/* 적이 한 단계 강해진 침공 */
+.wave .wave-stage, .wave .wave-stage:hover {
+    height: 22px;
+    margin: 0 4px;
     background-color: var(--red);
-    font-size: 14px;
 }
 
 .toast {
@@ -1655,6 +1679,22 @@
 
 .thumb-Hq {
     background-image: url("project://database/Assets/03_Sprite/Hud/Hq.png");
+}
+
+.thumb-Nibbler {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Nibbler.png");
+}
+
+.thumb-Spitter {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Spitter.png");
+}
+
+.thumb-Stomper {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Stomper.png");
+}
+
+.thumb-Flapper {
+    background-image: url("project://database/Assets/03_Sprite/Hud/Flapper.png");
 }
 
 .thumb-Kestrel {

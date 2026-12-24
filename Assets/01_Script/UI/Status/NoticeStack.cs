@@ -88,13 +88,8 @@ namespace DeepColony.Game
             Word(head, "toast-title", notice.title);
             if (times > 1) Word(head, "toast-times", $"×{times}");
             if (notice.facts.Length == 0) return;
-            Facts(Box(body, "stats toast-facts"), notice.facts);
-        }
-
-        /// <summary>"광물 +110" 같은 사실을 하나씩 칩으로 늘어놓는다.</summary>
-        public static void Facts(VisualElement row, IEnumerable<string> facts)
-        {
-            foreach (var fact in facts)
+            var row = Box(body, "stats toast-facts");
+            foreach (var fact in notice.facts)
             {
                 var chip = Box(row, "stat");
                 // "광물 +110"처럼 숫자로 끝나면 숫자를 도드라지게 한다

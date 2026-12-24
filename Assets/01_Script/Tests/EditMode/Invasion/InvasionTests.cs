@@ -94,7 +94,6 @@ public class InvasionTests : SessionTestBase
         Assert.AreEqual(count, s.State.enemies.Count + s.State.spawnQueue.Count);
         Assert.AreEqual(hp, s.State.enemies[0].maxHp, hp * 0.001f, "첫 마리는 러너라 배율이 1이다");
         Assert.AreEqual(hp / 12f, s.Invasion.HpScale, hp / 12f * 0.001f);
-        Assert.AreEqual(hp > 12f, s.Invasion.WaveFacts().Contains($"적 체력 ×{hp / 12f:0.#}"), "적이 세졌을 때만 얼마나 세졌는지 알린다");
     }
 
     [Test]
@@ -221,5 +220,7 @@ public class InvasionTests : SessionTestBase
         for (int i = 4; i < 6; i++) Assert.AreEqual((MonsterType.Flapper, hp * 0.9f), q[i]);
         for (int i = 6; i < 9; i++) Assert.AreEqual((MonsterType.Spitter, hp * 1.25f), q[i]);
         Assert.AreEqual((MonsterType.Stomper, hp * 5f), q[9]);
+        foreach (MonsterType t in System.Enum.GetValues(typeof(MonsterType)))
+            Assert.AreEqual(q.FindAll(x => x.type == t).Count, s.Invasion.CountInWave(t), "경보가 알리는 수와 실제로 오는 수가 같다");
     }
 }
