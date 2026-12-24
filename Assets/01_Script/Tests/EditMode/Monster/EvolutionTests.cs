@@ -29,7 +29,7 @@ public class EvolutionTests : SessionTestBase
         Run(s.Invasion.AlarmDuration + 0.1f);
         var all = s.State.spawnQueue;
         var elites = all.Where(p => p.elite).ToList();
-        Assert.AreEqual(3, elites.Count, "20마리의 15%");
+        Assert.AreEqual(12, elites.Count, "80마리의 15%");
         Assert.IsTrue(all.TrueForAll(p => p.stage == 2));
         Assert.Greater(elites.Select(p => p.type).Distinct().Count(), 1);
         foreach (var e in elites)
