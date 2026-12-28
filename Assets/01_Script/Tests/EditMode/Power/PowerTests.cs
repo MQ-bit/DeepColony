@@ -165,4 +165,24 @@ public class PowerTests : SessionTestBase
         Run(1f);
         Assert.AreEqual(0f, first.charge, "모자라면 충전하지 않고 저장소도 쓰지 않는다");
     }
+
+    // 건설 카드의 "지은 뒤 남는 전력"이 완공 때의 판정과 어긋나지 않아야 한다
+    [Test]
+    public void LeftAfterBuilding_MatchesWhatHappensWhenItFinishes()
+    {
+        s.State.ore = 5000f;
+        bool stopped = false;
+        var order = new[] { BuildingType.Gun, BuildingType.Gun, BuildingType.Gun, BuildingType.Gun, BuildingType.Solar, BuildingType.Gun };
+        for (int i = 0; i < order.Length; i++)
+        {
+            int gx = Gx(i), gy = Gy(0), committed = s.Power.PowerCommitted();
+            int left = s.Power.LeftAfterBuilding(gx, gy, order[i]);
+            BuildAndFinish(i, 0, order[i]);
+            var b = s.Map.BuildingAt(gx, gy);
+            Assert.AreEqual(left >= 0, b.enabled, $"{i}번째 {order[i]}");
+            if (order[i] == BuildingType.Solar) Assert.AreEqual(left, s.Power.PowerSupply - committed, "태양광이 보탤 전력까지 센다");
+            stopped |= !b.enabled;
+        }
+        Assert.IsTrue(stopped, "모자라 멈추는 경우도 봐야 한다");
+    }
 }

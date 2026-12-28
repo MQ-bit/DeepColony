@@ -168,13 +168,16 @@ namespace DeepColony.Game
             Line(() => Powered(p) ? "" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
         }
 
-        bool Powered(BuildMenu.Plan p) => p.type is BuildingType t && S.Power.IsPowerRoot(t) || S.Power.HasPowerAt(p.spot().x, p.spot().y, p.w, p.h);
+        bool Powered(BuildMenu.Plan p)
+        {
+            var (gx, gy) = p.spot();
+            return S.Power.WouldLink(gx, gy, p.type);
+        }
 
-        // 완공될 때의 판정(Construction.StepConstruction)과 같은 값으로 센다
         string PowerAfter(BuildMenu.Plan p)
         {
-            int gain = !Powered(p) ? 0 : p.type == BuildingType.Solar ? S.Power.SolarPower(1, S.Day.IsNight) : p.type == BuildingType.Hq ? C.hq.power : 0;
-            int left = S.Power.PowerSupply + gain - S.Power.PowerCommitted(p.crew) - p.power;
+            var (gx, gy) = p.spot();
+            int left = S.Power.LeftAfterBuilding(gx, gy, p.type);
             if (left >= 0) return $"지은 뒤 남는 전력 {left}";
             return p.type is BuildingType t && S.Power.IsPassive(t) ? $"<color=#ffa838>지어도 전력 {-left} 부족</color>" : $"<color=#ffa838>전력 {-left} 부족. 정지 상태로 짓습니다</color>";
         }

@@ -159,6 +159,26 @@ namespace DeepColony.Core
             return false;
         }
 
+        /// <summary>그 자리에 지으면 전력이 이어지는지. type이 null이면 채굴기다.</summary>
+        public bool WouldLink(int gx, int gy, BuildingType? type)
+        {
+            if (type is BuildingType root && IsPowerRoot(root)) return true;
+            var (w, h) = type is BuildingType t ? SizeOf(t) : (MinerSize, MinerSize);
+            return HasPowerAt(gx, gy, w, h);
+        }
+
+        /// <summary>그 자리에 지은 뒤 남는 전력. 음수면 그만큼 모자라 멈춘 채로 완공된다. type이 null이면 채굴기다.</summary>
+        public int LeftAfterBuilding(int gx, int gy, BuildingType? type)
+        {
+            if (!(type is BuildingType t)) return PowerSupply - PowerCommitted(1) - config.miner.power;
+            int gain = !WouldLink(gx, gy, t) ? 0 : t == BuildingType.Solar ? SolarPower(1, day.IsNight) : t == BuildingType.Hq ? config.hq.power : 0;
+            return PowerSupply + gain - PowerCommitted() - PowerOf(t);
+        }
+
+        /// <summary>꺼져 있는 이것까지 켜면 남는 전력. 음수면 그만큼 모자란다. 채굴기에는 엔지니어 한 기의 몫도 든다.</summary>
+        public int LeftWith(Miner m) => PowerSupply - PowerCommitted(1) - PowerOf(m);
+        public int LeftWith(Building b) => PowerSupply - PowerCommitted() - PowerOf(b);
+
         // 매 틱 부르지만 원과 시설을 모두 견주는 일이라, 배치나 전력을 퍼뜨리는 시설과 거리가 달라졌을 때만 다시 잇는다
         internal void LinkPower()
         {
