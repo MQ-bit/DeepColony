@@ -246,12 +246,11 @@ namespace DeepColony.Game
         }
 
         // 시간 안에 다 잡지 못하면 다음 무리가 겹쳐 온다. 절반이 지나면 남은 시간을 보여 준다.
-        // 나올 적이 아직 남아 있으면 겹치지 않으므로 그때는 세지 않는다
         // 그때가 아니면 적이 얼마나 세졌는지를 적는다
         string CombatNote()
         {
-            float toNext = C.combatLimit - St.phaseTimer;
-            if (St.spawnQueue.Count == 0 && toNext <= C.combatLimit * 0.5f) return $"다음 무리 {Mathf.CeilToInt(toNext)}초";
+            float toNext = S.Invasion.SecondsToOverlap;
+            if (toNext <= C.combatLimit * 0.5f) return $"다음 무리 {Mathf.CeilToInt(toNext)}초";
             return S.Invasion.HpScale >= 1.05f ? $"체력 ×{Times(S.Invasion.HpScale)}" : "";
         }
 

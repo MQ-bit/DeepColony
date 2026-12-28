@@ -69,6 +69,12 @@ namespace DeepColony.Core
             }
         }
 
+        /// <summary>지반 진동이 시작될 때까지 남은 초. DisasterWarning일 때만 뜻이 있다.</summary>
+        public float SecondsToDisaster => config.disasterDelay - state.sinceMaintenance;
+
+        /// <summary>전투에서 다음 무리가 겹쳐 오기까지 남은 초. 나올 적이 남아 있으면 겹치지 않으므로 무한대다.</summary>
+        public float SecondsToOverlap => state.spawnQueue.Count == 0 ? config.combatLimit - state.phaseTimer : float.PositiveInfinity;
+
         /// <summary>이번 무리의 체력이 첫 무리의 몇 배인지.</summary>
         public float HpScale => state.waveHp / config.waveHp;
 
@@ -118,7 +124,7 @@ namespace DeepColony.Core
                 case Phase.Combat:
                     s.phaseTimer += dt;
                     SpawnDue(s.phaseTimer + 1e-3f);
-                    if (s.phaseTimer >= config.combatLimit && s.spawnQueue.Count == 0 && s.enemies.Count > 0)
+                    if (SecondsToOverlap <= 0f && s.enemies.Count > 0)
                     {
                         notices.Add(new Notice(NoticeKind.Muster, "다음 무리가 겹쳐 옵니다", $"{config.combatLimit:0}초 안에 다 못 잡음", "정비 시간과 방어 보상 없음"));
                         StartAlarm();
