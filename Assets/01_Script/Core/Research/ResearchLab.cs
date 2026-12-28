@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DeepColony.Core
 {
@@ -7,11 +8,13 @@ namespace DeepColony.Core
     {
         readonly GameConfig config;
         readonly GameState state;
+        readonly List<Notice> notices;
 
-        internal ResearchLab(GameConfig config, GameState state)
+        internal ResearchLab(GameConfig config, GameState state, List<Notice> notices)
         {
             this.config = config;
             this.state = state;
+            this.notices = notices;
         }
 
         public int LevelOf(Research r) => state.research[(int)r];
@@ -82,6 +85,7 @@ namespace DeepColony.Core
             if (state.Over) return "게임이 끝났습니다";
             if (!state.HasHq) return "본부가 부서졌습니다";
             if (Pay(CostOf(t), CrystalsOf(t)) is string lack) return lack;
+            float squad = SquadBonus;
             state.mechLevel[(int)t]++;
             float max = MaxHpOf(t);
             foreach (var m in state.mechs)
@@ -90,6 +94,8 @@ namespace DeepColony.Core
                 m.hp += max - m.maxHp;
                 m.maxHp = max;
             }
+            if (LevelOf(t) % BreakEvery == 0) notices.Add(new Notice(NoticeKind.Boost, $"{Names.Of(t)} 돌파!", $"피해 ×{BreakStep}"));
+            if (SquadBonus > squad) notices.Add(new Notice(NoticeKind.Boost, "혼성 편대!", $"모든 메카 피해 ×{SquadStep}"));
             return null;
         }
 

@@ -222,4 +222,23 @@ public class ResearchTests : SessionTestBase
         Run(1f);
         Assert.AreEqual(1, s.Notices.FindAll(n => n.ToString().Contains("오래 버티세요")).Count, "마지막 알림은 한 번만");
     }
+
+    [Test]
+    public void BuyMech_AnnouncesBreakthroughAndSquadOnce()
+    {
+        s.State.ore = 1e6f;
+        s.State.crystals = 1000;
+        int Said(string what) => s.Notices.FindAll(n => n.title.Contains(what)).Count;
+        for (int i = 0; i < 4; i++) Assert.IsNull(s.Lab.BuyMech(MechType.Kestrel));
+        Assert.AreEqual(0, s.Notices.Count);
+        Assert.IsNull(s.Lab.BuyMech(MechType.Kestrel));
+        Assert.AreEqual(1, Said("돌파!"), "5단계");
+
+        for (int i = 0; i < 2; i++) Assert.IsNull(s.Lab.BuyMech(MechType.Bastion));
+        Assert.IsNull(s.Lab.BuyMech(MechType.Cinder));
+        Assert.AreEqual(0, Said("혼성 편대!"));
+        Assert.IsNull(s.Lab.BuyMech(MechType.Cinder));
+        Assert.AreEqual(1, Said("혼성 편대!"), "셋이 모두 2단계");
+        Assert.AreEqual(1, Said("돌파!"));
+    }
 }

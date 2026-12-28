@@ -59,13 +59,11 @@ namespace DeepColony.Game
 
         string BuyMech(MechType t)
         {
-            float squad = S.Lab.SquadBonus;
+            int before = S.Notices.Count;
             string err = S.Lab.BuyMech(t);
             if (err != null) return err;
-            bool broke = S.Lab.LevelOf(t) % ResearchLab.BreakEvery == 0, joined = S.Lab.SquadBonus > squad;
-            if (broke) S.Notices.Add(new Notice(NoticeKind.Boost, $"{Names.Of(t)} 돌파!", $"피해 ×{ResearchLab.BreakStep}"));
-            if (joined) S.Notices.Add(new Notice(NoticeKind.Boost, "혼성 편대!", $"모든 메카 피해 ×{ResearchLab.SquadStep}"));
-            SoundManager.Play(broke || joined ? Sfx.Breakthrough : Sfx.Upgrade);
+            // 돌파하거나 편대가 완성되면 Core가 알림을 남긴다
+            SoundManager.Play(S.Notices.Count > before ? Sfx.Breakthrough : Sfx.Upgrade);
             return null;
         }
 

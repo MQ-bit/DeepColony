@@ -40,7 +40,7 @@ namespace DeepColony.Core
                 saved.shells.Clear();
             }
             Map = new ColonyMap(config, State);
-            Lab = new ResearchLab(config, State);
+            Lab = new ResearchLab(config, State, Notices);
             Ore = new OreField(config, State, Map);
             Crew = new Crew(config, State);
             Day = new DayCycle(config, State);
