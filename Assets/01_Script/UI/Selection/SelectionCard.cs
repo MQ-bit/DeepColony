@@ -430,8 +430,8 @@ namespace DeepColony.Game
             var gather = Box(info, "stats");
             Chip(gather, "모이는 수", () => $"{St.sortieSize}기");
             Chip(gather, "대기", () => $"{S.Squad.Waiting}기");
-            Text(Slot(sortie, "step", () => St.sortieSize--, () => St.sortieSize > 1), "step-text", () => "-");
-            Text(Slot(sortie, "step", () => St.sortieSize++, () => St.sortieSize < MechSquad.MaxSortie), "step-text", () => "+");
+            Text(Slot(sortie, "step", () => S.Squad.SetSortieSize(St.sortieSize - 1), () => St.sortieSize > MechSquad.MinSortie), "step-text", () => "-");
+            Text(Slot(sortie, "step", () => S.Squad.SetSortieSize(St.sortieSize + 1), () => St.sortieSize < MechSquad.MaxSortie), "step-text", () => "+");
             var stopped = Text(actions, "section", () => "<color=#ffa838>공장이 멈춰 생산도 멈췄습니다</color>");
             Bind(() => Show(stopped, b.queue.Count > 0 && !b.Active));
         }
