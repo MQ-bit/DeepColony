@@ -208,7 +208,7 @@ namespace DeepColony.Core
 
         public void DemolishMiner(Miner m)
         {
-            state.ore += (float)Math.Floor(m.spent / 2f);
+            state.ore += OreRefundOf(m);
             RemoveMiner(m);
         }
 
@@ -218,11 +218,13 @@ namespace DeepColony.Core
             map.BuildRoutes();
         }
 
+        public float OreRefundOf(Miner m) => (float)Math.Floor(m.spent / 2f);
+        public float OreRefundOf(Building b) => (float)Math.Floor(b.spent / 2f);
         public int CrystalRefundOf(Building b) => b.level > 1 ? config.Of(b.type).upgradeCrystal / 2 : 0;
 
         public void DemolishBuilding(Building b)
         {
-            state.ore += (float)Math.Floor(b.spent / 2f);
+            state.ore += OreRefundOf(b);
             state.crystals += CrystalRefundOf(b);
             RemoveBuilding(b);
         }

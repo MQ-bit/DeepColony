@@ -276,7 +276,7 @@ namespace DeepColony.Game
                 Prices(dig, C.miner.upgradeOre, 0, C.miner.upgradePower);
             }
             BuildFirst(() => !m.Built && !m.builder && !S.Construction.WaitsForRocks(m), () => m.order, () => S.Construction.BuildFirst(m));
-            SwitchAndRemove(() => m.Built, () => m.enabled, () => Do(S.Construction.SetMinerEnabled(m, !m.enabled)), $"{Mathf.FloorToInt(m.spent / 2f)}", () => S.Construction.DemolishMiner(m));
+            SwitchAndRemove(() => m.Built, () => m.enabled, () => Do(S.Construction.SetMinerEnabled(m, !m.enabled)), $"{S.Construction.OreRefundOf(m):0}", () => S.Construction.DemolishMiner(m));
         }
 
         void BuildingCard(Building b)
@@ -308,7 +308,7 @@ namespace DeepColony.Game
             if (b.type == BuildingType.Hq) Command(() => b.Active);
             string crystals = S.Construction.CrystalRefundOf(b) > 0 ? $", 결정 {S.Construction.CrystalRefundOf(b)}" : "";
             BuildFirst(() => !b.Built && !b.builder && !S.Construction.WaitsForRocks(b), () => b.order, () => S.Construction.BuildFirst(b));
-            SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{Mathf.FloorToInt(b.spent / 2f)}{crystals}", () => S.Construction.DemolishBuilding(b));
+            SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{S.Construction.OreRefundOf(b):0}{crystals}", () => S.Construction.DemolishBuilding(b));
         }
 
         const string Rare = "#d078ff";

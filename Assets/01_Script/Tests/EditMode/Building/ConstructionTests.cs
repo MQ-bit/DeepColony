@@ -213,4 +213,29 @@ public class ConstructionTests : SessionTestBase
         FinishSites();
         Assert.IsTrue(sites.TrueForAll(b => b.Built), "밀린 현장도 결국 짓는다");
     }
+
+    [Test]
+    public void Demolish_PaysExactlyWhatTheButtonSays()
+    {
+        s.State.ore = 5000f;
+        s.State.crystals = 100;
+        BuildAndFinish(0, 0, BuildingType.Gun);
+        Assert.IsNull(Mine(2, 6));
+        FinishSites();
+        var gun = s.Map.BuildingAt(Gx(0), Gy(0));
+        var miner = s.Map.MinerAt(Gx(2), Gy(6));
+        Assert.IsNull(s.Construction.UpgradeBuilding(gun));
+        Assert.IsNull(s.Construction.UpgradeMiner(miner));
+
+        float ore = s.State.ore, refund = s.Construction.OreRefundOf(gun);
+        Assert.Greater(refund, 0f);
+        s.Construction.DemolishBuilding(gun);
+        Assert.AreEqual(ore + refund, s.State.ore, 0.01f);
+
+        ore = s.State.ore;
+        refund = s.Construction.OreRefundOf(miner);
+        Assert.Greater(refund, 0f);
+        s.Construction.DemolishMiner(miner);
+        Assert.AreEqual(ore + refund, s.State.ore, 0.01f);
+    }
 }
