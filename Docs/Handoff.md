@@ -42,8 +42,8 @@ cd DeepColony
 | `Core/Session/GameSession.cs` | 고정 틱 시뮬레이션(순수 C#)의 입구. 기능별 클래스를 만들어 잇고 정해진 순서로 돌린다. 화면은 `session.Map`, `session.Power`처럼 기능을 골라 부른다. 명령은 실패하면 이유 문자열을, 성공하면 null을 돌려준다 |
 | `Core/Session/` (그 밖) | 저장되는 상태(`GameState`)와 모든 수치(`GameConfig`), 낮밤, 목표, 화면에 보이는 이름 |
 | `Core/Map/` | `ColonyMap`은 지형·좌표·구역과 몬스터가 따라가는 길 지도, `OreField`는 광맥과 돌 |
-| `Core/Building/`, `Core/Power/`, `Core/Crew/`, `Core/Mining/` | 짓기·강화·철거와 건설 현장, 전력 영역과 부족할 때 끄는 순서, 엔지니어 생산, 채굴 |
-| `Core/Invasion/`, `Core/Monster/` | 경보와 침공의 시기·방향·구성, 몬스터의 이동·공격과 기관포·박격포·본부포 |
+| `Core/Building/`, `Core/Power/`, `Core/Crew/`, `Core/Mining/` | 짓기·강화·철거와 건설 현장, 포탑과 본부포의 사격(`Towers`), 전력 영역과 부족할 때 끄는 순서, 엔지니어 생산, 채굴 |
+| `Core/Invasion/`, `Core/Monster/` | 경보와 침공의 시기·방향·구성, 몬스터의 이동·공격 |
 | `Core/Mech/` | `MechFactory` 생산 대기열, `MechSquad` 명령·표적·사격, `MechMovement` 길찾기(A*. 몬스터는 `ColonyMap`의 길 지도를 함께 쓴다)와 걷기 |
 | `Core/Research/ResearchLab.cs` | 업그레이드의 가격과 배수, 채굴 등급. 피해·체력·채굴 계산은 여기서 배수를 읽는다 |
 | `Assets/07_Data/Mech/*.asset` (`Ingame/Mech/MechSpec.cs`) | 메카 스펙. 게임은 `GameConfig.mechs` 대신 이 값을 쓴다. Play 중에 고쳐도 바로 적용되고 저장된다 |
@@ -75,6 +75,12 @@ cd DeepColony
 ### 지켜 온 원칙
 
 - **시뮬레이션과 화면을 분리한다.** 게임 규칙은 `Core`에만 둔다. 화면은 읽기만 하고, 피해는 시뮬레이션의 연속 DPS로 계산한다. 예광탄 같은 효과는 보여 주기만 한다.
+  - 화면이 `State`에 값을 쓰지 않는다. 바꿀 것이 있으면 `Core`에 명령을 만든다. `StructureTests`가 검사하지만, 변수에 담아 바꾸는 것까지는 잡지 못한다.
+  - 화면에 보이는 수치는 규칙이 쓰는 메서드에서 읽는다. 화면에서 같은 식을 다시 쓰면 규칙을 고칠 때 화면만 틀린다.
+  - 규칙에서 일어난 일은 `Core`가 `Notices`에 남기고, 화면은 어떻게 보여 줄지만 정한다.
+- **저장되는 필드의 이름과 enum 순서를 바꾸지 않는다.** 바꾸면 서버에 저장된 판이 오류 없이 틀린 값으로 열린다. 꼭 바꿔야 하면 `RunSave.Version`을 올리고, 새 종류는 맨 뒤에 더한다. `SaveTests`가 검사한다.
+- **서버 요청은 `Account.Post`로 보낸다.** 만료된 토큰을 갱신해 다시 보내 준다. `UnityWebRequest`는 `SupabaseApi`에만 둔다.
+- **인터페이스, 전달만 하는 클래스, 새 어셈블리는 두 번째 구현이나 실제 불편이 생긴 뒤에 만든다.**
 - **Web 빌드를 고려한다.** 새 셰이더를 만들지 않는다. 효과 오브젝트는 풀링해서 다시 쓴다.
   - 기본 도형은 `ViewKit.Prim`으로 만든다. `Resources/Plain.mat`(URP Lit)을 입혀 준다. `CreatePrimitive`가 주는 기본 재질은 에디터에만 있어서 빌드에서는 분홍색이 된다.
   - 시설 색은 `ViewPaint`의 `Repaint`·`Paint`로 바꾼다. 색마다 재질을 하나씩 만들어 공유하므로 SRP Batcher로 묶인다. MaterialPropertyBlock(`SetColor`)은 커서와 몬스터 피격처럼 수가 적거나 잠깐 바뀌는 것에만 쓴다.
