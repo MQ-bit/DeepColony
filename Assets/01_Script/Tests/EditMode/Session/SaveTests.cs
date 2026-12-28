@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+using System.Reflection;
 using DeepColony.Core;
 using DeepColony.Game;
 using NUnit.Framework;
@@ -110,5 +113,31 @@ public class SaveTests : SessionTestBase
     {
         s.State.phase = Phase.Lost;
         Assert.IsNull(RunSave.Read(RunSave.Write(s.State, 0f)));
+    }
+
+    // 이름이 달라진 필드는 저장에서 조용히 기본값이 된다. 빼거나 바꾸려면 RunSave.Version을 올리고 여기도 고친다
+    [TestCase(typeof(GameState), "phase time hp hqLost ore crystals vibration startRegion regions miners buildings enemies shells repairs mechs sortieSize spawnQueue nextId nextOrder envClockStarted survived sinceMaintenance phaseTimer defenses waveNumber waveDirs nextDirs crew crewOff crewQueue crewProgress research mechLevel goal rocks firstRock stored waveSize waveHp repairCooldown emergencyCooldown allOut allOutCooldown totalOreMined mineRank bestIncome lastDamageCause rng mapSeed")]
+    [TestCase(typeof(Region), "x y tier claimed")]
+    [TestCase(typeof(Miner), "id region gx gy level harm crystal onVein enabled linked build spent crystalProgress alarmActive starved builder walk order")]
+    [TestCase(typeof(Building), "id gx gy type level harm enabled linked build spent starved queue produce cooldown charge drained builder walk order")]
+    [TestCase(typeof(Mech), "id type x z hp maxHp enabled starved path tx tz moving displaced attackId chaseCell guard postX postZ dismantling")]
+    public void SavedFields_KeepTheirNames(Type type, string names) =>
+        CollectionAssert.IsSubsetOf(names.Split(' '), type.GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => f.Name));
+
+    // 저장에는 순번이 들어가므로 새 종류는 맨 뒤에만 더한다
+    [TestCase(typeof(Phase), "Mining Alarm Combat Maintenance Lost")]
+    [TestCase(typeof(BuildingType), "Gun Solar Cooler Radar RepairBay Depot LandingPad Battery Relay Hq Mortar Laser")]
+    [TestCase(typeof(MechType), "Kestrel Bastion Cinder")]
+    [TestCase(typeof(Research), "Mining Turret Mech Armor Work Solar Barrage Bounty")]
+    public void SavedEnums_KeepTheirOrder(Type type, string names) =>
+        CollectionAssert.AreEqual(names.Split(' '), Enum.GetNames(type).Take(names.Split(' ').Length));
+
+    // 서버 함수 save_run의 인자 이름이다
+    [Test]
+    public void Write_KeepsTheServerKeys()
+    {
+        string json = RunSave.Write(s.State, 0f);
+        StringAssert.StartsWith("{\"version\":1,\"survived\":", json);
+        StringAssert.Contains(",\"state\":{", json);
     }
 }
