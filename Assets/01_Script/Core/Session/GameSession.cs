@@ -22,6 +22,7 @@ namespace DeepColony.Core
         public Mining Mining { get; }
         public InvasionClock Invasion { get; }
         public MechSquad Squad { get; }
+        public Towers Towers { get; }
         public MonsterBattle Battle { get; }
         public Goals Goals { get; }
         readonly MechMovement movement;
@@ -53,6 +54,7 @@ namespace DeepColony.Core
             movement = new MechMovement(config, State, Map);
             var swarm = new Swarm(config, State, Notices, Map, Lab);
             Squad = new MechSquad(config, State, Notices, Map, Lab, movement, Factory, swarm);
+            Towers = new Towers(config, State, Map, Lab, swarm);
             Battle = new MonsterBattle(config, State, Notices, Map, Lab, Construction, swarm);
             Goals = new Goals(config, State, Notices, Crew);
             if (saved == null) State.nextDirs = Invasion.ShuffledDirs();
@@ -150,7 +152,7 @@ namespace DeepColony.Core
 
         void StepAttack(float dt)
         {
-            Battle.StepGuns(dt);
+            Towers.Step(dt);
             Squad.StepMechAttack(dt);
             Battle.RemoveDead();
         }
