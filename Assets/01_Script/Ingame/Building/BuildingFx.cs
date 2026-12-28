@@ -217,12 +217,13 @@ namespace DeepColony.Game
             var gauge = look.gauge;
             if (gauge == null)
             {
+                // Paint는 처음 재질의 색에 곱하므로 흰색으로 만들어야 등이 제 색으로 켜진다
                 look.gauge = gauge = new GameObject("Gauge").transform;
                 gauge.SetParent(look.transform, false);
                 float top = BodyBounds(look).size.y;
                 for (int i = 0; i < Lamps; i++)
                     Kill(Prim(PrimitiveType.Cube, gauge, look.transform.position + new Vector3((i - 1.5f) * w * 0.19f, top * 0.5f, -w * 0.45f),
-                        new Vector3(w * 0.14f, top * 0.55f, w * 0.05f), LampOff).GetComponent<Collider>());
+                        new Vector3(w * 0.14f, top * 0.55f, w * 0.05f), Color.white).GetComponent<Collider>());
             }
             float full = stored * Lamps;
             bool steady = spare <= 0 || Mathf.Repeat(Time.time, 0.8f) < 0.4f;
