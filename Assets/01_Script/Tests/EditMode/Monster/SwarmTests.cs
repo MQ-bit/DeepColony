@@ -77,6 +77,24 @@ public class SwarmTests : SessionTestBase
     }
 
     [Test]
+    public void Swarm_DoesNotGather_WhereAMortarCovers()
+    {
+        s.State.waveNumber = Swarm.MusterFrom;
+        var mortar = Put(BuildingType.Mortar, 0f, 14f);
+        Expect(0);
+        var e = Attacker(MonsterType.Nibbler, 2.5f, 60f);
+        Run(0.1f);
+        Assert.IsTrue(e.charging, "뭉치면 포탄 한 발에 함께 맞으므로 바로 온다");
+
+        s.State.buildings.Remove(mortar);
+        s.State.waveNumber++;
+        var next = Attacker(MonsterType.Nibbler, 2.5f, 60f);
+        Run(8f);
+        Assert.IsFalse(next.charging, "박격포가 없으면 다시 모인다");
+        Assert.Greater(next.waited, 0f);
+    }
+
+    [Test]
     public void Swarm_IsOffInEarlyWaves()
     {
         s.State.waveNumber = Swarm.MusterFrom - 1;

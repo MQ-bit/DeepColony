@@ -94,6 +94,7 @@ namespace DeepColony.Core
             foreach (var p in state.spawnQueue) late[p.dir] = true;
             foreach (var e in state.enemies)
             {
+                if (musterAt[e.dir] <= 0f) e.charging = true;
                 if (e.charging) continue;
                 if (!Holds(e))
                 {
@@ -146,6 +147,15 @@ namespace DeepColony.Core
             }
             foreach (var b in state.buildings) Reach(map.BuildingCenter(b));
             foreach (var m in state.miners) Reach(map.CellCenter(m.gx, m.gy));
+            // 사거리 밖에서 모여도 뭉쳐 들어오다 포탄 한 발에 함께 쓰러지므로, 박격포가 지키는 방향에서는 모이지 않는다
+            foreach (var b in state.buildings)
+            {
+                if (b.type != BuildingType.Mortar || !b.Active) continue;
+                var c = map.BuildingCenter(b);
+                float range = config.Of(b.type).range;
+                for (int d = 0; d < Dirs.Count; d++)
+                    if (Dist(c.x, c.z, hq.x, hq.z) <= range || Dist(c.x, c.z, hq.x + Dirs.X[d] * musterAt[d], hq.z + Dirs.Z[d] * musterAt[d]) <= range) musterAt[d] = 0f;
+            }
 
             int n = map.BlocksPerSide;
             danger = new float[n * n];
