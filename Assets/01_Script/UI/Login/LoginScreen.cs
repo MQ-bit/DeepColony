@@ -22,7 +22,7 @@ namespace DeepColony.Game
         bool signingUp, busy, discarding;
 
         // 게임에서 시작 화면으로 돌아왔으면 다시 로그인하지 않는다
-        static bool LoggedIn => Account.AccessToken != null && GameData.Tables != null && RunSave.Loaded;
+        static bool Ready => Account.LoggedIn && GameData.Tables != null && RunSave.Loaded;
 
         void OnEnable()
         {
@@ -78,7 +78,7 @@ namespace DeepColony.Game
         void Begin()
         {
             SoundManager.Play(Sfx.Click);
-            if (LoggedIn)
+            if (Ready)
             {
                 Play(RunSave.Exists);
                 return;
@@ -113,11 +113,11 @@ namespace DeepColony.Game
         // 버튼들과 로그인 칸 가운데 하나만 보인다
         void ShowMenu(bool on)
         {
-            bool saved = LoggedIn && RunSave.Exists;
+            bool saved = Ready && RunSave.Exists;
             start.text = saved ? $"이어하기  {TopBar.Clock(RunSave.Survived)}" : "게임 시작";
             foreach (var b in new[] { start, ranks, options }) b.EnableInClassList("hidden", !on);
             fresh.EnableInClassList("hidden", !on || !saved);
-            notice.EnableInClassList("hidden", !on || !LoggedIn || !RunSave.Stale);
+            notice.EnableInClassList("hidden", !on || !Ready || !RunSave.Stale);
             form.EnableInClassList("hidden", on);
             if (on) start.Focus();
         }

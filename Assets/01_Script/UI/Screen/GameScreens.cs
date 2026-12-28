@@ -64,7 +64,7 @@ namespace DeepColony.Game
             Text(note, "end-note-text", text);
         }
 
-        bool CanSave => Account.AccessToken != null && St.Quiet && !S.Over;
+        bool CanSave => RunSave.CanSave(St);
 
         void ToTitle()
         {
