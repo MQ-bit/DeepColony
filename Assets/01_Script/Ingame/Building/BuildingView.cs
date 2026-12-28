@@ -99,7 +99,7 @@ namespace DeepColony.Game
                 targetsAt = s.State.time;
                 targets.Clear();
             }
-            if (!targets.TryGetValue(b, out var target)) targets[b] = target = s.Battle.TargetOf(b);
+            if (!targets.TryGetValue(b, out var target)) targets[b] = target = s.Towers.TargetOf(b);
             return target;
         }
 

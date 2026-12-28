@@ -60,7 +60,7 @@ namespace DeepColony.Game
         public void FireCannon()
         {
             hqCooldown = Mathf.Max(0f, hqCooldown - Time.deltaTime);
-            var target = s.Battle.HqTarget();
+            var target = s.Towers.HqTarget();
             if (target == null || hqCooldown > 0f || !Application.isPlaying) return;
             hqCooldown = HqInterval;
             var to = monsters.AimPoint(target);

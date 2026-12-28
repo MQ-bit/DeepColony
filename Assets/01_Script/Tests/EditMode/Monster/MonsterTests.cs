@@ -272,13 +272,13 @@ public class MonsterTests : SessionTestBase
             return e;
         }
         At(s.Config.Of(BuildingType.Mortar).minRange - 1f);
-        Assert.IsNull(s.Battle.TargetOf(mortar), "너무 가까운 적");
+        Assert.IsNull(s.Towers.TargetOf(mortar), "너무 가까운 적");
         s.State.enemies.Clear();
         var alone = At(far - 15f);
         var first = At(far);
         var second = At(far + 1f);
         var flyer = At(far + 0.5f, MonsterType.Flapper);
-        Assert.AreNotSame(alone, s.Battle.TargetOf(mortar), "많이 몰린 쪽");
+        Assert.AreNotSame(alone, s.Towers.TargetOf(mortar), "많이 몰린 쪽");
         Run(1f);
         Assert.AreEqual(1, s.State.shells.Count);
         Assert.AreEqual(first.maxHp, first.hp, 0.01f, "아직 날아가는 중");

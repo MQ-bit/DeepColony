@@ -15,7 +15,7 @@ namespace DeepColony.Game
         /// <summary>실패하면 이유를, 성공하면 null을 돌려준다.</summary>
         public static async Awaitable<string> Load()
         {
-            var (status, body) = await SupabaseApi.Post("/rest/v1/rpc/game_tables", "{}", Account.AccessToken);
+            var (status, body) = await Account.Post("/rest/v1/rpc/game_tables", "{}");
             if (status != 200)
             {
                 Debug.LogError($"기획 표 요청 실패 {status}: {body}");

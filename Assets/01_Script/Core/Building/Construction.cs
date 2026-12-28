@@ -183,7 +183,7 @@ namespace DeepColony.Core
             if (!m.Built) return "건설 중입니다";
             if (on && !m.enabled)
             {
-                int lack = power.PowerCommitted(1) + power.PowerOf(m) - power.PowerSupply;
+                int lack = -power.LeftWith(m);
                 if (lack > 0) return $"전력 {lack} 부족";
                 if (crew.Spare <= 0) return "엔지니어 부족 — 본부에서 생산하세요";
             }
@@ -198,7 +198,7 @@ namespace DeepColony.Core
             if (!b.Built) return "건설 중입니다";
             if (on && !b.enabled)
             {
-                int lack = power.PowerCommitted() + power.PowerOf(b) - power.PowerSupply;
+                int lack = -power.LeftWith(b);
                 if (lack > 0) return $"전력 {lack} 부족";
             }
             b.enabled = on;
@@ -208,7 +208,7 @@ namespace DeepColony.Core
 
         public void DemolishMiner(Miner m)
         {
-            state.ore += (float)Math.Floor(m.spent / 2f);
+            state.ore += OreRefundOf(m);
             RemoveMiner(m);
         }
 
@@ -218,11 +218,13 @@ namespace DeepColony.Core
             map.BuildRoutes();
         }
 
+        public float OreRefundOf(Miner m) => (float)Math.Floor(m.spent / 2f);
+        public float OreRefundOf(Building b) => (float)Math.Floor(b.spent / 2f);
         public int CrystalRefundOf(Building b) => b.level > 1 ? config.Of(b.type).upgradeCrystal / 2 : 0;
 
         public void DemolishBuilding(Building b)
         {
-            state.ore += (float)Math.Floor(b.spent / 2f);
+            state.ore += OreRefundOf(b);
             state.crystals += CrystalRefundOf(b);
             RemoveBuilding(b);
         }
@@ -336,13 +338,13 @@ namespace DeepColony.Core
             foreach (var m in state.miners)
             {
                 if (m.Built || !StepSite(ref m.builder, ref m.walk, ref m.build, dt)) continue;
-                m.enabled = power.PowerCommitted(1) + power.PowerOf(m) <= power.PowerSupply && crew.Spare > 0;
+                m.enabled = power.LeftWith(m) >= 0 && crew.Spare > 0;
                 m.starved = !m.enabled;
             }
             foreach (var b in state.buildings)
             {
                 if (b.Built || !StepSite(ref b.builder, ref b.walk, ref b.build, dt)) continue;
-                b.enabled = power.IsPassive(b.type) || power.PowerCommitted() + power.PowerOf(b) <= power.PowerSupply;
+                b.enabled = power.IsPassive(b.type) || power.LeftWith(b) >= 0;
                 b.starved = !b.enabled;
             }
         }

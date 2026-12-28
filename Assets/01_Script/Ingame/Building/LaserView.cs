@@ -51,7 +51,7 @@ namespace DeepColony.Game
                 beam.height = lit ? Mathf.MoveTowards(beam.height, goal.y, ReachSpeed * dt) : goal.y;
             }
             // 켜진 채 표적이 바뀌면 끄지 않고 다음 적까지 훑는다
-            bool firing = target != null && MonsterBattle.CanBeam(b) && (aimed || beam.power > 0f);
+            bool firing = target != null && Towers.CanBeam(b) && (aimed || beam.power > 0f);
             beam.power = Mathf.MoveTowards(beam.power, firing ? 1f : 0f, dt / (firing ? RiseTime : FadeTime));
             beam.line.enabled = beam.power > 0f;
             if (beam.power <= 0f) return;

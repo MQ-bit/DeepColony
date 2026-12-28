@@ -168,13 +168,16 @@ namespace DeepColony.Game
             Line(() => Powered(p) ? "" : "<color=#ffa838>전력 영역 밖. 중계기로 이으세요</color>");
         }
 
-        bool Powered(BuildMenu.Plan p) => p.type is BuildingType t && S.Power.IsPowerRoot(t) || S.Power.HasPowerAt(p.spot().x, p.spot().y, p.w, p.h);
+        bool Powered(BuildMenu.Plan p)
+        {
+            var (gx, gy) = p.spot();
+            return S.Power.WouldLink(gx, gy, p.type);
+        }
 
-        // 완공될 때의 판정(Construction.StepConstruction)과 같은 값으로 센다
         string PowerAfter(BuildMenu.Plan p)
         {
-            int gain = !Powered(p) ? 0 : p.type == BuildingType.Solar ? S.Power.SolarPower(1, S.Day.IsNight) : p.type == BuildingType.Hq ? C.hq.power : 0;
-            int left = S.Power.PowerSupply + gain - S.Power.PowerCommitted(p.crew) - p.power;
+            var (gx, gy) = p.spot();
+            int left = S.Power.LeftAfterBuilding(gx, gy, p.type);
             if (left >= 0) return $"지은 뒤 남는 전력 {left}";
             return p.type is BuildingType t && S.Power.IsPassive(t) ? $"<color=#ffa838>지어도 전력 {-left} 부족</color>" : $"<color=#ffa838>전력 {-left} 부족. 정지 상태로 짓습니다</color>";
         }
@@ -276,7 +279,7 @@ namespace DeepColony.Game
                 Prices(dig, C.miner.upgradeOre, 0, C.miner.upgradePower);
             }
             BuildFirst(() => !m.Built && !m.builder && !S.Construction.WaitsForRocks(m), () => m.order, () => S.Construction.BuildFirst(m));
-            SwitchAndRemove(() => m.Built, () => m.enabled, () => Do(S.Construction.SetMinerEnabled(m, !m.enabled)), $"{Mathf.FloorToInt(m.spent / 2f)}", () => S.Construction.DemolishMiner(m));
+            SwitchAndRemove(() => m.Built, () => m.enabled, () => Do(S.Construction.SetMinerEnabled(m, !m.enabled)), $"{S.Construction.OreRefundOf(m):0}", () => S.Construction.DemolishMiner(m));
         }
 
         void BuildingCard(Building b)
@@ -299,16 +302,15 @@ namespace DeepColony.Game
             }
             if (b.level < b.MaxLevel)
             {
-                bool turret = b.type is BuildingType.Gun or BuildingType.Mortar or BuildingType.Laser;
-                var up = Act(actions, "upgrade", () => $"강화 <size=11><color=#ffc82e>{(turret ? "이 포탑만" : "이 시설만")}</color></size>\n<size=11><color=#a3adc8>{UpgradeText(b)}</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
-                if (turret) Tip(up, () => $"이 {Names.Of(b.type)} 한 대만 올립니다\n모든 포탑을 올리려면 오른쪽 위에서 '{Names.Of(Research.Turret)}'를 사세요");
+                var up = Act(actions, "upgrade", () => $"강화 <size=11><color=#ffc82e>{(b.IsTower ? "이 포탑만" : "이 시설만")}</color></size>\n<size=11><color=#a3adc8>{UpgradeText(b)}</color></size>", () => Do(S.Construction.UpgradeBuilding(b)), () => b.Built);
+                if (b.IsTower) Tip(up, () => $"이 {Names.Of(b.type)} 한 대만 올립니다\n모든 포탑을 올리려면 오른쪽 위에서 '{Names.Of(Research.Turret)}'를 사세요");
                 Prices(up, S.Construction.UpgradeOreOf(b), stats.upgradeCrystal, stats.upgradePower);
             }
             if (b.type == BuildingType.RepairBay) Production(b);
             if (b.type == BuildingType.Hq) Command(() => b.Active);
             string crystals = S.Construction.CrystalRefundOf(b) > 0 ? $", 결정 {S.Construction.CrystalRefundOf(b)}" : "";
             BuildFirst(() => !b.Built && !b.builder && !S.Construction.WaitsForRocks(b), () => b.order, () => S.Construction.BuildFirst(b));
-            SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{Mathf.FloorToInt(b.spent / 2f)}{crystals}", () => S.Construction.DemolishBuilding(b));
+            SwitchAndRemove(() => b.Built, () => b.enabled, S.Power.IsPassive(b.type) ? null : () => Do(S.Construction.SetBuildingEnabled(b, !b.enabled)), $"{S.Construction.OreRefundOf(b):0}{crystals}", () => S.Construction.DemolishBuilding(b));
         }
 
         const string Rare = "#d078ff";
@@ -430,8 +432,8 @@ namespace DeepColony.Game
             var gather = Box(info, "stats");
             Chip(gather, "모이는 수", () => $"{St.sortieSize}기");
             Chip(gather, "대기", () => $"{S.Squad.Waiting}기");
-            Text(Slot(sortie, "step", () => St.sortieSize--, () => St.sortieSize > 1), "step-text", () => "-");
-            Text(Slot(sortie, "step", () => St.sortieSize++, () => St.sortieSize < MechSquad.MaxSortie), "step-text", () => "+");
+            Text(Slot(sortie, "step", () => S.Squad.SetSortieSize(St.sortieSize - 1), () => St.sortieSize > MechSquad.MinSortie), "step-text", () => "-");
+            Text(Slot(sortie, "step", () => S.Squad.SetSortieSize(St.sortieSize + 1), () => St.sortieSize < MechSquad.MaxSortie), "step-text", () => "+");
             var stopped = Text(actions, "section", () => "<color=#ffa838>공장이 멈춰 생산도 멈췄습니다</color>");
             Bind(() => Show(stopped, b.queue.Count > 0 && !b.Active));
         }

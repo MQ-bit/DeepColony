@@ -69,9 +69,12 @@ namespace DeepColony.Game
 
         public static string Write(GameState state, float record) => JsonUtility.ToJson(new Run { version = Version, survived = record, state = state });
 
+        /// <summary>지금 저장할 수 있는지. 저장에는 적이 들어가지 않으므로 적이 남아 있으면 저장하지 않는다.</summary>
+        public static bool CanSave(GameState state) => Account.LoggedIn && state.Quiet && !state.Over;
+
         public static void Save(GameState state)
         {
-            if (Account.AccessToken == null) return;
+            if (!CanSave(state)) return;
             best = Mathf.Max(best, state.survived);
             Survived = state.survived;
             Stale = false;
@@ -82,7 +85,7 @@ namespace DeepColony.Game
         /// <summary>진 판은 이어 할 수 없으므로 저장을 지우고 기록만 남긴다.</summary>
         public static void Finish(GameState state)
         {
-            if (Account.AccessToken == null) return;
+            if (!Account.LoggedIn) return;
             best = Mathf.Max(best, state.survived);
             latest = null;
             Stale = false;

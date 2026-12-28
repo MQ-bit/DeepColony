@@ -38,7 +38,6 @@ namespace DeepColony.Core
             this.lab = lab;
         }
 
-        static bool IsTower(Building b) => b.type is BuildingType.Gun or BuildingType.Mortar or BuildingType.Laser;
         static bool IsPowerSource(Building b) => b.type is BuildingType.Solar or BuildingType.Relay or BuildingType.Battery;
 
         bool Roles => state.waveNumber >= RolesFrom && !state.hqLost;
@@ -53,7 +52,7 @@ namespace DeepColony.Core
         /// <summary>표적 후보에 더하는 점수. 브루트는 닿는 것 가운데 화력이 센 포탑을, 스피터는 멀리 쏘는 박격포를 먼저 노린다.</summary>
         internal float LureOf(Enemy e, Building b)
         {
-            if (!Roles || !IsTower(b) || !(e.type is MonsterType.Stomper or MonsterType.Spitter)) return 0f;
+            if (!Roles || !b.IsTower || !(e.type is MonsterType.Stomper or MonsterType.Spitter)) return 0f;
             return 100f + 10f * (e.type == MonsterType.Spitter ? (b.type == BuildingType.Mortar ? 1f : 0f) : DpsOf(b) / DangerDps);
         }
 
@@ -153,7 +152,7 @@ namespace DeepColony.Core
             var towers = new List<int>();
             foreach (var b in state.buildings)
             {
-                if (!IsTower(b)) continue;
+                if (!b.IsTower) continue;
                 var c = map.BuildingCenter(b);
                 var size = SizeOf(b.type);
                 for (int y = b.gy / 2; y <= (b.gy + size.h - 1) / 2; y++)

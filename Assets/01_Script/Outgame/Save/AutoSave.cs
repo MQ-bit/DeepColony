@@ -37,7 +37,7 @@ namespace DeepColony.Game
                 else if (due) RunSave.Flush();
                 else return;
             }
-            else if (s.Quiet && (turned || due)) RunSave.Save(s);
+            else if (RunSave.CanSave(s) && (turned || due)) RunSave.Save(s);
             else return;
             next = Time.unscaledTime + (failed ? Retry : Interval);
         }

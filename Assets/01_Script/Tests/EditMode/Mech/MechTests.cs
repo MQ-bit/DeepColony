@@ -336,4 +336,14 @@ public class MechTests : SessionTestBase
         Run(5f);
         Assert.AreSame(e, s.Squad.TargetOf(m));
     }
+
+    [Test]
+    public void SortieSize_StaysInRange()
+    {
+        foreach (var (asked, size) in new[] { (0, 1), (99, 12), (5, 5) })
+        {
+            s.Squad.SetSortieSize(asked);
+            Assert.AreEqual(size, s.State.sortieSize);
+        }
+    }
 }

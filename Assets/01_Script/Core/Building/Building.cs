@@ -14,6 +14,7 @@ namespace DeepColony.Core
         public int level = 1;
         public const int DepotMaxLevel = 4;
         public int MaxLevel => type == BuildingType.Depot ? DepotMaxLevel : Construction.CanUpgrade(type) ? 2 : 1;
+        public bool IsTower => type is BuildingType.Gun or BuildingType.Mortar or BuildingType.Laser;
         /// <summary>몬스터에게 받은 피해. 작업 로봇이 고친다.</summary>
         public float harm;
         public bool enabled;

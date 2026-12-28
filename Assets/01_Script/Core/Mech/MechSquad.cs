@@ -150,7 +150,10 @@ namespace DeepColony.Core
 
         // 다 모이기 전에는 코앞의 적만 막고, 모이면 기지 둘레까지 나간다
         const float HoldRange = 12f, SortieRange = 24f;
-        public const int MaxSortie = 12;
+        public const int MinSortie = 1, MaxSortie = 12;
+
+        /// <summary>메카 몇 기가 모이면 함께 출격할지 정한다.</summary>
+        public void SetSortieSize(int size) => state.sortieSize = Math.Max(MinSortie, Math.Min(MaxSortie, size));
 
         /// <summary>출격을 기다리는 메카 수. 직접 명령을 받은 메카와 이미 나간 메카는 세지 않는다.</summary>
         public int Waiting => state.mechs.FindAll(Waits).Count;

@@ -195,6 +195,10 @@ public class InvasionTests : SessionTestBase
         s.State.enemies.Add(survivor);
         Run(s.Config.combatLimit - 1f);
         Assert.AreEqual(Phase.Combat, s.State.phase);
+        Assert.AreEqual(1f, s.Invasion.SecondsToOverlap, 0.01f);
+        s.State.spawnQueue.Add(new PendingSpawn());
+        Assert.IsTrue(float.IsPositiveInfinity(s.Invasion.SecondsToOverlap), "나올 적이 남아 있으면 겹치지 않는다");
+        s.State.spawnQueue.Clear();
         Run(1.5f);
         Assert.AreEqual(Phase.Alarm, s.State.phase);
         Assert.AreEqual(2, s.State.waveNumber);
