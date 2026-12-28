@@ -56,7 +56,7 @@ namespace DeepColony.Core
         {
             if (!b.Active) return null;
             if (b.type == BuildingType.Mortar) return MortarTarget(b);
-            if (!(b.type is BuildingType.Gun or BuildingType.Laser)) return null;
+            if (!b.IsTower) return null;
             var c = map.BuildingCenter(b);
             return PickTarget(c.x, c.z, config.Of(b.type).range);
         }

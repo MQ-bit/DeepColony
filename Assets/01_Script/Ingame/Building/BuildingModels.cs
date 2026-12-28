@@ -36,7 +36,7 @@ namespace DeepColony.Game
             var basePos = stage.AreaCenter(b.gx, b.gy, size.w, size.h) + Vector3.up * 0.05f;
             holder.transform.position = basePos;
             float cell = s.Config.cellSize * size.h;
-            if (b.type != BuildingType.Gun && b.type != BuildingType.Mortar && b.type != BuildingType.Laser)
+            if (!b.IsTower)
             {
                 GameObject main;
                 switch (b.type)
