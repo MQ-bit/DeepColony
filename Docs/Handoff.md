@@ -29,7 +29,7 @@ cd DeepColony
 - `setup.bat`은 커밋 검사 훅(`.husky/`)을 켠다. 클론마다 한 번만 실행하면 되고 .NET SDK가 있어야 한다.
 - Unity **6000.3.22f1**로 연다. 처음 열 때는 Library를 새로 만드느라 오래 걸린다.
 - 게임은 `Assets/00_Scene/SampleScene.unity`에서 Play로 실행한다.
-  - 빌드는 시작 화면인 `LoginScene.unity`에서 시작하고, 로그인하면 SampleScene을 연다. 뒤에서 돌아가는 기지는 `TitleBackdrop`이 게임 규칙과 모델로 만든다. `ArtSet`을 따로 들고 있으므로 SampleScene의 모델을 바꾸면 여기서도 바꿔야 한다. 에디터에서는 SampleScene을 바로 실행해도 된다.
+  - 빌드는 시작 화면인 `LoginScene.unity`에서 시작하고, 로그인하거나 "로그인 없이 시작"을 누르면 SampleScene을 연다. 뒤에서 돌아가는 기지는 `TitleBackdrop`이 게임 규칙과 모델로 만든다. `ArtSet`을 따로 들고 있으므로 SampleScene의 모델을 바꾸면 여기서도 바꿔야 한다. 에디터에서는 SampleScene을 바로 실행해도 된다.
   - `BuildingDemo.unity`는 시설 모델을 확인하는 씬이다.
   - `UnitDemo.unity`는 메카 동작을 확인하는 씬이다.
   - `MonsterDemo.unity`는 몬스터 동작을 확인하는 씬이다.
@@ -59,7 +59,7 @@ cd DeepColony
 | `Ingame/Sound/` | `SoundManager` 싱글톤이 효과음과 음악을 맡고, `Playlist`가 음악 3곡을 이어서 튼다. 음원은 `Assets/05_Audio/Resources/`에 있고 목록은 [Sounds.md](Sounds.md)에 있다 |
 | `Core/Account/`, `Outgame/Account/`, `UI/Login/` | 가입·로그인. `AccountRules` 입력 규칙, `Account` Supabase Auth 요청과 로그인한 계정, `SupabaseApi` 요청 보내기, `LoginScreen` 화면. 서버 SQL은 `supabase/migrations/`에 있다 |
 | `Core/GameData/GameTables.cs`, `Outgame/GameData/GameData.cs` | 서버 기획 표를 받는 DTO와 검사, 받아 오기. 열 이름이 C# 필드 이름과 같아서, 수치 필드를 넣거나 빼면 `supabase/migrations/`에 SQL 파일을 하나 더해 표도 같이 고치고, 병합한 뒤 SQL Editor에서 실행한다. 이름이 어긋나면 `GameTablesSqlTests`가 실패한다. 맵 크기처럼 저장한 판을 깨뜨리는 값은 서버에서 바꿀 수 없다 |
-| `Outgame/Save/`, `Outgame/Ranking/` | 이어하기와 랭킹. `RunSave`가 `GameState`를 통째로 JSON으로 바꿔 보내고 받으며, `AutoSave`가 저장할 때를 정한다. 서버 표는 `saves`, `records`이고 게임은 `save_run`, `load_run`, `top_records` 함수만 부른다. 저장을 받지 못하면 로그인을 막는다(모르고 새 판을 시작해 덮어쓰지 않게). 그래서 `20261223080000_saves_and_records.sql`을 서버에 먼저 적용해야 한다. **`GameState`의 필드 뜻이나 종류(enum) 순서를 바꾸면 `RunSave.Version`을 올린다.** 올리면 옛 저장은 버려진다. 필드를 더하기만 할 때는 기본값으로 채워지므로 올리지 않아도 된다 |
+| `Outgame/Save/`, `Outgame/Ranking/` | 이어하기와 랭킹. `RunSave`가 `GameState`를 통째로 JSON으로 바꿔 보내고 받으며, `AutoSave`가 저장할 때를 정한다. 서버 표는 `saves`, `records`이고 게임은 `save_run`, `load_run`, `top_records` 함수만 부른다. 저장을 받지 못하면 로그인을 막고, 그 상태로 연 게스트 판도 저장하지 않는다(모르고 새 판을 시작해 덮어쓰지 않게). 그래서 `20261223080000_saves_and_records.sql`을 서버에 먼저 적용해야 한다. **`GameState`의 필드 뜻이나 종류(enum) 순서를 바꾸면 `RunSave.Version`을 올린다.** 올리면 옛 저장은 버려진다. 필드를 더하기만 할 때는 기본값으로 채워지므로 올리지 않아도 된다 |
 | `UI/Hud.uxml`, `UI/Hud.tss` | HUD의 배치와 모양(UI Toolkit). 기본 테마를 쓰지 않아 필요한 규칙이 모두 `Hud.tss`에 있다. 화면 크기 설정은 `Assets/Settings/HudPanel.asset`이고, 두 파일은 SampleScene의 `GameBootstrap`에 연결돼 있다 |
 | `UI/Status/CombatOverlay` | 전장 위 표시. 우리 편은 체력바(메카는 늘, 시설은 다쳤을 때만), 적은 체력바 없이 받은 피해 숫자 |
 | `UI/Screen/OverlayWindow`, `RankingScreen` | 시작 화면과 게임 화면 위에 함께 쓰는 창의 틀과, 상위 10명을 보여 주는 랭킹 창 |

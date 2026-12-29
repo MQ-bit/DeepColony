@@ -15,7 +15,7 @@ namespace DeepColony.Game
 
         TextField email, password, nickname;
         Label message, notice;
-        Button start, fresh, ranks, options, submit, change, back;
+        Button start, fresh, ranks, options, submit, change, guest, back;
         VisualElement form;
         SettingsScreen settings;
         RankingScreen ranking;
@@ -58,6 +58,12 @@ namespace DeepColony.Game
             {
                 SoundManager.Play(Sfx.Click);
                 SetMode(!signingUp);
+            };
+            guest = root.Q<Button>("guest");
+            guest.clicked += () =>
+            {
+                SoundManager.Play(Sfx.Click);
+                Play(false);
             };
             back = root.Q<Button>("back");
             back.clicked += () =>
@@ -146,6 +152,8 @@ namespace DeepColony.Game
         {
             signingUp = signUp;
             nickname.EnableInClassList("hidden", !signUp);
+            // 닉네임 칸까지 있으면 낮은 화면에서 넘친다
+            guest.EnableInClassList("hidden", signUp);
             submit.text = signUp ? "가입하고 시작" : "로그인";
             change.text = signUp ? "이미 계정이 있습니다" : "새 계정 만들기";
             Say("", false);
@@ -206,6 +214,7 @@ namespace DeepColony.Game
             nickname.SetEnabled(!on);
             submit.SetEnabled(!on);
             change.SetEnabled(!on);
+            guest.SetEnabled(!on);
             back.SetEnabled(!on);
         }
 
