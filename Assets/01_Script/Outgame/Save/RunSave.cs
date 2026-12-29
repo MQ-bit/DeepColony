@@ -21,6 +21,8 @@ namespace DeepColony.Game
         /// <summary>서버의 저장을 받아 봤는지. 받지 못한 채 새 판을 열면 새 판이 서버의 판을 덮어쓴다.</summary>
         public static bool Loaded { get; private set; }
         public static bool Exists => latest != null;
+        // 저장을 받지 못한 계정으로도 게스트 판은 열 수 있다
+        static bool Synced => Account.LoggedIn && Loaded;
         /// <summary>서버에 판이 있는데 이 빌드로는 이어 갈 수 없는지. 새 판을 저장하면 그 판은 지워진다.</summary>
         public static bool Stale { get; private set; }
         /// <summary>이어 할 판의 생존 시간.</summary>
@@ -70,7 +72,7 @@ namespace DeepColony.Game
         public static string Write(GameState state, float record) => JsonUtility.ToJson(new Run { version = Version, survived = record, state = state });
 
         /// <summary>지금 저장할 수 있는지. 저장에는 적이 들어가지 않으므로 적이 남아 있으면 저장하지 않는다.</summary>
-        public static bool CanSave(GameState state) => Account.LoggedIn && state.Quiet && !state.Over;
+        public static bool CanSave(GameState state) => Synced && state.Quiet && !state.Over;
 
         public static void Save(GameState state)
         {
@@ -85,7 +87,7 @@ namespace DeepColony.Game
         /// <summary>진 판은 이어 할 수 없으므로 저장을 지우고 기록만 남긴다.</summary>
         public static void Finish(GameState state)
         {
-            if (!Account.LoggedIn) return;
+            if (!Synced) return;
             best = Mathf.Max(best, state.survived);
             latest = null;
             Stale = false;

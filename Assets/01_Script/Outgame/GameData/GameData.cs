@@ -9,7 +9,7 @@ namespace DeepColony.Game
     {
         const string Failed = "게임 수치를 받지 못했습니다. 잠시 뒤 다시 해 주세요";
 
-        /// <summary>SampleScene을 바로 실행하면 null이고, 이때는 07_Data 에셋 값을 쓴다.</summary>
+        /// <summary>로그인하지 않고 시작하면 null이고, 이때는 07_Data 에셋과 GameConfig의 값을 쓴다.</summary>
         public static GameTables Tables { get; private set; }
 
         /// <summary>실패하면 이유를, 성공하면 null을 돌려준다.</summary>

@@ -108,6 +108,28 @@ public class SaveTests : SessionTestBase
         Assert.IsTrue(RunSave.Unusable("<html>Bad Gateway</html>"));
     }
 
+    // 로그인만 되고 저장을 받지 못한 계정으로 게스트 판을 열어 저장하면 서버의 판을 덮어쓴다
+    [Test]
+    public void CanSave_OnlyAfterTheServerRunWasLoaded()
+    {
+        const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Static;
+        var token = typeof(Account).GetField("accessToken", Hidden);
+        var loaded = typeof(RunSave).GetProperty(nameof(RunSave.Loaded)).GetSetMethod(true);
+        try
+        {
+            Assert.IsFalse(RunSave.CanSave(s.State));
+            token.SetValue(null, "token");
+            Assert.IsFalse(RunSave.CanSave(s.State));
+            loaded.Invoke(null, new object[] { true });
+            Assert.IsTrue(RunSave.CanSave(s.State));
+        }
+        finally
+        {
+            token.SetValue(null, null);
+            loaded.Invoke(null, new object[] { false });
+        }
+    }
+
     [Test]
     public void Read_RejectsALostRun()
     {
